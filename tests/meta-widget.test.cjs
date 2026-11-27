@@ -201,6 +201,108 @@ test('talents stand as in Dota\'s tree (a level\'s first talent on the right), e
   assert.equal(skillsText([game, game], hero, names)[1], '1,2,1,3,1,4,1,3,3,3,t,2');
 });
 
+// A small Panorama for the widget's script: panels, a clock for $.Schedule, the web panel's addresses, the game's state.
+function panorama({ state = 'pick', shared = {} } = {}) {
+  let now = 0, timers = [], ids = 0;
+  const urls = [], webs = [];
+  const panel = (type, parent, id) => {
+    const self = { type, id, parent, children: [], classes: new Set(), style: {}, events: {}, handlers: {}, valid: true, visible: true, text: '',
+      IsValid: () => self.valid, BHasClass: (name) => self.classes.has(name), SetPanelEvent: (name, fn) => { self.events[name] = fn; },
+      DeleteAsync: () => { const drop = (p) => { p.valid = false; p.children.forEach(drop); }; drop(self); if (self.parent) self.parent.children = self.parent.children.filter((c) => c !== self); },
+      RemoveAndDeleteChildren: () => { [...self.children].forEach((c) => c.DeleteAsync()); },
+      FindChildTraverse: (name) => { for (const c of self.children) { if (c.id === name) return c; const deep = c.FindChildTraverse(name); if (deep) return deep; } return null; },
+      SetURL: (url) => urls.push({ url, web: self }), GetPositionWithinWindow: () => ({ x: 0, y: 0 }) };
+    if (parent) parent.children.push(self);
+    if (type === 'HTML') webs.push(self);
+    return self;
+  };
+  const ctx = panel('DOTAHUDPreGame', null, 'PreGame');
+  const $ = { GetContextPanel: () => ctx, CreatePanel: (type, parent, id = `p${++ids}`) => panel(type, parent, id), Schedule: (t, fn) => timers.push({ at: now + t, fn }),
+    Msg: () => {}, Localize: (s) => s, DispatchEvent: () => {}, Language: () => 'russian', RegisterEventHandler: (name, p, fn) => { p.handlers[name] = fn; } };
+  const GameUI = { CustomUIConfig: () => shared, IsMouseDown: () => false, GetCursorPosition: () => [0, 0] };
+  // The game's state is there to show it is not asked: the widget goes by the pick screen's classes alone.
+  const DOTA_GameState = { DOTA_GAMERULES_STATE_STRATEGY_TIME: 5 };
+  const Game = { GetState: () => ({ pick: 4, strategy: 5, match: 10, odd: 99 }[state]) };
+  const run = (seconds) => { const end = now + seconds; for (;;) { timers.sort((a, b) => a.at - b.at); if (!timers.length || timers[0].at > end) break; const { at, fn } = timers.shift(); now = at; fn(); } now = end; };
+  // The site's answer to the last address: the web panel lands on /w/ok with the data.
+  const answer = (data) => {
+    const { url, web } = urls.at(-1), kind = /\/w\/(\w+)\?/.exec(url)[1], round = /[?&]t=(\d+)/.exec(url)[1];
+    web.handlers.HTMLURLChanged(`${url.split('/w/')[0]}/w/ok?k=${kind}&t=${round}&d=${encodeURIComponent(data)}`);
+  };
+  return { ctx, urls, webs, run, answer, start: (script) => new Function('$', 'GameUI', 'Game', 'DOTA_GameState', script)($, GameUI, Game, DOTA_GameState),
+    set state(value) { state = value; }, live: () => webs.filter((w) => w.valid) };
+}
+
+test('at the pick screen the widget keeps no web panel it does not need and leaves with the pick, all of it (black screens, 2026-11-27)', async () => {
+  const { metaWidgetScript } = await widget;
+  const pick = metaWidgetScript({ origin: 'https://gridstudio.me', where: 'pick' });
+  const game = panorama();
+  game.start(pick);
+  const tab = game.ctx.FindChildTraverse('GSMetaTab');
+  assert.ok(tab, 'the tab is there during the pick');
+  game.run(5);
+  assert.deepEqual([game.urls.length, game.webs.length], [0, 0], 'a pick nobody looks at asks nothing and makes no web panel');
+  tab.events.onactivate();
+  assert.match(game.urls[0].url, /\/w\/prefs\?t=1$/, 'opened: the user\'s settings first');
+  game.answer('');
+  assert.match(game.urls[1].url, /\/w\/meta\?b=all&n=40&t=2$/);
+  game.answer('2026-11-19|1:antimage:51.3:9.5||||');
+  assert.equal(game.live().length, 1);
+  game.run(4);
+  assert.equal(game.live().length, 0, 'the web panel goes a few seconds after its last answer');
+  game.ctx.classes.add('StrategyVersusTransition');
+  game.run(1);
+  assert.equal(game.ctx.children.filter((c) => c.valid).length, 0, 'with the pick go the tab, the window and any web panel');
+  game.run(60);
+  assert.equal(game.urls.length, 2, 'nothing more is asked in this match');
+
+  // A web panel still loading when the pick ends goes too.
+  const busy = panorama();
+  busy.start(pick);
+  busy.ctx.FindChildTraverse('GSMetaTab').events.onactivate();
+  assert.equal(busy.live().length, 1);
+  busy.ctx.classes.add('MapLoading');
+  busy.run(1);
+  assert.deepEqual([busy.live().length, busy.ctx.children.filter((c) => c.valid).length], [0, 0]);
+
+  // Started while the pick screen is past the pick: nothing is made at all. A reconnect into the match (the pick screen
+  // hidden, no classes): the tab, unseen, and no web panel, nothing asked.
+  const late = panorama();
+  late.ctx.classes.add('MapLoadingOutro');
+  late.start(pick);
+  late.run(30);
+  assert.deepEqual([late.ctx.children.length, late.urls.length], [0, 0]);
+  const back = panorama({ state: 'match' });
+  back.start(pick);
+  back.run(30);
+  assert.deepEqual([back.webs.length, back.urls.length], [0, 0]);
+  // Whatever Game.GetState() says (2026-11-27: the first fix asked it and showed no tab at the pick), the pick shows the tab.
+  const odd = panorama({ state: 'odd' });
+  odd.start(pick);
+  odd.run(5);
+  assert.ok(odd.ctx.FindChildTraverse('GSMetaTab')?.valid);
+
+  // An error inside the widget never leaves it: the pick screen's whole file (Valve's functions first) runs to its end.
+  const { pregameScript } = await widget;
+  const valve = readFileSync(join(__dirname, '../assets/dota-menu/dota_hud_pregame.js'), 'utf8');
+  const file = `${pregameScript(valve, { origin: 'https://gridstudio.me' })}\n;GS_REACHED_END = true;`;
+  let reached = false;
+  assert.doesNotThrow(() => new Function('$', 'GameUI', 'Game', 'DOTA_GameState', `var GS_REACHED_END; ${file.replace('"use strict";', '')}; return GS_REACHED_END;`)(
+    { GetContextPanel: () => { throw new Error('no panel'); }, Msg: () => { reached = true; } }, {}, {}, {}));
+  assert.ok(reached, 'the error is logged');
+  assert.match(file, /^"use strict";[\s\S]*try\n\{\n\(function \(\)[\s\S]*\}\)\(\);\n\}\ncatch \( e \)/);
+
+
+  // The menu's «Герои» asks for the settings at once, and drops its web panel when idle as well.
+  const menu = panorama();
+  menu.start(metaWidgetScript({ origin: 'https://gridstudio.me', where: 'heroes' }));
+  assert.match(menu.urls[0].url, /\/w\/prefs\?t=1$/);
+  menu.answer('');
+  menu.run(4);
+  assert.equal(menu.live().length, 0);
+  assert.ok(menu.ctx.FindChildTraverse('GSMetaTab').valid, 'the menu\'s tab stays');
+});
+
 test('the d2pfx file speaks the game\'s language; the site never makes such a script', async () => {
   const { metaWidgetScript, metaScriptOptions, META_SCRIPT } = await widget;
   const { newScript } = await import('../scripts/panorama-laco.mjs');

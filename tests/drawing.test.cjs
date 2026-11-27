@@ -84,6 +84,24 @@ test('dynamic brushes monotonically change spacing and apply to filled shapes', 
     assert.notEqual(filled[1].x - filled[0].x, filled[4].x - filled[3].x);
   }
 });
+test('«Шаг кисти» goes down to a tenth of a pixel; its log slider reaches every tenth and every whole pixel', () => {
+  // 2026-11-27: «до 0.1 пксл» (the floor was 3 px).
+  const points = D.strokePoints([{ x: 0, y: 0 }, { x: 10, y: 0 }], brush({ step: 0.1 }));
+  assert.equal(points.length, 101);
+  near(points[1].x, 0.1);
+  assert.equal(D.brushStep(brush({ step: 0.01 }), 0), 0.1, 'never below a tenth');
+  const denser = D.strokePoints([{ x: 0, y: 0 }, { x: 400, y: 0 }], brush({ dynamics: 'denser', endStep: 0.5, length: 100 }));
+  near(denser.at(-1).x - denser.at(-2).x, 0.5);
+  for (const max of [40, 80]) {
+    assert.deepEqual([D.brushStepFromSlider(0, max), D.brushStepFromSlider(1000, max)], [0.1, max]);
+    for (let step = 0.1; step <= max; step = D.roundBrushStep(step < 3 ? step + 0.1 : step + 1))
+      assert.equal(D.brushStepFromSlider(D.brushStepSlider(step, max), max), step, `${step} of ${max}`);
+  }
+  assert.equal(D.brushStepFromSlider(D.brushStepSlider(16, 40), 40), 16, 'the default stays');
+  // An ellipse at a tenth of a pixel has no more points than a line (2000), not tens of thousands.
+  assert.ok(D.drawingPoints('ellipse', [{ x: 0, y: 0 }, { x: 900, y: 900 }], brush({ step: 0.1 })).length <= 2001);
+});
+
 test('smart brush uses upright directional characters in all eight directions', () => {
   const directions = [
     [1, 0, '-'],

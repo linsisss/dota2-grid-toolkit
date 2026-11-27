@@ -101,6 +101,15 @@ const RUNTIME = String.raw`(function ()
 {
 	var ctx = $.GetContextPanel();
 	if ( !ctx || ctx.FindChildTraverse( 'GSMetaTab' ) ) return;
+	// The pick screen goes on to the versus screen and the map's loading: Valve's classes on the screen (as Valve's script
+	// sets them; the same test as in test 14, which showed the tab in game). Started while they are on, the widget makes
+	// nothing. (Not the game's state: a first fix asked Game.GetState() and showed no tab at the pick in game.) In a
+	// reconnected match the pick screen is hidden: the tab there is never seen, and no web panel comes without the window.
+	var AWAY = [ 'StrategyVersusTransition', 'VersusVisible', 'VersusOutro', 'MapLoading', 'MapLoadingOutro' ];
+	function pickOver() { return AWAY.some( function ( name ) { return ctx.BHasClass( name ); } ); }
+	if ( C.where === 'pick' && pickOver() ) { $.Msg( 'GridStudio meta: the pick is over, nothing made' ); return; }
+	$.Msg( 'GridStudio meta: ' + C.where );
+	var over = false;
 	// A file made without the site (d2pfx's): the game's own language.
 	if ( C.lang === 'auto' ) { var game = ''; try { game = $.Language(); } catch ( e ) {} C.lang = /^(russian|ukrainian|belarusian)/.test( game ) ? 'ru' : 'en'; }
 	var shared = {};
@@ -242,9 +251,15 @@ const RUNTIME = String.raw`(function ()
 		} );
 		return net;
 	}
-	function ask( kind, query, done ) { queue.push( { kind: kind, query: query, done: done } ); next(); }
+	// 2026-11-27 (users: a black screen after the pick, with the meta widget): a web panel kept in the pick screen's HUD
+	// lived on through the map's loading and the match. Now it is there only while it is asked: a few seconds after its
+	// last answer it goes, and with the pick it goes for good.
+	function dropNet() { if ( net && net.IsValid() ) net.DeleteAsync( 0 ); net = null; }
+	function ask( kind, query, done ) { if ( over ) return; queue.push( { kind: kind, query: query, done: done } ); next(); }
 	function next()
 	{
+		if ( over ) return;
+		if ( !current && !queue.length ) { later( 3, function () { if ( !current && !queue.length ) dropNet(); } ); return; }
 		if ( current || !queue.length ) return;
 		current = queue.shift();
 		current.round = ++round;
@@ -800,9 +815,11 @@ const RUNTIME = String.raw`(function ()
 	// --- Open and close; nothing but the user's own settings is asked before the first opening.
 	function toggle( on )
 	{
+		if ( over ) return;
 		opened = on;
 		if ( on )
 		{
+			askPrefs();
 			if ( shown.view === 'settings' ) shown = shown.back || { view: 'list' };
 			frame();
 			win.visible = true;
@@ -818,9 +835,12 @@ const RUNTIME = String.raw`(function ()
 		}
 	}
 	drawTab();
-	// The user's own settings, once a game (the pick screen takes them from the menu): until they come, the file's.
-	if ( !shared.prefsAsked )
+	$.Msg( 'GridStudio meta: ready' );
+	// The user's own settings, once a game (taken from the menu when its widget has asked): until they come, the file's.
+	// The menu asks at once; the pick screen only when its window opens, so that a pick nobody looks at asks nothing.
+	function askPrefs()
 	{
+		if ( shared.prefsAsked ) return;
 		shared.prefsAsked = true;
 		ask( 'prefs', '', function ( data )
 		{
@@ -832,18 +852,20 @@ const RUNTIME = String.raw`(function ()
 			if ( opened ) frame();
 		} );
 	}
+	if ( C.where !== 'pick' ) askPrefs();
 
-	// The pick screen goes on to the versus screen and the map's loading: the widget leaves with the pick.
+	// The pick screen goes on to the versus screen and the map's loading: the widget leaves with the pick, all of it: the
+	// tab, the window (with its living portrait) and the web panel; it does not come back in this match.
 	if ( C.where === 'pick' )
 	{
-		var away = [ 'StrategyVersusTransition', 'VersusVisible', 'VersusOutro', 'MapLoading', 'MapLoadingOutro' ];
 		var leave = function ()
 		{
-			if ( !tab || !tab.IsValid() ) return;
-			var gone = away.some( function ( name ) { return ctx.BHasClass( name ); } );
-			tab.visible = !gone;
-			if ( gone && opened ) toggle( false );
-			later( 0.5, leave );
+			if ( over ) return;
+			if ( !pickOver() ) return later( 0.5, leave );
+			over = true; opened = false; queue = []; current = null;
+			$.Msg( 'GridStudio meta: the pick is over, the widget leaves' );
+			dropNet();
+			[ tab, win ].forEach( function ( panel ) { if ( panel && panel.IsValid() ) panel.DeleteAsync( 0 ); } );
 		};
 		leave();
 	}
@@ -859,8 +881,11 @@ export function metaWidgetScript({ origin, where = 'heroes', ...options }) {
   // lang 'auto' (the d2pfx file, scripts/make-d2pfx-meta.mjs): the game's language; the site's files name theirs.
   const config = { api: `${origin}/api/catalog`, where, place: PLACES[where], bracket: s.bracket, lang: options.lang === 'auto' ? 'auto' : s.lang, accent: s.accent, side: s.side, top: s.top, list: META_LIST,
     sig: metaSignature(s), accents: META_ACCENTS, logo: META_LOGO.replace(/_c$/, ''), languages: { ru: 'Русский', en: 'English' }, texts: TEXTS };
-  return `// GridStudio: hero meta (scripts/meta-widget.mjs).\nvar C = ${asciiJSON(config)};\n${RUNTIME}`;
+  return `// GridStudio: hero meta (scripts/meta-widget.mjs).\nvar C = ${asciiJSON(config)};\ntry\n{\n${RUNTIME}}\n${META_CATCH}\n`;
 }
+// Whatever goes wrong in the widget stays in it (2026-11-27): at the pick screen it shares its file with Valve's script,
+// whose functions the game calls to leave the pick and the map's loading — an error of ours must never reach them.
+export const META_CATCH = "catch ( e ) { $.Msg( 'GridStudio meta failed: ' + e ); }";
 export const metaSignature = (s) => `${s.accent.slice(1)}${s.side[0]}${s.top}${s.lang}`;
 
 // The pack's files of «Мета героев» (menu-background.mjs menuBackgroundPack): meta = metaSettings + { origin },

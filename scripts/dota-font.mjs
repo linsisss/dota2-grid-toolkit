@@ -46,6 +46,29 @@ const VALVE_FACES = {
   'reaver-semibold': ['Reaver SemiBold', 'Regular', 'Reaver SemiBold', 'Reaver-SemiBold', 'Reaver', 'SemiBold', 600]
 };
 export const DOTA_FONT_FILES = Object.keys(VALVE_FACES).map((name) => `${name}.otf`);
+// Valve's vertical metrics (per 1000 units): hhea ascender, descender, line gap; OS/2 typo ascender,
+// descender, line gap; win ascent, descent — read from the same files. Panorama sizes a line of text by
+// them (Radiance: 1.2 em, the baseline 0.85 em down), and its layouts are made for that: a font whose line
+// is taller cut off the clock widget's date and the match chat's lines (2026-11-24, Comic Relief:
+// 1.4 em, the baseline 1.06 em down; users' fix: FontForge with Radiance Light's numbers). So each file
+// of the pack gets the numbers of the Valve file it replaces, scaled to the font's own units per em:
+// lines and baselines fall where Dota's did; the letters stay as the font draws them.
+const VALVE_METRICS = {
+  black: [868, -332, 0, 768, -232, 200, 945, 255],
+  bold: [860, -340, 0, 760, -240, 200, 937, 263],
+  regular: [849, -351, 0, 749, -251, 200, 924, 276],
+  semibold: [857, -344, 0, 757, -244, 200, 933, 268],
+  semibolditalic: [853, -347, 0, 753, -247, 200, 928, 272],
+  light: [845, -355, 0, 745, -255, 200, 920, 280],
+  ultralight: [841, -359, 0, 741, -259, 200, 916, 284],
+  mitalic: [748, -252, 200, 748, -252, 200, 923, 277],
+  mlight: [745, -255, 200, 745, -255, 200, 920, 280],
+  reaver: [1103, -339, 0, 829, -198, 200, 1103, 339]
+};
+// Which of them each file has (RadianceM's light faces and its italic differ from Radiance's).
+const metricsOf = (file) => VALVE_METRICS[{ 'radiancem-italic': 'mitalic', 'radiancem-light': 'mlight', 'radiancem-lightitalic': 'mlight', 'radiancem-ultralight': 'light',
+  'radiance-semibolditalic': 'semibolditalic', 'radiancem-semibolditalic': 'semibolditalic' }[file]
+  || (file.startsWith('reaver-') ? 'reaver' : file.replace(/^radiancem?-/, '').replace(/italic$/, ''))];
 
 const u16 = (view, at) => view.getUint16(at), u32 = (view, at) => view.getUint32(at);
 const tag = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 4));
@@ -191,6 +214,15 @@ export function dotaFace(font, file) {
   const head = tables.head = new Uint8Array(font.tables.head), headView = new DataView(head.buffer);
   headView.setUint32(8, 0);
   headView.setUint16(44, (bold ? 1 : 0) | (italic ? 2 : 0)); // macStyle
+  // Valve's line (VALVE_METRICS above) in the font's units; USE_TYPO_METRICS off, as in Valve's files.
+  const units = headView.getUint16(18) / 1000, [ascender, descender, gap, typoAscender, typoDescender, typoGap, winAscent, winDescent] = metricsOf(file).map((value) => Math.round(value * units));
+  const hhea = tables.hhea = new Uint8Array(font.tables.hhea), hheaView = new DataView(hhea.buffer);
+  hheaView.setInt16(4, ascender); hheaView.setInt16(6, descender); hheaView.setInt16(8, gap);
+  os2View.setUint16(62, os2View.getUint16(62) & ~0x80);
+  if (os2.length >= 78) {
+    os2View.setInt16(68, typoAscender); os2View.setInt16(70, typoDescender); os2View.setInt16(72, typoGap);
+    os2View.setUint16(74, winAscent); os2View.setUint16(76, winDescent);
+  }
   return writeFont(font.signature, tables);
 }
 

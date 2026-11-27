@@ -1099,7 +1099,8 @@ function shapePoints(tool, a, b, step = 14) {
     return points;
   }
   if (tool === 'ellipse' || tool === 'spiral' || tool === 'wave') {
-    const count = Math.max(12, Math.ceil((Math.PI * (w + h)) / step));
+    // As many points as a line's at most (sampleLine): a step of a tenth of a pixel would make tens of thousands.
+    const count = Math.min(2000, Math.max(12, Math.ceil((Math.PI * (w + h)) / step)));
     return Array.from({ length: count + 1 }, (_, i) => {
       const t = i / count,
         angle = t * Math.PI * (tool === 'spiral' ? 6 : 2),

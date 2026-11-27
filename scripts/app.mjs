@@ -19,7 +19,7 @@ import { editLayout } from './hero-chrome.mjs';
 import { numberButtons, stepNumber } from './form-controls.mjs';
 import { gamePreviewLayout } from './game-preview.mjs';
 import { artLayout, placeAsciiArt } from './ascii-library.mjs';
-import { BRUSH_TOOLS, DRAWING_TOOLS, GRADIENT_CHARS, bentLine, constrainAxis, drawingPoints, lassoContains, setDrawingShift, advanceDrawingStroke } from './drawing.mjs';
+import { BRUSH_TOOLS, DRAWING_TOOLS, GRADIENT_CHARS, bentLine, brushStepFromSlider, constrainAxis, drawingPoints, lassoContains, setDrawingShift, advanceDrawingStroke } from './drawing.mjs';
 import { clampEraser, readEraserSize, stepEraserSize, storeEraserSize, wheelEraserSize, drawBrushRing } from './eraser-size.mjs';
 import { guideLines, snapMove } from './smart-guides.mjs';
 import { ALIGN_ACTIONS, DISTRIBUTE_ACTIONS, alignIconSVG } from './align-icons.mjs';
@@ -1560,7 +1560,7 @@ export function createStudio(projectStorage, initial) {
     return {
       chars: $('brushInput').value,
       order: $('brushOrder').value,
-      step: Number($('brushStep').value),
+      step: brushStepFromSlider($('brushStep').value, 40),
       dynamics: $('brushDynamics').value,
       endStep: Number($('brushEndStep').value),
       length: Number($('brushLength').value),
@@ -3486,7 +3486,11 @@ export function createStudio(projectStorage, initial) {
     $('brushDynamicsFields').hidden = mode === 'constant';
     $('brushEndStep').value = mode === 'denser' ? '5' : '40';
   };
-  $('brushStep').oninput = () => ($('brushStepValue').textContent = $('brushStep').value + ' px');
+  $('brushStep').oninput = () => {
+    const step = `${brushStepFromSlider($('brushStep').value, 40).toLocaleString(locale)} px`;
+    $('brushStepValue').textContent = step;
+    $('brushStep').setAttribute('aria-valuetext', step);
+  };
   $('eraserSize').oninput = () => setEraserSize(Number($('eraserSize').value));
   $('eraserSize').value = Math.round(eraserSize);
   $('eraserSizeValue').textContent = `${Math.round(eraserSize)} px`;

@@ -445,6 +445,9 @@ function widgetRules(widget) {
     // the date under it) and by its width for the longest time of its format.
     const chars = 5 + (p.seconds ? 1.5 : 0) + (p.format === '12' ? 1.2 : 0), size = Math.max(10, Math.min(widget.h * (p.date ? 0.56 : 0.74), widget.w / (chars * 0.6)));
     const time = Math.round(size), small = Math.round(size * 0.42), date = Math.round(Math.max(9, size * 0.2));
+    // Its words are never cut off (.GSW clips): with a font of a taller line than Radiance's they stick out of the box instead
+    // (2026-11-24: the date under the time showed only its upper half).
+    out.push(block(id, ['overflow: noclip;']));
     if (p.panel) out.push(block(id, PANEL), block(`#${pid(widget, 'edge')}`, EDGE(p.color)));
     out.push(block(`#${pid(widget, 'box')}`, ['width: 100%;', 'flow-children: down;', 'vertical-align: center;', 'padding: 0px 14px;']));
     out.push(block(`#${pid(widget, 'row')}, #${pid(widget, 'dates')}`, ['flow-children: right;', `horizontal-align: ${p.align};`]));
@@ -460,6 +463,7 @@ function widgetRules(widget) {
     }
   } else if (widget.type === 'timer' && p.look === 'line') {
     const size = Math.max(10, Math.min(widget.h * 0.36, widget.w / 11)), cap = Math.max(9, size * 0.3);
+    out.push(block(id, ['overflow: noclip;'])); // as the clock's
     if (p.panel) out.push(block(id, PANEL), block(`#${pid(widget, 'edge')}`, EDGE(p.color)));
     out.push(block(`#${pid(widget, 'box')}`, ['width: 100%;', 'flow-children: down;', 'vertical-align: center;', 'padding: 0px 14px;']));
     out.push(block(`${id} Label`, ['horizontal-align: center;', 'text-align: center;', 'white-space: nowrap;', ...(p.panel ? [] : [SHADOW])]));
@@ -468,6 +472,7 @@ function widgetRules(widget) {
   } else if (widget.type === 'timer') {
     // The cells by the box: four numbers of up to two digits side by side, the title and the units under them.
     const num = Math.round(Math.max(10, Math.min(widget.h * (p.title ? 0.38 : 0.46), widget.w / 8.4))), unit = Math.round(Math.max(8, num * 0.26)), title = Math.round(Math.max(9, num * 0.3));
+    out.push(block(id, ['overflow: noclip;'])); // as the clock's
     if (p.panel) out.push(block(id, PANEL), block(`#${pid(widget, 'edge')}`, EDGE(p.color)));
     out.push(block(`#${pid(widget, 'box')}`, ['width: 100%;', 'flow-children: down;', 'vertical-align: center;', 'padding: 0px 14px;']));
     out.push(block(`${id} Label`, ['horizontal-align: center;', 'text-align: center;', 'white-space: nowrap;', ...(p.panel ? [] : [SHADOW])]));

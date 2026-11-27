@@ -206,6 +206,19 @@ test('a catalog font becomes Valve\'s font files with Valve\'s names inside', as
   const bold = face('radiance-bold.otf');
   assert.deepEqual([bold.names[1], bold.names[2], bold.names[16], bold.weight], ['Radiance', 'Bold', undefined, 700]);
   assert.deepEqual([face('reaver-regular.otf').names[1], face('radiancem-italic.otf').italic], ['Reaver', true]);
+  // Valve's line in the font's units (Monocraft: 1080 per em, its own line 1.33 em with USE_TYPO_METRICS): hhea, OS/2 typo
+  // and win as in Valve's file, so Dota's labels keep their height (2026-11-24: the clock's date and the chat were cut off).
+  const lines = (name) => {
+    const read = face(name), view = (tag) => new DataView(read.tables[tag].buffer, read.tables[tag].byteOffset, read.tables[tag].byteLength);
+    const hhea = view('hhea'), os2 = view('OS/2');
+    return [hhea.getInt16(4), hhea.getInt16(6), hhea.getInt16(8), os2.getInt16(68), os2.getInt16(70), os2.getInt16(72), os2.getUint16(74), os2.getUint16(76), !!(os2.getUint16(62) & 0x80)];
+  };
+  const units = (values) => [...values.map((value) => Math.round(value * 1.08)), false];
+  assert.deepEqual(lines('radiance-light.otf'), units([845, -355, 0, 745, -255, 200, 920, 280]));
+  assert.deepEqual(lines('radiance-semibolditalic.otf'), units([853, -347, 0, 753, -247, 200, 928, 272]));
+  assert.deepEqual(lines('radiancem-light.otf'), units([745, -255, 200, 745, -255, 200, 920, 280]));
+  assert.deepEqual(lines('radiancem-ultralight.otf'), units([845, -355, 0, 745, -255, 200, 920, 280]));
+  assert.deepEqual(lines('reaver-bold.otf'), units([1103, -339, 0, 829, -198, 200, 1103, 339]));
   // Each file is a valid sfnt: its checksum adjustment balances the whole file.
   for (const file of pack) {
     const padded = new Uint8Array((file.data.length + 3) & ~3); padded.set(file.data);

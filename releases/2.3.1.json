@@ -1,0 +1,37 @@
+{
+  "version": "2.3.1",
+  "date": "2026-11-27",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.3.1",
+  "sections": [
+    {
+      "title": "Редактор",
+      "changes": [
+        { "text": "«Шаг кисти» — до 0,1 px", "children": ["Ползунок плавный: слева десятые доли пикселя, справа целые пиксели"] }
+      ]
+    },
+    {
+      "title": "Твоя Dota",
+      "changes": [
+        { "text": "Свой шрифт больше не обрезает надписи Dota — дату у часов, строки чата", "children": ["Чтобы исправить уже установленный шрифт, собери и установи его заново"] },
+        { "text": "Часы и таймер на главной не обрезают текст, если он не помещается в рамку" }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Editor",
+        "changes": [
+          { "text": "«Brush step» down to 0.1 px", "children": ["A smooth slider: tenths of a pixel on the left, whole pixels on the right"] }
+        ]
+      },
+      {
+        "title": "Your Dota",
+        "changes": [
+          { "text": "Your own font no longer cuts off Dota's text — the clock's date, chat lines", "children": ["To fix a font already installed, build and install it again"] },
+          { "text": "The clock and the timer on the home page no longer cut their text when it does not fit the box" }
+        ]
+      }
+    ]
+  }
+}

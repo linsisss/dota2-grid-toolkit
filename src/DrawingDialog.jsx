@@ -9,6 +9,8 @@ import {
   BRUSH_DEFAULTS,
   GRADIENT_CHARS,
   drawingPoints,
+  brushStepFromSlider,
+  brushStepSlider,
   setDrawingShift,
   advanceDrawingStroke,
   lassoContains
@@ -31,7 +33,7 @@ import { ReferencePanel } from './ReferencePanel.jsx';
 import { CategoryCheckbox, RecentSymbols, CategoryWarning } from './SymbolControls.jsx';
 import { pickSymbol, toggleSymbol, searchSymbols, MAX_BRUSH_CHARS } from '../scripts/symbol-tools.mjs';
 import { ERASER, clampEraser, drawBrushRing, readEraserSize, stepEraserSize, storeEraserSize, wheelEraserSize } from '../scripts/eraser-size.mjs';
-import { t, tn, translateMessage } from '../scripts/i18n.mjs';
+import { t, tn, translateMessage, locale } from '../scripts/i18n.mjs';
 
 export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) {
   const dialog = useRef(null),
@@ -666,15 +668,16 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
             <p className="hint">{t('Умная кисть ставит −, |, / и \\ по направлению движения.')}</p>
           )}
           <label className="range-label" htmlFor="draftStep">
-            {t('Шаг кисти')} <output>{brush.step} px</output>
+            {t('Шаг кисти')} <output>{brush.step.toLocaleString(locale)} px</output>
           </label>
           <input
             id="draftStep"
             type="range"
-            min="3"
-            max="80"
-            value={brush.step}
-            onChange={(e) => setBrush({ ...brush, step: Number(e.target.value) })}
+            min="0"
+            max="1000"
+            value={brushStepSlider(brush.step, 80)}
+            aria-valuetext={`${brush.step.toLocaleString(locale)} px`}
+            onChange={(e) => setBrush({ ...brush, step: brushStepFromSlider(e.target.value, 80) })}
           />
           <label className="field-label" htmlFor="draftDynamics">
             {t('Динамика кисти')}
@@ -701,7 +704,8 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
                 <NumberInput
                   aria-label={t('Конечный шаг')}
                   type="number"
-                  min="3"
+                  min="0.1"
+                  step="0.1"
                   max="120"
                   value={brush.endStep}
                   onChange={(e) => setBrush({ ...brush, endStep: Number(e.target.value) })}

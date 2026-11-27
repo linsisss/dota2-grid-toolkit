@@ -5,6 +5,7 @@ import { ImageImportDialog } from './ImageImportDialog.jsx';
 import LanguageSwitch from './LanguageSwitch.jsx';
 import { CommunityLink } from './Community.jsx';
 import { t, locale } from '../scripts/i18n.mjs';
+import { brushStepSlider } from '../scripts/drawing.mjs';
 // Stable shell: the editor exclusively owns the canvas and empty imperative hosts.
 export const StudioLayout = memo(function StudioLayout({ onBack }) {
   return (
@@ -183,7 +184,8 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
             <label className="range-label" htmlFor="brushStep">
               {t('Шаг кисти')} <output id="brushStepValue">16 px</output>
             </label>
-            <input id="brushStep" type="range" min="5" max="40" defaultValue="16" />
+            {/* From 0.1 to 40 px on a log scale (scripts/drawing.mjs brushStepFromSlider; app.mjs reads it). */}
+            <input id="brushStep" type="range" min="0" max="1000" defaultValue={brushStepSlider(16, 40)} aria-valuetext="16 px" />
             <label className="field-label" htmlFor="brushDynamics">
               {t('Динамика кисти')}
             </label>
@@ -198,7 +200,8 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
                 <NumberInput
                   id="brushEndStep"
                   aria-label={t('Конечный шаг')}
-                  min="3"
+                  min="0.1"
+                  step="0.1"
                   max="120"
                   defaultValue="40"
                 />

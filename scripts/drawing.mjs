@@ -92,12 +92,22 @@ export function brushCharacter(
           : 0;
   return chars[n] || '·';
 }
+// «Шаг кисти» goes down to a tenth of a pixel (2026-11-27, the owner: «до 0.1 пксл»; it was 3 px at least). Its slider
+// runs on a log scale over 0–1000: tenths below 3 px get half of it, whole pixels above keep theirs.
+export const BRUSH_STEP_MIN = 0.1;
+export const roundBrushStep = (value) =>
+  value < 3 ? Math.max(BRUSH_STEP_MIN, Math.round(value * 10) / 10) : Math.round(value);
+export const brushStepFromSlider = (position, max) =>
+  roundBrushStep(BRUSH_STEP_MIN * (max / BRUSH_STEP_MIN) ** (C.clamp(Number(position) || 0, 0, 1000) / 1000));
+export const brushStepSlider = (step, max) =>
+  Math.round((1000 * Math.log(C.clamp(Number(step) || 16, BRUSH_STEP_MIN, max) / BRUSH_STEP_MIN)) / Math.log(max / BRUSH_STEP_MIN));
+const stepOf = (value, fallback) => Math.max(BRUSH_STEP_MIN, Number(value) || fallback);
 export function brushStep(settings, distance) {
-  const first = Math.max(3, Number(settings.step) || 16);
+  const first = stepOf(settings.step, 16);
   if (settings.dynamics === 'constant') return first;
   const end =
     settings.dynamics === 'denser'
-      ? Math.min(first, Math.max(3, Number(settings.endStep) || 5))
+      ? Math.min(first, stepOf(settings.endStep, 5))
       : Math.max(first, Number(settings.endStep) || 40);
   const progress = C.clamp(distance / Math.max(1, Number(settings.length) || 350), 0, 1);
   return first + (end - first) * progress;
@@ -169,7 +179,7 @@ export function drawingPoints(
     for (
       let y = minY;
       y <= maxY && points.length < C.MAX_ENTITIES;
-      y += Math.max(3, Number(settings.step) || 16)
+      y += stepOf(settings.step, 16)
     )
       for (
         let x = minX;
@@ -186,7 +196,7 @@ export function drawingPoints(
       tool === 'frame' ? 'rect' : tool,
       first,
       last,
-      Math.max(3, Number(settings.step) || 16)
+      stepOf(settings.step, 16)
     );
     // Shape points have consistent contour order; dynamics controls their spacing too.
     if (!['fill', 'frame'].includes(tool) && settings.dynamics !== 'constant')

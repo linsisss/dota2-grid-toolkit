@@ -6,6 +6,7 @@ import { BackgroundCard } from './BackgroundGallery.jsx';
 import { HideAdultButton } from './Sensitive.jsx';
 import { LikeButton, SubscribeButton, useAccount } from './Account.jsx';
 import ProfileSettings from './ProfileSettings.jsx';
+import AuthorStats from './AuthorStats.jsx';
 import { BadgeEditor, BadgeList } from './Badges.jsx';
 import { BackgroundCommentsButton } from './BackgroundComments.jsx';
 import { GuideCard } from '../guides/GuideParts.jsx';
@@ -19,12 +20,13 @@ import { track } from '../site-stats.js';
 // the nickname, avatar, a few lines about them, the Telegram @username if they chose to show it, how many
 // likes their published grids, backgrounds and guides got, their badges (src/catalog/Badges.jsx; admins
 // give them here with «Значки»), and those works under three tabs. The owner gets «Настройки профиля» and «Понравилось» — what they liked, seen only by them (asked for on
-// 2026-10-02; GET /profile/likes, ?tab=liked opens it).
+// 2026-10-02; GET /profile/likes, ?tab=liked opens it) and «Статистика» (AuthorStats.jsx, ?tab=stats).
 const KINDS = ['grids', 'backgrounds', 'guides'];
+const PRIVATE = ['liked', 'stats'];
 const askedTab = () => new URLSearchParams(location.search).get('tab') || '';
 function rememberTab(tab) {
   const url = new URL(location.href);
-  if (tab === 'liked') url.searchParams.set('tab', tab); else url.searchParams.delete('tab');
+  if (PRIVATE.includes(tab)) url.searchParams.set('tab', tab); else url.searchParams.delete('tab');
   history.replaceState(history.state, '', url.href);
 }
 const telegramLink = (name) => `https://t.me/${name.replace(/^@/, '')}`;
@@ -37,7 +39,7 @@ export default function CreatorProfile({ id }) {
     catalogAPI(`/profiles/${encodeURIComponent(id)}`, { signal: controller.signal }).then((value) => {
       if (opened.current !== id) { opened.current = id; track('workshop.open', { kind: 'profile', id }); }
       setProfile(value);
-      setKind((current) => current && (current !== 'liked' || value.mine) ? current : askedTab() === 'liked' && value.mine ? 'liked' : KINDS.find((name) => value[name].length) || 'grids');
+      setKind((current) => current && (!PRIVATE.includes(current) || value.mine) ? current : PRIVATE.includes(askedTab()) && value.mine ? askedTab() : KINDS.find((name) => value[name].length) || 'grids');
       if (!value.mine) { setLiked(null); return; }
       setLikedError('');
       catalogAPI('/profile/likes', { signal: controller.signal }).then(setLiked).catch((e) => { if (!controller.signal.aborted) setLikedError(e.message); });
@@ -73,10 +75,11 @@ export default function CreatorProfile({ id }) {
       </div>
     </header>
     <div className="creator-toolbar"><SegmentSwitch label={t('Работы автора')} value={kind} options={options} onChange={choose}/>
+      {profile.mine && <button className={`catalog-button creator-liked-tab${kind === 'stats' ? ' is-active' : ''}`} aria-pressed={kind === 'stats'} onClick={() => choose('stats')}><Icon name="gauge" size={17}/>{t('Статистика')}</button>}
       {profile.mine && <button className={`catalog-button creator-liked-tab${kind === 'liked' ? ' is-active' : ''}`} aria-pressed={kind === 'liked'} onClick={() => choose('liked')}>
         <Icon name="heart" size={17}/>{t('Понравилось')}{liked && <span className="catalog-count">{likedCount}</span>}</button>}
-      {kind !== 'guides' && <HideAdultButton/>}</div>
-    <div key={kind} className="workshop-switch-view">{kind === 'liked' ? <Liked liked={liked} error={likedError} onUpdate={(list, itemId, value) => setLiked((current) => ({ ...current, [list]: current[list].map((item) => item.id === itemId ? { ...item, ...value } : item) }))}/>
+      {!['guides', 'stats'].includes(kind) && <HideAdultButton/>}</div>
+    <div key={kind} className="workshop-switch-view">{kind === 'stats' ? <AuthorStats/> : kind === 'liked' ? <Liked liked={liked} error={likedError} onUpdate={(list, itemId, value) => setLiked((current) => ({ ...current, [list]: current[list].map((item) => item.id === itemId ? { ...item, ...value } : item) }))}/>
       : !items.length ? <section className="catalog-empty creator-empty"><h2>{kind === 'grids' ? t('Сеток пока нет') : kind === 'backgrounds' ? t('Фонов пока нет') : t('Гайдов пока нет')}</h2>
       {profile.mine && <p>{kind === 'grids' ? t('Создай сетку в редакторе и отправь её на проверку.') : kind === 'backgrounds' ? t('Собери фон из GIF или видео и нажми «Опубликовать в мастерскую».') : t('Напиши гайд — после проверки он появится здесь.')}</p>}</section>
       : <><Works kind={kind} items={items} onUpdate={update}/>{items.length < stats[kind] && <p className="catalog-muted creator-more">{t('Здесь последние {count}.', { count: items.length })}</p>}</>}

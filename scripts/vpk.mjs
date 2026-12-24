@@ -84,6 +84,24 @@ export function buildVPK(files, { version = 2, md5 = null, share = false } = {})
   return concat([header, treeBytes, dataBytes, treeMD5, archiveMD5, md5(concat([header, treeBytes, dataBytes, treeMD5, archiveMD5]))]);
 }
 
+// The same VPK with one more file, first in its tree, so its name can be read from the first bytes of a pack
+// of any size (GridStudio's mark, scripts/customize-pack.mjs). Its extension must be one the pack has no other
+// file of: a second list of the same extension could hide the first from a reader that stops at one.
+export function prependVPK(bytes, { path, data }, { md5 }) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), treeSize = view.getUint32(8, true), dataSize = view.getUint32(12, true);
+  if (view.getUint32(0, true) !== 0x55aa1234 || view.getUint32(4, true) !== 2) throw new Error('Это не VPK v2.');
+  const extension = path.split('.').pop();
+  if (readVPK(bytes).files.some((file) => file.path.endsWith(`.${extension}`))) throw new Error('В VPK уже есть такие файлы.');
+  // One file's own tree without the final zero: its extension's whole list. Its data goes after the pack's.
+  const one = buildVPK([{ path, data }], { md5 }), oneTree = one.slice(28, 28 + new DataView(one.buffer).getUint32(8, true) - 1);
+  new DataView(oneTree.buffer).setUint32(oneTree.length - 2 - 18 + 8, dataSize, true);
+  const tree = concat([oneTree, bytes.subarray(28, 28 + treeSize)]), all = concat([bytes.subarray(28 + treeSize, 28 + treeSize + dataSize), data]);
+  const header = bytes.slice(0, 28), head = new DataView(header.buffer);
+  head.setUint32(8, tree.length, true); head.setUint32(12, all.length, true);
+  const sums = concat([md5(tree), md5(new Uint8Array(0))]);
+  return concat([header, tree, all, sums, md5(concat([header, tree, all, sums]))]);
+}
+
 // The directory listing of a VPK (for tests and checks): [{ path, crc, offset, length }].
 export function readVPK(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

@@ -46,18 +46,20 @@ function Portrait({ id, index, lines = [], title = '', dim = false }) {
   </span>;
 }
 // One meta group as the grid will show it: its title, the captions of the two lines, the heroes.
-function MetaRow({ title, ids, ranked }) {
+// `heroes`: [{ id, lines, title }].
+export function MetaRow({ title, heroes, captions = C.META_CAPTIONS }) {
   return <section className="meta-group"><h3>{title}</h3><div className="meta-row">
-    <span className="meta-captions" aria-hidden="true">{C.META_CAPTIONS.map((caption) => <small key={caption}>{caption}</small>)}</span>
-    <div className="meta-heroes">{ids.map((id, i) => <Portrait key={id} id={id} index={i} lines={rates(ranked.get(id))} title={ratesTitle(ranked.get(id))}/>)}</div></div></section>;
+    <span className="meta-captions" aria-hidden="true">{captions.map((caption) => <small key={caption}>{caption}</small>)}</span>
+    <div className="meta-heroes">{heroes.map((hero, i) => <Portrait key={hero.id} index={i} {...hero}/>)}</div></div></section>;
 }
+const rated = (ids, ranked) => ids.map((id) => ({ id, lines: rates(ranked.get(id)), title: ratesTitle(ranked.get(id)) }));
 // While STRATZ answers: the shape of what is coming.
-function Shimmer({ rows = 1 }) {
+export function Shimmer({ rows = 1 }) {
   return <div className="meta-shimmer" role="status" aria-label={t('Загружаем мету…')}>{Array.from({ length: rows }, (_, row) =>
     <div key={row} className="meta-group"><i className="meta-shimmer-title"/><div className="meta-heroes">{Array.from({ length: 10 }, (_, i) =>
       <span key={i} className="meta-hero"><span className="meta-hero-card"/><small/><small/></span>)}</div></div>)}</div>;
 }
-function Section({ label, aside = null, children }) {
+export function Section({ label, aside = null, children }) {
   return <div className="meta-section"><div className="meta-section-head"><span>{label}</span>{aside}</div>{children}</div>;
 }
 function RankTiles({ value, onChange }) {
@@ -79,6 +81,13 @@ function SizeSwitch({ value, onChange }) {
     <span className="meta-size-thumb" aria-hidden="true"/>
     {META_SIZES.map((size) => <button key={size} type="button" role="radio" aria-checked={value === size} onClick={() => onChange(size)}>{size}</button>)}</div>;
 }
+
+// A switch of words with a sliding thumb («Мои герои», src/MyHeroesDialog.jsx).
+export function Switch({ label, value, options, onChange }) {
+  return <div className="meta-size is-words" role="radiogroup" aria-label={label}>
+    {options.map(([id, name]) => <button key={id} type="button" role="radio" aria-checked={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>;
+}
+export { known as KNOWN_HEROES };
 
 export function MetaDialog({ editor, request }) {
   const sort = request.mode === 'sort', single = request.mode === 'group', dialog = useRef(null);
@@ -140,8 +149,8 @@ export function MetaDialog({ editor, request }) {
               })}</div>
                 {unchanged && <p className="meta-note" role="status">{strong ? t('Герои уже стоят по мете этой позиции.')
                   : t('Героев этой группы на позиции «{position}» почти не берут (пикрейт меньше 2%) — порядок не изменится.', { position: t(META_POSITION_TITLES[position]) })}</p>}</>
-                : single ? <MetaRow title={t(META_POSITIONS[position])} ids={groups[position]} ranked={ranked[position]}/>
-                  : groups.map((ids, i) => <MetaRow key={i} title={t(META_POSITIONS[i])} ids={ids} ranked={ranked[i]}/>)}
+                : single ? <MetaRow title={t(META_POSITIONS[position])} heroes={rated(groups[position], ranked[position])}/>
+                  : groups.map((ids, i) => <MetaRow key={i} title={t(META_POSITIONS[i])} heroes={rated(ids, ranked[i])}/>)}
         </div>
       </Section>
     </div>

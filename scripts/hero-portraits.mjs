@@ -32,6 +32,7 @@
 // dota_russian (scripts/customize-pack.mjs); every picture is written at Valve's size for its place
 // (scripts/dota-vtex.mjs), a still picture also as a still movie (else the hover would play Valve's).
 import TABLE from './hero-portraits-data.mjs';
+import { isPackMark } from './customize-pack.mjs';
 import { buildVPK, panoramaResource, panoramaSource, readVPK } from './vpk.mjs';
 import { VTEX_FLAGS, VTEX_FORMATS, pngSize, readVtex, vtexResource } from './dota-vtex.mjs';
 
@@ -281,7 +282,7 @@ const HUD_FILES = new Map(portraitHeroIds.flatMap((id) => [[hudMoviePath(id), { 
 // style exactly as hudPortraitFiles makes them for those heroes — so nothing else can reach the HUD. → '' or why not.
 export function portraitsPackProblem(bytes, { hudValve = null } = {}) {
   let files;
-  try { files = readVPK(bytes).files; } catch { return 'Это не портреты героев GridStudio.'; }
+  try { files = readVPK(bytes).files.filter((file) => !isPackMark(file)); } catch { return 'Это не портреты героев GridStudio.'; }
   if (!files.length || files.length > PORTRAIT_LIMITS.heroes * 42 + 2) return 'Это не портреты героев GridStudio.';
   const seen = new Set(), hud = [], panorama = new Map();
   const texture = (data, place) => {

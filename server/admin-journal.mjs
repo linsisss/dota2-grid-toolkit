@@ -9,6 +9,8 @@ const ACTIONS = {
   'report-keep': 'Жалоба отклонена', 'report-hide': 'Скрыто по жалобе',
   // server/moderators.mjs, given and taken back in «Пользователи».
   'moderator-on': 'Выдана роль модератора', 'moderator-off': 'Снята роль модератора',
+  // server/work-batches.mjs, there too.
+  'trusted-on': 'Стал проверенным автором', 'trusted-off': 'Больше не проверенный автор',
   // server/site-spot.mjs, «Реклама».
   'spot-on': 'Реклама включена', 'spot-off': 'Реклама скрыта', 'spot-settings': 'Настройки изменены', 'spot-banner': 'Новый баннер'
 };

@@ -197,5 +197,7 @@ export default {
   'Понятно': 'Got it',
   'Убрать пометку может только модератор': 'Only a moderator can remove the mark',
   'Пометку увидят читатели. После сохранения черновика убрать её сможет только модератор.': 'Readers will see the mark. Once the draft is saved, only a moderator can remove it.',
-  'Автор гайда': 'The guide’s author'
+  'Автор гайда': 'The guide’s author',
+  // The page’s title, as people search for it (2026-12-24).
+  'Гайды по оформлению Dota 2 — GridStudio': 'Dota 2 customization guides — GridStudio'
 };

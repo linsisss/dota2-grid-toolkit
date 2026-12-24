@@ -9,6 +9,7 @@ import { CopyField, InstallWindow, Segmented, rich, sizeText } from './ui.jsx';
 import { DotaLanguage, MenuScreen, MenuThumb, MenuUnder, MenuVersion, MenuWindows } from './MenuBackground.jsx';
 import { MatchScreen, MatchUnder } from './InterfaceBuilder.jsx';
 import { FontScreen, fontCaption } from './FontPicker.jsx';
+import { REMOVE_LINK, RemoveWindow } from './RemoveWindow.jsx';
 import { customizeRemoveCommand, CUSTOMIZE_FILE } from './customize-pack.js';
 import { BY_HAND, SYSTEM, SYSTEM_NAMES } from '../system.js';
 import { PortraitPreview } from './portrait-preview.js';
@@ -69,7 +70,7 @@ export default function CustomizePage({ preset, studioItem, onRemove, replace, n
   const page = useCustomize({ preset, studioItem, onRemove, replace, notice, onNotice });
   const { MODS, find, open, setOpen, scene, setScene, menuPage, chooseScene, bg, ui, font, d2, pt, looks, undoLook, dropLook, states, summary, changed, partSize, rows, files, total, estimate,
     titles, follow, dots, touch, fields, reset, unseen, encoding, delivery, setDelivery, install, setInstall, handed, setHanded, busy, error, made, hudThumb, setHudThumb, download } = page;
-  const [inside, setInside] = useState(false);
+  const [inside, setInside] = useState(false), [removing, setRemoving] = useState(REMOVE_LINK ? 'link' : '');
   // An old link to a section lower in the panel (?tab=font, ?page=loading…): it is scrolled to.
   useEffect(() => {
     if (open === 'bg' || !open) return undefined;
@@ -151,12 +152,14 @@ export default function CustomizePage({ preset, studioItem, onRemove, replace, n
           : <button type="button" className="catalog-button primary cz-download" disabled={!titles.length || !!bg.fetching} onClick={download}>
             <Icon name={delivery === 'command' ? 'terminal' : 'download'}/>{delivery === 'command' ? t('Собрать и получить команду') : t('Скачать всё одним файлом')}</button>}
         <div className="custom-foot-row"><button type="button" className="catalog-link" aria-expanded={inside} onClick={() => { if (!inside) track('customize.inside'); setInside(!inside); }}>{t('Что внутри')}<Icon name={inside ? 'chevron' : 'chevronUp'} size={14}/></button>
-          <button type="button" className="catalog-link" onClick={() => { track('customize.install-help'); setInstall(true); }}>{t('Как установить')}</button></div>
+          <button type="button" className="catalog-link" onClick={() => { track('customize.install-help'); setInstall(true); }}>{t('Как установить')}</button>
+          <button type="button" className="catalog-link" onClick={() => setRemoving('page')}>{t('Убрать из Dota')}</button></div>
       </footer>
     </aside>
     {PHONE && <div className="cz-phone-bar"><div><b>{changed.length ? sizeLine : t('Пока всё как в Dota')}</b>{changed.map((module) => module.title).join(', ') || t('Всё собирается на компьютере')}</div>
       <a className="catalog-button primary" href={`/api/catalog/pc/${pcCode(location)}`} target="_blank" rel="noopener" onClick={() => track('pc.send', { from: 'customize' })}><Icon name="telegram"/>{t('Прислать на ПК')}</a></div>}
     <MenuWindows bg={bg}/>
+    {removing && <RemoveWindow from={removing} onClose={() => setRemoving('')}/>}
     {install && <Install delivery={delivery} handed={delivery === 'command' ? handed : null} made={made} bg={bg} onClose={() => setInstall(false)}/>}
   </main>;
 }

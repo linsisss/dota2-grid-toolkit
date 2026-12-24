@@ -1,0 +1,61 @@
+{
+  "version": "2.3.3",
+  "date": "2026-12-24",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.3.3",
+  "sections": [
+    {
+      "title": "Оформление Dota",
+      "changes": [
+        { "text": "Кнопка «Убрать из Dota»: одна команда убирает оформление с сайта", "children": ["Всё сразу или по частям: меню, матч, моды d2pfx, портреты, курсор, шрифт"] }
+      ]
+    },
+    {
+      "title": "Редактор",
+      "changes": [
+        { "text": "Шаблон «Мои герои»: сетка из героев, на которых ты играешь", "children": ["По ссылке на Steam или коду друга, с матчами и винрейтом"] }
+      ]
+    },
+    {
+      "title": "Мастерская",
+      "changes": [
+        { "text": "«Загрузить пачкой»: несколько сеток за раз" },
+        { "text": "«Статистика» в своём профиле: скачивания и лайки по дням" }
+      ]
+    },
+    {
+      "title": "Инструкции",
+      "changes": [
+        { "text": "Новые страницы: анимированный фон, HUD, курсор, портреты, экран загрузки и другие", "children": ["Ссылки внизу главной"] }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Dota look",
+        "changes": [
+          { "text": "«Remove from Dota» button: one command takes away the look installed from the site", "children": ["All at once or by parts: menu, match, d2pfx mods, portraits, cursor, font"] }
+        ]
+      },
+      {
+        "title": "Editor",
+        "changes": [
+          { "text": "«My heroes» template: a grid of the heroes you play", "children": ["From a Steam link or friend code, with matches and win rate"] }
+        ]
+      },
+      {
+        "title": "Workshop",
+        "changes": [
+          { "text": "«Upload several»: several grids at once" },
+          { "text": "«Statistics» in your profile: downloads and likes by day" }
+        ]
+      },
+      {
+        "title": "Guides",
+        "changes": [
+          { "text": "New pages: animated background, HUD, cursor, portraits, loading screen and more", "children": ["Links at the bottom of the home page"] }
+        ]
+      }
+    ]
+  }
+}

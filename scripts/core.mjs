@@ -509,11 +509,11 @@ function addConfig(doc, name = t('Новая сетка'), kind = 'blank') {
 // right portraits; a hero added later has none. They become categories without heroes on export.
 export const META_CAPTIONS = Object.freeze(['PICKRATE', 'WINRATE']);
 const META_LINE = 16, META_CAPTION_GAP = 10;
-function metaMeasure(heroIds, labels, measure) {
+function metaMeasure(heroIds, labels, measure, captions = META_CAPTIONS) {
   const pair = (text) => [String(text), Math.round(measure(String(text)) * 100) / 100];
   const rows = {};
   heroIds.forEach((id, k) => { if (Array.isArray(labels?.[k]) && labels[k].length) rows[id] = labels[k].slice(0, 2).map(pair); });
-  return { rows, captions: META_CAPTIONS.map(pair) };
+  return { rows, captions: captions.map(pair) };
 }
 function cleanMeta(meta) {
   const pair = (value) => Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && value[0].length <= 40 && finite(value[1]) && value[1] >= 0 && value[1] < 2000;
@@ -547,24 +547,26 @@ function metaGroupSize(count, scale) {
   return { w: Math.max(1, count) * DOTA.cellWidth * scale + pad * 2, h: DOTA.cellHeight * scale + pad * 2 };
 }
 // A meta group ready to add: `labels[k]` are the two lines under hero k; `measure(text)` their widths.
-function metaGroup(doc, { name, heroIds, labels, x, y, scale = 1.08, measure }) {
-  return entity(doc, { type: 'heroes', name, heroIds: [...heroIds], x, y, ...metaGroupSize(heroIds.length, scale), layer: 'heroes', meta: metaMeasure(heroIds, labels, measure) });
+function metaGroup(doc, { name, heroIds, labels, x, y, scale = 1.08, measure, captions }) {
+  return entity(doc, { type: 'heroes', name, heroIds: [...heroIds], x, y, ...metaGroupSize(heroIds.length, scale), layer: 'heroes', meta: metaMeasure(heroIds, labels, measure, captions) });
 }
 // A grid of the hero meta: a heading and a meta group per position. Five groups with the numbers
 // and their captions do not fit the 593-unit grid in one column, so they make two: carry, mid,
-// offlane on the left, the two supports and the data's note (`legend`) on the right.
+// offlane on the left, the two supports and the data's note (`legend`) on the right. `captions`: the two
+// lines' names; `compact`: no group for a position without heroes (a personal grid), the rest close up.
 const META_SCALE = 0.92, META_ROW = 140, META_TOP = 50;
-function addMetaConfig(doc, name, heading, groups, { labels = null, legend = [], measure = (text) => Array.from(text).length * 9 } = {}) {
+function addMetaConfig(doc, name, heading, groups, { labels = null, legend = [], captions = META_CAPTIONS, compact = false, measure = (text) => Array.from(text).length * 9 } = {}) {
   if (!Array.isArray(groups) || groups.length !== META_POSITIONS.length || groups.some((ids) => !Array.isArray(ids) || ids.length > 10 || ids.some((id) => !Number.isSafeInteger(id))))
     throw new Error(t('Не удалось собрать сетку меты.'));
   const next = addConfig(doc, name, 'blank');
-  const caption = Math.max(...META_CAPTIONS.map((text) => measure(text))) + META_CAPTION_GAP + DOTA.listPadding * 2;
+  const caption = Math.max(...captions.map((text) => measure(text))) + META_CAPTION_GAP + DOTA.listPadding * 2;
   const { w } = metaGroupSize(10, META_SCALE), gap = 24;
   const left = Math.round((WIDTH - 2 * (caption + w) - gap) / 2 + caption);
   const slot = (i) => ({ x: left + (i < 3 ? 0 : caption + w + gap), y: META_TOP + (i % 3) * META_ROW });
   const text = (value, x, y) => next.entities.push(entity(next, { type: 'text', name: value, text: value, x, y, w: Math.max(30, Math.ceil(measure(value)) + 8), h: 30, layer: 'decor' }));
-  groups.forEach((heroIds, i) => next.entities.push(metaGroup(next, { name: t(META_POSITIONS[i]), heroIds, labels: labels?.[i], ...slot(i), scale: META_SCALE, measure })));
-  const free = slot(5);
+  const shown = groups.map((heroIds, i) => ({ heroIds, i })).filter(({ heroIds }) => !compact || heroIds.length);
+  shown.forEach(({ heroIds, i }, at) => next.entities.push(metaGroup(next, { name: t(META_POSITIONS[i]), heroIds, labels: labels?.[i], ...slot(at), scale: META_SCALE, measure, captions })));
+  const free = slot(shown.length);
   legend.forEach((value, line) => text(value, free.x, free.y + 30 + line * 22));
   text(heading, Math.round((WIDTH - measure(heading)) / 2 - DOTA.listPadding), 12);
   return next;

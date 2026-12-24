@@ -16,7 +16,7 @@ import { VersionButton } from '../ChangelogButton.jsx';
 import { openCommunity } from '../Community.jsx';
 import { COMMUNITY } from '../../scripts/community.mjs';
 import LanguageSwitch from '../LanguageSwitch.jsx';
-import { t } from '../../scripts/i18n.mjs';
+import { lang, t } from '../../scripts/i18n.mjs';
 import { useLanguage } from '../useLanguage.js';
 
 // The home page (redesigned on 2026-10-06: «слишком много элементов»). A header like the other
@@ -121,8 +121,12 @@ function Cards() {
     <Card thumb={<GridThumb />} title={t('Сетка героев')} text={t('Разложи героев по позициям, нарисуй символами арт или надпись и поставь сетку в Dota за пару кликов.')} action={t('Создать сетку')} href={STUDIO_PATH} more={t('Готовые сетки')} moreHref={CATALOG_PATH} />
   </div>;
 }
+// The answer pages (server/seo-guides.mjs, server/seo-topics.mjs): the site's own links to them.
+const HOWTO = () => (lang === 'en' ? [['dota-2-customization', 'Dota 2 customization'], ['dota-2-custom-menu-background', 'Menu background'], ['dota-2-hero-grid', 'Hero grid']]
+  : [['kastomizaciya-dota-2', 'Кастомизация Dota 2'], ['fon-glavnogo-menyu-dota-2', 'Свой фон'], ['animirovannyj-fon-dota-2', 'Анимированный фон'], ['konstruktor-menyu-dota-2', 'Конструктор меню'], ['hud-dota-2', 'HUD'], ['kursor-dota-2', 'Курсор'],
+    ['shrift-dota-2', 'Шрифт'], ['portrety-geroev-dota-2', 'Портреты героев'], ['ekran-zagruzki-dota-2', 'Экран загрузки'], ['sozdat-setku-geroev', 'Своя сетка героев'], ['setka-geroev-po-rolyam', 'Сетка по ролям'], ['arty-dlya-setki-geroev', 'Арты для сетки'], ['kak-postavit-setku-geroev', 'Как поставить сетку']]);
 function Footer() {
-  return <footer className="landing-footer home-footer"><Credits /><span className="landing-footer-source"><a href="https://github.com/linsisss/dota2-grid-toolkit" target="_blank" rel="noreferrer">GitHub<Icon name="external" /></a><VersionButton /><LanguageSwitch /></span></footer>;
+  return <footer className="landing-footer home-footer"><nav className="home-howto" aria-label={t('Инструкции')}><b>{t('Инструкции')}</b>{HOWTO().map(([slug, name]) => <a key={slug} href={`/${slug}`}>{name}</a>)}</nav><Credits /><span className="landing-footer-source"><a href="https://github.com/linsisss/dota2-grid-toolkit" target="_blank" rel="noreferrer">GitHub<Icon name="external" /></a><VersionButton /><LanguageSwitch /></span></footer>;
 }
 
 // The same two ways in the New Year first screen, each shown by what comes out of it in Dota: the menu with a
@@ -176,7 +180,7 @@ function UsualHome() {
 
 function HomePage() {
   useLanguage();
-  useEffect(() => { document.title = t('GridStudio — сетки героев, фоны и шрифты для Dota 2'); });
+  useEffect(() => { document.title = t('GridStudio — кастомизация Dota 2: сетки героев, фоны, HUD и шрифты'); });
   return isNewYear() ? <WinterHome /> : <UsualHome />;
 }
 

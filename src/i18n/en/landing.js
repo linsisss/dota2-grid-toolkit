@@ -57,4 +57,7 @@ export default {
   'Герои по ролям, рисунки и надписи.': 'Heroes by role, drawings and captions.',
   'Готовые фоны': 'Ready backgrounds', 'Готовые сетки': 'Ready grids',
   'Ещё на сайте': 'More on the site', 'Герой дня по портрету': 'Hero of the day by portrait', 'Девять игр Crownfall': 'Nine Crownfall games', 'Моды и советы': 'Mods and tips',
+  // The page’s title and the links to the answer pages (2026-12-24).
+  'GridStudio — кастомизация Dota 2: сетки героев, фоны, HUD и шрифты': 'GridStudio — Dota 2 customization: hero grids, backgrounds, HUD and fonts',
+  'Инструкции': 'How-to'
 };

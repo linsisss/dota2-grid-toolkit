@@ -2232,14 +2232,14 @@ export function createStudio(projectStorage, initial) {
     $('confirmDeleteGrid').focus();
   }
   // «Мета» (src/MetaDialog.jsx): a new grid of the strongest heroes per position, or a group's heroes
-  // put in meta order (`groupId`).
+  // put in meta order (`groupId`); 'mine': the heroes of a Steam profile (src/MyHeroesDialog.jsx).
   function openMeta(request = null) {
     groupChoice = null;
     if (typeof request === 'number') {
       const group = doc.entities.find((e) => e.id === request && e.type === 'heroes');
       if (!group) return;
       metaDialog = { mode: 'sort', id: group.id, name: group.name, heroIds: [...group.heroIds] };
-    } else metaDialog = { mode: request === 'group' ? 'group' : 'grid' };
+    } else metaDialog = { mode: request === 'group' || request === 'mine' ? request : 'grid' };
     publishUI();
   }
   // Every «add a group» button asks first: an ordinary group or a meta group (the user, 02.10.2026).
@@ -4387,7 +4387,7 @@ export function createStudio(projectStorage, initial) {
       const added = commit(() => {
         doc = C.addMetaConfig(doc, name, heading, groups, { ...options, measure: (text) => measureCategoryWidth(ctx, text).width });
         selected.clear(); pickerGroupId = null;
-      }, t('Сетка меты добавлена в файл'));
+      }, options.done || t('Сетка меты добавлена в файл'));
       if (added) { metaDialog = null; resetGridView(); track('editor.file', { action: 'template' }); }
       return added;
     },

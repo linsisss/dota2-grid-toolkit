@@ -161,7 +161,7 @@ export default function LandingGallery({ home = false }) {
     return () => window.removeEventListener('popstate', pop);
   }, [home]);
   useEffect(() => {
-    document.title = home ? t('GridStudio — сетки героев, фоны и шрифты для Dota 2') : `GridStudio — ${index + 1}. ${t(variant.name)}`;
+    document.title = home ? t('GridStudio — кастомизация Dota 2: сетки героев, фоны, HUD и шрифты') : `GridStudio — ${index + 1}. ${t(variant.name)}`;
     const list = variantList.current;
     const active = list?.querySelector('[aria-pressed="true"]');
     if (active) {

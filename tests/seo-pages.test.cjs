@@ -32,16 +32,33 @@ test('robots.txt points at the sitemap, and the sitemap lists the search pages',
 
 test('the answer pages: plain HTML with the steps, FAQ and HowTo data, a button into the tool', async () => {
   const { seoGuide, seoGuidePaths, SEO_GUIDES } = await import('../server/seo-guides.mjs');
-  assert.deepEqual(seoGuidePaths(), ['/sozdat-setku-geroev', '/kak-postavit-setku-geroev', '/fon-glavnogo-menyu-dota-2', '/shrift-dota-2']);
+  // nginx lists these addresses (docs/catalog.md): a new page needs its location there too.
+  assert.deepEqual(seoGuidePaths(), ['/sozdat-setku-geroev', '/kak-postavit-setku-geroev', '/fon-glavnogo-menyu-dota-2', '/shrift-dota-2',
+    '/kastomizaciya-dota-2', '/animirovannyj-fon-dota-2', '/konstruktor-menyu-dota-2', '/hud-dota-2', '/kursor-dota-2', '/portrety-geroev-dota-2', '/ekran-zagruzki-dota-2',
+    '/setka-geroev-po-rolyam', '/arty-dlya-setki-geroev', '/dota-2-hero-grid', '/dota-2-custom-menu-background', '/dota-2-customization']);
+  const titles = new Set(), leads = new Set();
   for (const slug of Object.keys(SEO_GUIDES)) {
     const html = seoGuide(slug, { origin: 'https://gridstudio.me' });
     assert.match(html, new RegExp(`<link rel="canonical" href="https://gridstudio.me/${slug}">`));
     assert.match(html, /"@type":"FAQPage"/); assert.match(html, /"@type":"HowTo"/);
-    assert.match(html, /<h2>Частые вопросы<\/h2>/);
+    const page = SEO_GUIDES[slug], english = page.lang === 'en';
+    assert.ok(html.includes(`<html lang="${english ? 'en' : 'ru'}">`) && html.includes(english ? '<h2>Questions</h2>' : '<h2>Частые вопросы</h2>'), slug);
+    if (english) assert.doesNotMatch(JSON.stringify(page), /[А-Яа-яЁё]/, slug);
+    // No page repeats another's title or description, and both fit a search result.
+    titles.add(page.title); leads.add(page.lead);
+    assert.ok(page.title.length <= 75 && page.lead.length >= 100 && page.lead.length <= 260, `${slug}: ${page.title.length}, ${page.lead.length}`);
+    // Its buttons and its other language lead somewhere.
+    for (const { href } of [page.cta, page.more]) assert.match(href, /^\/(?:customize|editor|workshop|grids|backgrounds|guides|[a-z0-9-]+-dota-2|sozdat-setku-geroev|kak-postavit-setku-geroev)(?:\?|$)/, slug);
+    if (page.pair) { assert.ok(SEO_GUIDES[page.pair], slug); assert.match(html, new RegExp(`hreflang="ru" href="https://gridstudio.me/${page.pair}"`)); }
     assert.match(html, new RegExp(`"seo:guide/${slug}"`));
   }
   assert.match(seoGuide('sozdat-setku-geroev', { origin: '' }), /<a href="\/editor">Открыть редактор<\/a>/);
-  assert.equal(seoGuide('nope', { origin: '' }), null);
+  assert.deepEqual([titles.size, leads.size], [seoGuidePaths().length, seoGuidePaths().length]);
+  assert.match(seoGuide('kastomizaciya-dota-2', { origin: '' }), /hreflang="en" href="\/dota-2-customization"/);
+  for (const slug of ['nope', 'constructor', '__proto__']) assert.equal(seoGuide(slug, { origin: '' }), null);
+  // Live works on a page that shows them, never the 18+ ones.
+  const html = seoGuide('animirovannyj-fon-dota-2', { origin: '', list: (section, tag, page) => ({ items: page ? [] : [item(1, 'Космос'), item(2, 'Взрослое', ['18+'])] }) });
+  assert.match(html, /href="\/customize\?background=1"/); assert.doesNotMatch(html, /background=2"/);
 });
 
 test('Yandex Metrika: in the site\'s own pages on production only', async () => {

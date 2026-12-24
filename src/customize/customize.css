@@ -321,6 +321,12 @@ html:has(#catalog-root .custom-app), body:has(#catalog-root .custom-app) { overf
 .custom-install ol { margin:0 0 14px; padding-left:20px; display:grid; gap:10px; }
 .custom-install code { background:#ffffff12; border-radius:4px; padding:1px 6px; font-size:13px; }
 .custom-install .catalog-muted { font-size:13px; }
+.cz-remove-more { border-top:1px solid #ffffff14; }
+.cz-remove-more summary { display:flex; align-items:center; gap:6px; padding:12px 0; color:var(--cat-ink); font-size:14px; cursor:pointer; list-style:none; }
+.cz-remove-more summary::-webkit-details-marker { display:none; }
+.cz-remove-more summary svg { color:var(--cat-muted); transition:transform 160ms; }
+.cz-remove-more[open] summary svg { transform:rotate(90deg); }
+.cz-remove-more > .catalog-muted { margin:0 0 8px; }
 /* «Вернуть обычный шрифт»: the command and the way by hand, one under the other. */
 .custom-restore { display:grid; gap:22px; }
 .custom-restore section { display:grid; gap:10px; }

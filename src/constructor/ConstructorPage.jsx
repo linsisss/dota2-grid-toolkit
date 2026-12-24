@@ -12,6 +12,7 @@ import { DESIGN_LIMIT, deleteDesign, getDesigns, saveDesign, useDesigns } from '
 import { keepMedia } from '../customize/look-store.js';
 import { useCustomize } from '../customize/useCustomize.js';
 import { ASPECT_ORDER, Install, Receipt } from '../customize/CustomizePage.jsx';
+import { REMOVE_LINK, RemoveWindow } from '../customize/RemoveWindow.jsx';
 import { MenuScreen, MenuWindows } from '../customize/MenuBackground.jsx';
 import { MatchScreen } from '../customize/InterfaceBuilder.jsx';
 import { FontScreen } from '../customize/FontPicker.jsx';
@@ -79,7 +80,7 @@ export default function ConstructorPage({ preset, studioItem, onRemove, replace,
   const [widgetTab, setWidgetTab] = useState(() => { try { return sessionStorage.getItem('gridstudio.widget-shelf') === 'workshop' ? 'workshop' : 'library'; } catch { return 'library'; } });
   const showWidgetTab = (tab) => { setWidgetTab(tab); try { sessionStorage.setItem('gridstudio.widget-shelf', tab); } catch { /* This visit only. */ } };
   const [zoom, setZoom] = useState(0), [scale, setScale] = useState(0), [layout, setLayout] = useState(0);
-  const [prefs, setPrefs] = useState(readPrefs), [summaryOpen, setSummaryOpen] = useState(false), [building, setBuilding] = useState(false), [docOpen, setDocOpen] = useState(false), [ratioOpen, setRatioOpen] = useState(false);
+  const [prefs, setPrefs] = useState(readPrefs), [summaryOpen, setSummaryOpen] = useState(false), [building, setBuilding] = useState(false), [removing, setRemoving] = useState(REMOVE_LINK ? 'link' : ''), [docOpen, setDocOpen] = useState(false), [ratioOpen, setRatioOpen] = useState(false);
   const [toast, setToast] = useState(null), [, setTick] = useState(0);
   const board = useRef(null), live = useMemo(liveStore, []);
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* This visit only. */ } }, [prefs]);
@@ -528,8 +529,9 @@ export default function ConstructorPage({ preset, studioItem, onRemove, replace,
         {sum > 0 && <div className="kz-sum-total"><span>{t('Одна сборка для Dota')}</span><b>{sizeText(sum, sumEstimate)}</b></div>}
         <button type="button" className="catalog-button primary kz-sum-build" onClick={() => { setSummaryOpen(false); openBuild(); }}><Icon name="archive" size={16}/>{t('Собрать и установить')}</button>
       </div>}
-      <button type="button" className="kz-glass kz-sum-chip" aria-expanded={summaryOpen} onClick={() => setSummaryOpen((value) => !value)}>
+      <div className="kz-sum-row"><button type="button" className="kz-glass kz-sum-chip" aria-expanded={summaryOpen} onClick={() => setSummaryOpen((value) => !value)}>
         <Icon name="archive" size={17}/>{partsCount ? <><span>{t('В сборке: {count}', { count: partsCount })}</span><b>{sum ? sizeText(sum, sumEstimate) : ''}</b></> : <span>{t('Пока всё как в Dota')}</span>}</button>
+        <button type="button" className="kz-glass kz-sum-chip kz-remove" onClick={() => setRemoving('constructor')}><Icon name="trash" size={16}/><span>{t('Убрать из Dota')}</span></button></div>
     </div>
 
     <Shelf shelf={shelf} onShelf={(value) => { setShelf(value); setSearch(''); }} query={search} onQuery={setSearch} page={page} open={shownModule}
@@ -556,7 +558,8 @@ export default function ConstructorPage({ preset, studioItem, onRemove, replace,
         <div className="catalog-actions"><button type="button" className="catalog-button" onClick={() => setRemovingDesign(null)}>{t('Оставить')}</button>
           <button type="button" className="catalog-button danger" onClick={() => { deleteDesign(removingDesign.id); say(t('Удалено: {name}', { name: removingDesign.design.name })); setRemovingDesign(null); }}><Icon name="trash"/>{t('Удалить')}</button></div></div>
     </Modal>}
-    {building && <BuildWindow page={page} rows={buildRows} sum={sum} sumEstimate={sumEstimate} canBuild={canBuild} note={buildNote} onBuild={build} onClose={() => setBuilding(false)} onOpen={(id) => { setBuilding(false); if (id !== 'widgets') openModule(id); }}/>}
+    {building && <BuildWindow page={page} rows={buildRows} sum={sum} sumEstimate={sumEstimate} canBuild={canBuild} note={buildNote} onBuild={build} onClose={() => setBuilding(false)} onRemove={() => { setBuilding(false); setRemoving('build'); }} onOpen={(id) => { setBuilding(false); if (id !== 'widgets') openModule(id); }}/>}
+    {removing && <RemoveWindow from={removing} onClose={() => setRemoving('')}/>}
     {page.install && <Install delivery={page.delivery} handed={page.delivery === 'command' ? page.handed : null} made={page.made} bg={bg} onClose={() => page.setInstall(false)}/>}
   </div>;
 }
@@ -603,7 +606,7 @@ function Layers({ widgets, selected, locked, onSelect, onTool, onReorder, bg, on
 }
 
 // «Собрать и установить»: what goes in, how to install, and the build itself (useCustomize download()).
-function BuildWindow({ page, rows, sum, sumEstimate, canBuild, note, onBuild, onClose, onOpen }) {
+function BuildWindow({ page, rows, sum, sumEstimate, canBuild, note, onBuild, onClose, onRemove, onOpen }) {
   const { bg, busy, encoding, delivery, setDelivery, setHanded, error, total, files } = page;
   return <Modal title={t('Собрать и установить')} icon="archive" size="md" onClose={onClose} lead={t('Всё, что на этой странице, — одной сборкой для Dota.')}>
     <div className="kz-build-win">
@@ -618,7 +621,8 @@ function BuildWindow({ page, rows, sum, sumEstimate, canBuild, note, onBuild, on
         {encoding && <button type="button" className="catalog-icon" aria-label={t('Отменить')} onClick={bg.cancel}><Icon name="close"/></button>}</div>
         : <button type="button" className="catalog-button primary kz-build-go" disabled={!canBuild || !!bg.fetching} onClick={onBuild}>
           <Icon name={delivery === 'command' ? 'terminal' : 'download'}/>{delivery === 'command' ? t('Собрать и получить команду') : t('Скачать всё одним файлом')}</button>}
-      <button type="button" className="catalog-link kz-build-help" onClick={() => page.setInstall(true)}>{t('Как установить')}</button>
+      <div className="kz-build-links"><button type="button" className="catalog-link kz-build-help" onClick={() => page.setInstall(true)}>{t('Как установить')}</button>
+        <button type="button" className="catalog-link kz-build-help" onClick={onRemove}>{t('Убрать из Dota')}</button></div>
     </div>
   </Modal>;
 }

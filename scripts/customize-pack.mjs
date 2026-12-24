@@ -24,6 +24,24 @@ export const FONT_FILE = /^[a-z0-9._-]+\.otf$/;
 export const CUSTOMIZE_TEXTS = Object.freeze(['OFL.txt', 'ПРОЧТИ.txt', 'README.txt']);
 // The modules of the page, in its order; the statistics count which of them a file had.
 export const CUSTOMIZE_PARTS = Object.freeze(['bg', 'grid', 'hero', 'loading', 'buttons', 'menuparts', 'hud', 'hudskin', 'hudparts', 'chat', 'cursor', 'click', 'pings', 'deny', 'font', 'texts', 'voice', 'portraits']);
+// GridStudio's mark (2026-12-24, the owner: «можем ли мы каждый впк как то маркировать и в команде на удаление
+// чтобы показывало что можно удалить по частям»): a small file, first in each of our packs, whose name says which
+// pack it is and what is inside — gridstudio/menu-bg-loading.gsmark. The remove command reads it from the pack's
+// first bytes (scripts/installer.mjs), so it tells our build from another site's mod under the same name, also one
+// put in by hand. Nothing in Dota opens it. A cursor's pictures carry CURSOR_MARK (scripts/dota-cursor.mjs).
+export const PAK_PARTS = Object.freeze({
+  menu: Object.freeze(['bg', 'grid', 'hero', 'loading', 'buttons', 'theme', 'widgets', 'meta']),
+  match: Object.freeze(['hud', 'chat', 'texts']),
+  d2pfx: Object.freeze(['menuparts', 'hudskin', 'hudparts', 'click', 'pings', 'deny', 'voice']),
+  portraits: Object.freeze(['portraits'])
+});
+const MARK_FILE = /^gridstudio\/([a-z0-9]+(?:-[a-z0-9]+)*)\.gsmark$/, MARK_TEXT = 'GridStudio - https://gridstudio.me';
+export const packMark = (pak, parts = []) => ({ path: `gridstudio/${[pak, ...PAK_PARTS[pak].filter((part) => parts.includes(part))].join('-')}.gsmark`, data: new TextEncoder().encode(MARK_TEXT) });
+// Whether a pack's file is exactly such a mark (the server's checks leave it out).
+export function isPackMark({ path, data }) {
+  const [pak, ...parts] = MARK_FILE.exec(path)?.[1].split('-') || [];
+  return !!pak && Object.hasOwn(PAK_PARTS, pak) && parts.every((part) => PAK_PARTS[pak].includes(part)) && data.length === MARK_TEXT.length && new TextDecoder().decode(data) === MARK_TEXT;
+}
 // Where an archive entry goes: { kind: 'russian' | 'fonts' | 'text', path } or null for one that may not be there.
 export function customizeEntry(name) {
   if (name.startsWith(CUSTOMIZE_DIRS.russian) && RUSSIAN_FILE.test(name.slice(CUSTOMIZE_DIRS.russian.length))) return { kind: 'russian', path: name.slice(CUSTOMIZE_DIRS.russian.length) };

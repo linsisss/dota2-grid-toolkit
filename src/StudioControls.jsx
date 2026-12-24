@@ -15,6 +15,7 @@ import { TextArtButton } from './TextArtDialog.jsx';
 import { CanvasContextMenu, DockLabels, Tooltips } from './EditorActions.jsx';
 import { ArtworkOptimizer } from './ArtworkOptimizer.jsx';
 import { MetaDialog } from './MetaDialog.jsx';
+import { MyHeroesDialog } from './MyHeroesDialog.jsx';
 import metaMedal from '../assets/ranks/rank8.webp?url';
 import { ZoomFields } from './ZoomFields.jsx';
 import EditorCatalog from './catalog/EditorCatalog.jsx';
@@ -102,6 +103,14 @@ function ProjectPanel({ editor, state }) {
           <span>
             <strong>{t('По мете')}</strong>
             <small>{t('Сильные герои позиций · STRATZ')}</small>
+          </span>
+          <span>↗</span>
+        </button>
+        <button className="is-meta" onClick={() => editor.openMeta('mine')}>
+          <span className="template-icon">◉</span>
+          <span>
+            <strong>{t('Мои герои')}</strong>
+            <small>{t('Из профиля Steam · STRATZ')}</small>
           </span>
           <span>↗</span>
         </button>
@@ -686,7 +695,8 @@ export function StudioControls({ editor, panel: openPanel = null }) {
       <EditorCatalog editor={editor}/>
       {state.picker && <HeroPicker key={state.picker.id} editor={editor} group={state.picker} />}
       {optimization && <ArtworkOptimizer editor={editor} source={optimization} onClose={() => setOptimization(null)} />}
-      {state.metaDialog && <MetaDialog editor={editor} request={state.metaDialog}/>}
+      {state.metaDialog?.mode === 'mine' && <MyHeroesDialog editor={editor}/>}
+      {state.metaDialog && state.metaDialog.mode !== 'mine' && <MetaDialog editor={editor} request={state.metaDialog}/>}
       {state.groupChoice && <GroupChoice editor={editor} anchor={state.groupChoice}/>}
       {state.drawingOpen && (
         <DrawingDialog

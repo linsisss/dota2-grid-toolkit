@@ -12,7 +12,7 @@ import { readVtex } from '../scripts/dota-vtex.mjs';
 import { HUD_STYLE } from '../scripts/hud-style.mjs';
 import { ABILITIES_PATH, TEXTS_PATH } from '../scripts/dota-texts.mjs';
 import { CURSOR_IDS as CURSOR_ID_LIST, CURSOR_SIZES } from '../scripts/dota-cursor.mjs';
-import { CUSTOMIZE_PAKS, customizeEntry } from '../scripts/customize-pack.mjs';
+import { CUSTOMIZE_PAKS, customizeEntry, isPackMark } from '../scripts/customize-pack.mjs';
 import { DOTA_FONT_FILES } from '../scripts/dota-font.mjs';
 import { D2PFX_FILE, D2PFX_NO_LAYOUTS, PLAY_LAYOUT, playLayout } from '../scripts/d2pfx-mods.mjs';
 import { portraitsPackProblem } from '../scripts/hero-portraits.mjs';
@@ -60,13 +60,15 @@ export function panoramaProblem(text) {
   for (const [, src] of text.matchAll(/<include\s+src\s*=\s*["']([^"']*)["']/gi)) if (!/^(?:s2r:\/\/panorama\/|file:\/\/\{resources\}\/)/.test(src)) return 'подключение';
   return '';
 }
+// A pack's files without GridStudio's own mark (scripts/customize-pack.mjs packMark), which is exactly what the site writes.
+const packFiles = (bytes) => readVPK(bytes).files.filter((file) => !isPackMark(file));
 const EBML = [0x1a, 0x45, 0xdf, 0xa3];
 // `whole`: the background's own pack has the menu's video and dashboard; inside the customization's one
 // file it may carry only the other parts (no menu background: scripts/menu-background.mjs, video null),
 // but a layout that plays the menu's video comes with it.
 function backgroundProblem(bytes, { whole = true } = {}) {
   let files;
-  try { files = readVPK(bytes).files; } catch { return 'Это не фон GridStudio.'; }
+  try { files = packFiles(bytes); } catch { return 'Это не фон GridStudio.'; }
   const has = (path) => files.some((file) => file.path === path);
   if (whole ? !has(MENU_PACK_PATHS[0]) || !has(MENU_PACK_VIDEOS[0]) : !files.length || (has(MENU_LAYOUT) && !has(MENU_VIDEO))) return 'Это не фон GridStudio.';
   for (const file of files) {
@@ -133,7 +135,7 @@ function fontProblem(bytes) {
 const INTERFACE_PATHS = [HUD_STYLE, TEXTS_PATH, ABILITIES_PATH];
 function interfaceProblem(bytes) {
   let files;
-  try { files = readVPK(bytes).files; } catch { return 'Это не интерфейс GridStudio.'; }
+  try { files = packFiles(bytes); } catch { return 'Это не интерфейс GridStudio.'; }
   if (!files.length) return 'Это не интерфейс GridStudio.';
   for (const file of files) {
     if (!INTERFACE_PATHS.includes(file.path)) return 'В интерфейсе есть лишний файл.';
@@ -167,7 +169,7 @@ let d2pfxKnown = null;
 const d2pfxFiles = () => (d2pfxKnown ||= JSON.parse(readFileSync(new URL('./d2pfx-files.json', import.meta.url), 'utf8')).files);
 export function d2pfxProblem(bytes) {
   let files;
-  try { files = readVPK(bytes).files; } catch { return 'Это не моды d2pfx.'; }
+  try { files = packFiles(bytes); } catch { return 'Это не моды d2pfx.'; }
   if (!files.length || files.length > 2000) return 'Это не моды d2pfx.';
   const known = d2pfxFiles(), seen = new Set();
   for (const file of files) {

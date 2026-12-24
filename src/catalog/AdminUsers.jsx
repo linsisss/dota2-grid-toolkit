@@ -4,13 +4,15 @@ import { Icon, Notice } from './Common.jsx';
 import { BadgeIcons } from './Badges.jsx';
 import { profilePath } from './Creator.jsx';
 import { sourceColor } from './stat-sources.js';
+import { CATALOG_LIMITS } from '../../scripts/catalog-document.mjs';
 
 // «Пользователи» (server/admin-users.mjs; asked for on 2026-10-03, redone the same day with where people
 // came from): everyone who signed in with Telegram — their profile, their Telegram, where they came from
 // (server/site-stats.mjs signup), when they joined and were here last (a green dot while on the site),
 // what they published and commented. A search, the sources as filters, three orders, 50 at a time; a row
 // opens to the details. The first page refreshes itself every 30 s while the tab is shown. Admins only.
-// The details make an account a moderator or take it back (server/moderators.mjs, asked for on 2026-10-04).
+// The details make an account a moderator or take it back (server/moderators.mjs, asked for on 2026-10-04),
+// and a trusted author (server/work-batches.mjs).
 const SORTS = [['new', 'Новые'], ['seen', 'Недавно заходили'], ['works', 'Больше работ']];
 const REFRESH = 30_000;
 const date = (at, time = false) => new Date(at).toLocaleString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) });
@@ -46,7 +48,18 @@ function Role({ user, onRole }) {
     {error && <Notice error>{error}</Notice>}
   </div>;
 }
-function Details({ user, onRole }) {
+// «Проверенный автор» (server/work-batches.mjs): more grids a day, nothing else.
+function Trusted({ user, onTrusted }) {
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), on = !user.trusted;
+  const toggle = () => { setBusy(true); setError(''); catalogAPI(`/admin/users/${user.id}/trusted`, { method: 'POST', body: { on } })
+    .then((value) => onTrusted(value.trusted), (problem) => setError(problem.message)).finally(() => setBusy(false)); };
+  return <div className="admin-user-role">
+    <p>{on ? `Проверенный автор может отправить ${CATALOG_LIMITS.trustedDaily} сеток за сутки вместо ${CATALOG_LIMITS.accountDaily}. Проверка сеток остаётся.` : `Проверенный автор: до ${CATALOG_LIMITS.trustedDaily} сеток за сутки.`}</p>
+    <button type="button" className={`catalog-button${on ? '' : ' danger'}`} disabled={busy} onClick={toggle}><Icon name="workshop" size={15}/>{busy ? 'Сохраняем…' : on ? 'Сделать проверенным автором' : 'Вернуть обычный лимит'}</button>
+    {error && <Notice error>{error}</Notice>}
+  </div>;
+}
+function Details({ user, onRole, onTrusted }) {
   const came = user.came, utm = came.utm && Object.entries(came.utm).map(([key, value]) => `${key}: ${value}`).join(' · ');
   const fields = [
     ['Что привело', <><Source came={came}/>{came.site && came.source !== 'other' ? <small>{came.site}</small> : null}{came.source === 'unknown' ? <small>Аккаунт создан до того, как сайт начал это запоминать.</small> : null}</>],
@@ -57,6 +70,7 @@ function Details({ user, onRole }) {
   return <div className="admin-user-details">
     <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <Role user={user} onRole={onRole}/>
+    <Trusted user={user} onTrusted={onTrusted}/>
     <div className="admin-user-links">{user.profile && <a className="catalog-button" href={profilePath(user.profile.key)} target="_blank" rel="noreferrer"><Icon name="user" size={15}/>Профиль на сайте</a>}
       {user.telegram.username && <a className="catalog-button" href={`https://t.me/${user.telegram.username}`} target="_blank" rel="noreferrer"><Icon name="telegram" size={15}/>Написать в Telegram</a>}</div>
   </div>;
@@ -65,6 +79,7 @@ function Details({ user, onRole }) {
 export default function AdminUsers({ denied }) {
   const [q, setQ] = useState(''), [sort, setSort] = useState('new'), [source, setSource] = useState(''), [data, setData] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [open, setOpen] = useState('');
   const request = useRef(0), loaded = useRef(0);
+  const patch = (id, value) => setData((current) => ({ ...current, items: current.items.map((item) => (item.id === id ? { ...item, ...value } : item)) }));
   const load = (offset = 0, quiet = false) => {
     const id = ++request.current; if (!quiet) setBusy(true);
     return catalogAPI(`/admin/users?${new URLSearchParams({ q, sort, source, offset: String(offset) })}`).then((value) => {
@@ -110,7 +125,7 @@ export default function AdminUsers({ denied }) {
               <td><div className="admin-user-works">{WORKS.filter(([key]) => user.works[key]).map(([key, label, icon]) => <span key={key} title={label}><Icon name={icon} size={12}/>{user.works[key]}</span>)}{!WORKS.some(([key]) => user.works[key]) && '—'}</div></td>
               <td>{user.comments || '—'}</td>
             </tr>
-            {shown && <tr className="admin-user-open"><td colSpan={7}><Details user={user} onRole={(role) => setData((current) => ({ ...current, items: current.items.map((item) => (item.id === user.id ? { ...item, role } : item)) }))}/></td></tr>}
+            {shown && <tr className="admin-user-open"><td colSpan={7}><Details user={user} onRole={(role) => patch(user.id, { role })} onTrusted={(trusted) => patch(user.id, { trusted })}/></td></tr>}
           </Fragment>;
         })}</tbody></table></div>}
     {data?.more && <button type="button" className="catalog-button admin-users-more" disabled={busy} onClick={() => load(data.items.length)}>{busy ? 'Загружаем…' : 'Показать ещё'}</button>}

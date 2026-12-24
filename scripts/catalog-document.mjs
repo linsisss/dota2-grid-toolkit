@@ -1,8 +1,9 @@
 import C from './core.mjs';
 
 export const CATALOG_TAGS = ['Аниме', 'Милота', '18+', 'Рамки', 'С упором на героя', 'Мемы', 'Dead inside'];
-// No symbol cap: the card shows the count and players decide. Size and category limits protect the server.
-export const CATALOG_LIMITS = Object.freeze({ bytes: 2_000_000, categories: 5000, heroes: 500, daily: 3, accountDaily: 10 });
+// `daily`: a guest's submissions in 24 hours, `accountDaily`: an account's, `trustedDaily`: a trusted author's
+// (server/work-batches.mjs); `batch`: grids sent in one go. No symbol cap: the card shows the count and players decide. Size and category limits protect the server.
+export const CATALOG_LIMITS = Object.freeze({ bytes: 2_000_000, categories: 5000, heroes: 500, daily: 3, accountDaily: 10, trustedDaily: 60, batch: 60 });
 const controls = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
 class ValidationError extends Error { constructor(message) { super(message); this.status = 400; } }
 export function catalogText(value, max, label, required = false) {

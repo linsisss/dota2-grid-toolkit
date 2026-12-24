@@ -39,6 +39,9 @@ export const ANALYTICS_EVENTS = Object.freeze({
   'customize.download': { area: 'customize', props: { mb: int(0, 1000) } },
   'customize.command-copy': { area: 'customize', props: { pack: id(80) } },
   'customize.install-help': { area: 'customize', props: {}, once: true },
+  // «Убрать из Dota» (src/customize/RemoveWindow.jsx): opened from where, and a command copied.
+  'customize.remove-help': { area: 'customize', props: { from: oneOf('constructor', 'build', 'page', 'link') }, key: 'from' },
+  'customize.remove-copy': { area: 'customize', props: { what: oneOf('all', 'grid') }, key: 'what' },
   // The constructor (/customize?app=b, src/constructor/): a widget added, removed or given a file; a shelf of
   // the dock opened; the build window opened.
   'customize.widget': { area: 'customize', props: { action: oneOf('add', 'delete', 'media'), type: id() }, key: 'type' },
@@ -70,6 +73,8 @@ export const ANALYTICS_EVENTS = Object.freeze({
   'workshop.like': { area: 'workshop', props: { kind: KIND, on: bool }, key: 'kind' },
   'workshop.comment': { area: 'workshop', props: { kind: KIND }, key: 'kind' },
   'workshop.report': { area: 'workshop', props: { kind: KIND }, key: 'kind' },
+  // «Загрузить пачкой» (src/catalog/BatchUpload.jsx): how many grids were sent.
+  'workshop.batch': { area: 'workshop', props: { count: int(0, 100) } },
   'workshop.install-help': { area: 'workshop', props: { kind: oneOf('grid', 'background') }, key: 'kind', once: true },
   'workshop.command-copy': { area: 'workshop', props: { kind: oneOf('grid', 'background'), pack: id(80) }, key: 'kind' },
 

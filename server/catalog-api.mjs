@@ -39,6 +39,9 @@ import { withGridNote } from '../scripts/grid-note.mjs';
 import { CatalogGuides } from './guides.mjs';
 import { guideAdminRoutes, guideRoutes } from './guides-api.mjs';
 import { adminJournal } from './admin-journal.mjs';
+import { authorStats } from './author-stats.mjs';
+import { WorkBatches } from './work-batches.mjs';
+import { MyHeroes } from './my-heroes.mjs';
 import { MODERATOR_ACTIONS, Moderators, moderatorAllows } from './moderators.mjs';
 import { SiteSpot, SPOT_LIMITS } from './site-spot.mjs';
 import { ItemComments } from './item-comments.mjs';
@@ -144,7 +147,7 @@ const BACKGROUND_FILE = /^\/backgrounds\/([1-9]\d{0,12})\/(poster\.jpg|video\.we
 // The landing's picture sizes (server/editor-showcase.mjs SHOWCASE_WIDTHS), kept here so the API
 // module does not load the canvas renderer until a picture is asked for.
 const LANDING_WIDTHS = [1440, 2160, 2880];
-export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, store = new CatalogStore(config.database, config.salt), steamProfiles = new SteamProfiles({ apiKey: config.steamApiKey }), backgrounds = null, heroMeta = new HeroMeta({ token: config.stratzToken }), dotadle = new Dotadle({ secret: config.salt, store }), metrika = new Metrika({ token: config.metrikaToken || '' }) } = {}) {
+export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, store = new CatalogStore(config.database, config.salt), steamProfiles = new SteamProfiles({ apiKey: config.steamApiKey }), myHeroes = new MyHeroes({ token: config.stratzToken }), backgrounds = null, heroMeta = new HeroMeta({ token: config.stratzToken }), dotadle = new Dotadle({ secret: config.salt, store }), metrika = new Metrika({ token: config.metrikaToken || '' }) } = {}) {
   const accounts = new Accounts(store), boards = new MinigameBoards(store), arts = new CatalogArts(store), stats = new SiteStats(store), analytics = new Analytics(store, stats, { timers: !config.development || config.analyticsTimers === true }), moderators = new Moderators(store), spot = new SiteSpot(store), packs = new InstallPacks(store, { dir: config.packs || join(tmpdir(), 'gridstudio-install-packs') });
   // Shared menu backgrounds keep files next to the database (config.media).
   let galleries = backgrounds;
@@ -158,6 +161,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
   const metaWidget = new MetaWidget({ heroMeta, token: config.stratzToken || '' });
   const dotaStyle = () => (styles ||= new DotaStyles({ dir: join(dirname(textsDir()), 'dota-styles') }));
   store.unlimited = config.unlimited || new Set();
+  const batches = new WorkBatches(store);
   // «Гайды» (server/guides.mjs): uploads next to the database (config.guides); unused ones are swept hourly.
   let guideStore = null;
   // Comments under grids and backgrounds (server/item-comments.mjs).
@@ -359,6 +363,13 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         response.setHeader('Cache-Control', 'public, max-age=300');
         return send(200, team);
       }
+      // How one's own works do (server/author-stats.mjs): only for oneself.
+      if (path === '/profile/stats' && method === 'GET') {
+        const member = requireUser();
+        store.rate(`profile-stats:${member.id}`, 30, 60_000);
+        response.setHeader('Cache-Control', 'no-store');
+        return send(200, authorStats(store, member.id));
+      }
       // What one liked (asked for on 2026-10-02): only for oneself, on one's own profile page.
       if (path === '/profile/likes' && method === 'GET') {
         const member = requireUser();
@@ -482,6 +493,14 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         response.setHeader('Cache-Control', 'public, max-age=3600');
         return send(200, meta);
       }
+      // «Мои герои» (server/my-heroes.mjs): the heroes of a Steam profile by position. The profile comes in the
+      // body, so it is in no log of addresses.
+      if (path === '/heroes/mine' && method === 'POST') {
+        store.rate(`my-heroes:${ipHash}`, 15, 60_000);
+        store.rate('my-heroes:global', 90, 60_000);
+        const body = await readJSON(request, 2_000), { accountId } = await steamProfiles.resolve(body.profile);
+        return send(200, await myHeroes.get(accountId, body.period));
+      }
       // «Мета героев» in Dota (server/meta-widget.mjs): the widget's web panel asks here and reads the answer off the
       // address it is sent on to (/w/ok?…&d=), since Panorama's scripts cannot read a web page. An error goes the same
       // way, as e=<status>. /w/ok itself is an empty page, the same for everyone.
@@ -525,11 +544,12 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         let cached = seoCache.get(key);
         if (!cached || cached.at < Date.now() - 600_000) {
           let body = null, type = 'text/html; charset=utf-8';
+          const seoList = (section, tag, page) => section === 'grids' ? store.list({ tag, popular: true, page }) : gallery().list({ tag, popular: true, page });
           if (seo[3] === 'robots.txt') { body = robotsText(config.origin); type = 'text/plain; charset=utf-8'; }
           else if (seo[3] === 'sitemap.xml') { body = sitemapXML(config.origin, [...seoGuidePaths().map((path) => ({ path })), ...seoEntries()]); type = 'application/xml; charset=utf-8'; }
-          else if (seo[4]) body = seoGuide(seo[4], { origin: config.origin });
+          else if (seo[4]) body = seoGuide(seo[4], { origin: config.origin, list: seoList });
           else body = seoPage(seo[1], seo[2] || '', { origin: config.origin, image: pageMeta(seo[1] === 'grids' ? 'workshop' : 'backgrounds', config.origin).image,
-            list: (section, tag, page) => section === 'grids' ? store.list({ tag, popular: true, page }) : gallery().list({ tag, popular: true, page }) });
+            list: seoList });
           cached = { at: Date.now(), body, type };
           if (body) { seoCache.set(key, cached); if (seoCache.size > 64) seoCache.delete(seoCache.keys().next().value); }
         }
@@ -849,11 +869,19 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         gallery();  // its tables
         return send(200, { similar: await store.similarity.similarToBackground(backgroundFingerprint(frames), { account: user?.id || null }) });
       }
+      // «Загрузить пачкой»: what the account may still send today, and a ticket for that many grids.
+      if (path === '/works/batch' && method === 'GET') return send(200, batches.allowance(requireUser().id));
+      if (path === '/works/batch' && method === 'POST') {
+        const member = requireUser(), body = await readJSON(request, 10_000);
+        await captcha.verify(body.captcha, identity, 'submit');
+        return send(201, batches.start(member.id, body.count));
+      }
       if (path === '/works' && method === 'POST') {
         const body = await readJSON(request);
         const receipt = store.receipt(body.requestId, body.managementToken, user?.id);
         if (receipt) return send(200, receipt);
-        await captcha.verify(body.captcha, identity, 'submit');
+        // One of a batch (server/work-batches.mjs): its ticket stands for the check passed once.
+        if (body.batch) batches.spend(body.batch, user?.id); else await captcha.verify(body.captcha, identity, 'submit');
         const concurrentReceipt = store.receipt(body.requestId, body.managementToken, user?.id);
         if (concurrentReceipt) return send(200, concurrentReceipt);
         return send(201, store.save(body, identity, null, null, null, user?.id));
@@ -935,6 +963,14 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
           if (body.on && isAdmin({ id: moderatorMatch[1] })) fail(409, 'У администраторов и так есть все права.');
           if (moderators.set(moderatorMatch[1], body.on)) store.audit(`profile:${store.profiles.creator(moderatorMatch[1]).key}`, `moderator-${body.on ? 'on' : 'off'}`, actor);
           return send(200, { moderator: moderators.has(moderatorMatch[1]) });
+        }
+        // «Проверенный автор» (server/work-batches.mjs): a higher daily limit of submitted grids.
+        const trustedMatch = /^\/admin\/users\/([1-9]\d{0,15})\/trusted$/.exec(path);
+        if (trustedMatch && method === 'POST') {
+          const body = await readJSON(request);
+          if (typeof body.on !== 'boolean') fail(400, 'Неверный запрос.');
+          if (store.authors.set(trustedMatch[1], body.on)) store.audit(`profile:${store.profiles.creator(trustedMatch[1]).key}`, `trusted-${body.on ? 'on' : 'off'}`, actor);
+          return send(200, { trusted: store.authors.has(trustedMatch[1]) });
         }
         // What waits for a decision in every section, for the panel's menu and «Входящие».
         if (path === '/admin/summary' && method === 'GET') {

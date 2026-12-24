@@ -7,7 +7,8 @@
 // script tells the site whether it worked (REPORT, Send-Report: the pack's id and ok/fail/removed only,
 // fire and forget — it never stops or changes the install), for «Аналитика»'s «поставил».
 import { lang } from './i18n.mjs';
-import { CUSTOMIZE_LIST } from './customize-pack.mjs';
+import { CUSTOMIZE_LIST, CUSTOMIZE_PAKS } from './customize-pack.mjs';
+import { CURSOR_MARK } from './dota-cursor.mjs';
 
 const quote = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
@@ -63,8 +64,16 @@ const TEXTS = {
       audioBack: 'Вернул прежний язык озвучки Dota.',
       gone: 'Убрал то, чего больше нет в сборке: ', fonts: 'Шрифты Dota сохранены в panorama\\fonts\\gridstudio-backup.', fontsBack: 'Вернул шрифты Dota.',
       done: 'Готово. Файлов поставлено: ', launch: 'Если в Steam в параметрах запуска Dota 2 есть -language (кроме -language russian), убери его: с ним Dota не читает dota_russian.',
-      restart: 'Перезапусти Dota 2.', back: 'Вернуть всё как было — вставь в PowerShell: ',
-      removed: 'Всё от GridStudio убрано, файлы Dota на месте. Перезапусти Dota 2.', nothing: 'Нечего убирать: сборка GridStudio не ставилась этой командой.',
+      restart: 'Перезапусти Dota 2.', back: 'Убрать всё или по частям — вставь в PowerShell: ',
+      removed: 'Всё от GridStudio убрано, файлы Dota на месте. Перезапусти Dota 2.', nothing: 'Нечего убирать: файлов GridStudio в dota_russian нет.',
+      found: 'От GridStudio в Dota стоит:', noMark: ' - метки GridStudio нет: старая сборка или мод с другого сайта',
+      askAll: 'Что убрать? Номера через пробел, например 1 3. Enter - всё, 0 - ничего', askMarked: 'Что убрать? Номера через пробел, например 1 3. Enter - всё, кроме файлов без метки, 0 - ничего',
+      askUnmarked: 'Что убрать? Номера через пробел, например 1 3. Enter или 0 - ничего', unclear: 'Не понял. Напиши номера из списка.',
+      kept: 'Ничего не удалено.', partGone: 'Убрано: ', partLeft: 'Остальное на месте. Перезапусти Dota 2.',
+      fontsByHand: 'Если менял шрифт руками: Steam -> Dota 2 -> «Свойства» -> «Установленные файлы» -> «Проверить целостность файлов игры».',
+      paks: { menu: 'Меню', match: 'Матч и тексты', d2pfx: 'Моды d2pfx', portraits: 'Портреты героев', cursor: 'Курсор', font: 'Шрифт' },
+      parts: { bg: 'фон меню', grid: 'фон под сеткой героев', hero: 'фон за героем', loading: 'экран загрузки', buttons: 'кнопки меню', theme: 'тема меню', widgets: 'виджеты', meta: 'мета героев',
+        hud: 'вид HUD', chat: 'чат', texts: 'тексты', menuparts: 'детали меню', hudskin: 'HUD-скин', hudparts: 'детали HUD', click: 'клик', pings: 'пинги', deny: 'денай', voice: 'иконка голоса' },
       foreign: 'В dota_russian есть ещё моды не от GridStudio: ',
       foreignHow: 'Dota смешивает их с этой сборкой: если HUD выглядит сломанным или меню тормозит, убери эти файлы (например, pak10 от Dota2PornFX) или выбери такие моды на сайте GridStudio.'
     }
@@ -118,8 +127,16 @@ const TEXTS = {
       audioBack: 'Put back the Dota audio language from before.',
       gone: 'Took away what is no longer in the build: ', fonts: 'Dota fonts are saved in panorama\\fonts\\gridstudio-backup.', fontsBack: 'Dota fonts are back.',
       done: 'Done. Files installed: ', launch: 'If Dota 2 has -language in its Steam launch options (other than -language russian), remove it: with it, Dota does not read dota_russian.',
-      restart: 'Restart Dota 2.', back: 'To put everything back, paste into PowerShell: ',
-      removed: 'Everything from GridStudio is gone, the Dota files are back. Restart Dota 2.', nothing: 'Nothing to take away: no GridStudio build was installed by this command.',
+      restart: 'Restart Dota 2.', back: 'To take away everything or parts of it, paste into PowerShell: ',
+      removed: 'Everything from GridStudio is gone, the Dota files are back. Restart Dota 2.', nothing: 'Nothing to take away: there are no GridStudio files in dota_russian.',
+      found: 'Installed in Dota from GridStudio:', noMark: ' - no GridStudio mark: an old build or a mod from another site',
+      askAll: 'What to take away? Numbers with spaces, for example 1 3. Enter - everything, 0 - nothing', askMarked: 'What to take away? Numbers with spaces, for example 1 3. Enter - everything except files without the mark, 0 - nothing',
+      askUnmarked: 'What to take away? Numbers with spaces, for example 1 3. Enter or 0 - nothing', unclear: 'Not clear. Type numbers from the list.',
+      kept: 'Nothing was deleted.', partGone: 'Taken away: ', partLeft: 'The rest is in place. Restart Dota 2.',
+      fontsByHand: 'If you changed the font by hand: Steam -> Dota 2 -> Properties -> Installed Files -> Verify integrity of game files.',
+      paks: { menu: 'Menu', match: 'Match and texts', d2pfx: 'd2pfx mods', portraits: 'Hero portraits', cursor: 'Cursor', font: 'Font' },
+      parts: { bg: 'menu background', grid: 'background under the hero grid', hero: 'background behind the hero', loading: 'loading screen', buttons: 'menu buttons', theme: 'menu theme', widgets: 'widgets', meta: 'hero meta',
+        hud: 'HUD look', chat: 'chat', texts: 'texts', menuparts: 'menu details', hudskin: 'HUD skin', hudparts: 'HUD details', click: 'click', pings: 'pings', deny: 'deny', voice: 'voice icon' },
       foreign: 'There are other mods in dota_russian, not from GridStudio: ',
       foreignHow: 'Dota mixes them with this build: if the HUD looks broken or the menu lags, take these files away (for example pak10 from Dota2PornFX) or pick such mods on the GridStudio site.'
     }
@@ -526,6 +543,19 @@ const CUSTOMIZE_COMMON = (a) => String.raw`
   if (Test-Path -LiteralPath $list) { $lines = @([IO.File]::ReadAllLines($list)) }
   $before = @($lines | Where-Object { $_ -match $pattern })
   $hadFonts = $lines -contains '#fonts'
+  # GridStudio's mark: in a pack, the first name of its list; in a cursor's picture, four spare bytes.
+  function Read-Mark([string]$rel) {
+    $path = Join-Path $russian ($rel -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $path)) { return '' }
+    $head = New-Object byte[] 1024
+    $stream = [IO.File]::OpenRead($path)
+    try { $read = $stream.Read($head, 0, $head.Length) } finally { $stream.Dispose() }
+    $start = [Text.Encoding]::ASCII.GetString($head, 0, $read)
+    if ($rel -match '\.bmp$') { if ($start.Length -gt 10 -and $start.Substring(6, 4) -ceq '${CURSOR_MARK}') { return 'cursor' } else { return '' } }
+    $match = [regex]::Match($start, 'gsmark\x00gridstudio\x00([a-z0-9-]+)\x00')
+    if ($match.Success) { return $match.Groups[1].Value }
+    return ''
+  }
   function Remove-Ours([string]$rel) {
     $dest = Join-Path $russian ($rel -replace '/', '\')
     if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
@@ -580,7 +610,7 @@ ${CUSTOMIZE_COMMON(a)}
       $dest = Join-Path $russian ($rel -replace '/', '\')
       $backup = $dest + '.gridstudio-backup'
       New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-      if ((Test-Path -LiteralPath $dest) -and ($before -notcontains $rel) -and -not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $dest -Destination $backup -Force }
+      if ((Test-Path -LiteralPath $dest) -and ($before -notcontains $rel) -and -not (Read-Mark $rel) -and -not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $dest -Destination $backup -Force }
       [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true)
       Write-Host ('  dota_russian\' + ($rel -replace '/', '\'))
     }
@@ -617,10 +647,14 @@ ${remove ? `  Write-Host (${quote(a.back)} + ${quote(installCommand(remove))})\n
   Write-Host (${quote(m.error)} + $_.Exception.Message) -ForegroundColor Red
 } finally { if ($pack) { Remove-Item -LiteralPath $pack -Force -ErrorAction SilentlyContinue } }`);
 }
-// Takes the whole build away: the files of the list go (what they replaced comes back), Valve's fonts and
-// the audio language come back.
+// Takes the build away, whole or by parts (2026-12-24, the owner: «показывало что можно удалить (по частям), например
+// курсор отдельно»): what lies in Dota from GridStudio is listed with numbers — each pack with what its mark says is
+// inside (Read-Mark), the cursor, the font — and the user picks. A file is ours by the install list or the mark; one
+// under our name with neither is shown as such and goes only by its own number. What a file replaced comes back; the
+// list keeps the rest; the audio language comes back once nothing is left in dota_russian.
 export function customizeRemoveScript(language = lang, report = null) {
   const m = texts(language), a = m.all;
+  const paks = Object.entries(CUSTOMIZE_PAKS).map(([key, file]) => `@(${quote(file)}, ${quote(a.paks[key])})`).join(', ');
   return gridFrame(a, String.raw`${REPORT(report)}
 ${FIND_DOTA(m)}
 $step = 'find'
@@ -631,12 +665,73 @@ try {
   $step = 'remove'
 ${AUDIO(a)}
 ${CUSTOMIZE_COMMON(a)}
-  if (-not (Test-Path -LiteralPath $list)) { Write-Host ${quote(a.nothing)}; return }
-  foreach ($rel in $before) { Remove-Ours $rel }
-  if ($hadFonts) { Restore-Fonts @(); Remove-Item -LiteralPath $fontBackup -Recurse -Force -ErrorAction SilentlyContinue }
-  Remove-Item -LiteralPath $list -Force
-  Restore-Audio
-  Write-Host ${quote(a.removed)} -ForegroundColor Green
+  $inside = @{ ${Object.entries(a.parts).map(([id, name]) => `'${id}' = ${quote(name)}`).join('; ')} }
+  $parts = @()
+  foreach ($pair in @(${paks})) {
+    $rel = $pair[0]
+    if (-not (Test-Path -LiteralPath (Join-Path $russian $rel))) { continue }
+    $mark = [string](Read-Mark $rel)
+    $what = @($mark -split '-' | Where-Object { $inside.ContainsKey($_) } | ForEach-Object { $inside[$_] })
+    $title = $pair[1]
+    if ($what.Count -gt 0) { $title += ': ' + ($what -join ', ') }
+    $parts += New-Object PSObject -Property @{ Name = $pair[1]; Title = ($title + ' (' + $rel + ')'); Files = @($rel); Ours = (($mark -ne '') -or ($before -contains $rel)); Font = $false }
+  }
+  $cursor = @(Get-ChildItem -LiteralPath (Join-Path $russian 'resource\cursor') -File -ErrorAction SilentlyContinue | ForEach-Object { 'resource/cursor/' + $_.Name } | Where-Object { $_ -match $pattern })
+  if ($cursor.Count -gt 0) {
+    $cursorOurs = @($cursor | Where-Object { ($before -contains $_) -or (Read-Mark $_) })
+    if ($cursorOurs.Count -gt 0) { $cursor = @($cursor | Where-Object { ($cursorOurs -contains $_) -or ($_ -eq 'resource/cursor/cursor.res') }) }
+    $parts += New-Object PSObject -Property @{ Name = ${quote(a.paks.cursor)}; Title = ${quote(a.paks.cursor)}; Files = $cursor; Ours = ($cursorOurs.Count -gt 0); Font = $false }
+  }
+  if ($hadFonts -or (Test-Path -LiteralPath $fontBackup)) {
+    $parts += New-Object PSObject -Property @{ Name = ${quote(a.paks.font)}; Title = ${quote(a.paks.font)}; Files = @(); Ours = $true; Font = $true }
+  }
+  if ($parts.Count -eq 0) {
+    if (Test-Path -LiteralPath $list) { Remove-Item -LiteralPath $list -Force }
+    Restore-Audio
+    Write-Host ${quote(a.nothing)}
+    return
+  }
+  $ours = @($parts | Where-Object { $_.Ours })
+  Write-Host ''
+  Write-Host ${quote(a.found)}
+  for ($i = 0; $i -lt $parts.Count; $i++) {
+    $note = ''
+    if (-not $parts[$i].Ours) { $note = ${quote(a.noMark)} }
+    Write-Host ('  ' + ($i + 1) + '. ' + $parts[$i].Title + $note)
+  }
+  Write-Host ''
+  $ask = ${quote(a.askMarked)}
+  if ($ours.Count -eq $parts.Count) { $ask = ${quote(a.askAll)} } elseif ($ours.Count -eq 0) { $ask = ${quote(a.askUnmarked)} }
+  $picked = $null
+  while ($null -eq $picked) {
+    $answer = ([string](Read-Host $ask)).Trim()
+    if ($answer -eq '') { $picked = $ours }
+    elseif ($answer -eq '0') { $picked = @() }
+    elseif ($answer -match '^[1-9]\d?([\s,;]+[1-9]\d?)*$') {
+      $numbers = @($answer -split '[\s,;]+' | ForEach-Object { [int]$_ } | Select-Object -Unique)
+      if (@($numbers | Where-Object { $_ -gt $parts.Count }).Count -eq 0) { $picked = @($numbers | ForEach-Object { $parts[$_ - 1] }) }
+    }
+    if ($null -eq $picked) { Write-Host ${quote(a.unclear)} }
+  }
+  if ($picked.Count -eq 0) { Write-Host ${quote(a.kept)}; return }
+  $pickedNames = @($picked | ForEach-Object { $_.Name })
+  $gone = @($picked | ForEach-Object { $_.Files })
+  foreach ($rel in $gone) { Remove-Ours $rel }
+  $fontGone = @($picked | Where-Object { $_.Font }).Count -gt 0
+  if ($fontGone) { Restore-Fonts @(); Remove-Item -LiteralPath $fontBackup -Recurse -Force -ErrorAction SilentlyContinue }
+  $byHand = -not (Test-Path -LiteralPath $list)
+  if (-not $byHand) {
+    $stays = @($before | Where-Object { ($gone -notcontains $_) -and (Test-Path -LiteralPath (Join-Path $russian ($_ -replace '/', '\'))) })
+    if ($hadFonts -and -not $fontGone) { $stays += '#fonts' }
+    if ($stays.Count -gt 0) { [IO.File]::WriteAllLines($list, [string[]]$stays) } else { Remove-Item -LiteralPath $list -Force }
+  }
+  if (@($parts | Where-Object { (-not $_.Font) -and ($pickedNames -notcontains $_.Name) }).Count -eq 0) { Restore-Audio }
+  if ($picked.Count -eq $parts.Count) {
+    Write-Host ${quote(a.removed)} -ForegroundColor Green
+    if ($byHand -and -not $fontGone) { Write-Host ${quote(a.fontsByHand)} }
+  } else {
+    Write-Host (${quote(a.partGone)} + ($pickedNames -join ', ') + '. ' + ${quote(a.partLeft)}) -ForegroundColor Green
+  }
   Send-Report 'removed'
 } catch {
   Send-Report 'fail' $step

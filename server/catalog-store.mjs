@@ -5,6 +5,7 @@ import { dirname } from 'node:path';
 import { catalogMeta, catalogSubmission, CATALOG_LIMITS } from '../scripts/catalog-document.mjs';
 import { Similarity } from './similarity.mjs';
 import { Profiles } from './profiles.mjs';
+import { TrustedAuthors } from './work-batches.mjs';
 
 export class CatalogError extends Error {
   constructor(status, message, extra = {}) { super(message); this.status = status; this.extra = extra; }
@@ -80,6 +81,7 @@ export class CatalogStore {
     this.similarity = new Similarity(this);
     // Creator profiles (server/profiles.mjs): the nickname and avatar shown for an account.
     this.profiles = new Profiles(this);
+    this.authors = new TrustedAuthors(this);
     // «Оригинал / по мотивам»: whose work a signed-in author's grid is based on (their own nickname is the author).
     if (!this.all('PRAGMA table_info(revisions)').some(c => c.name === 'credit')) this.run("ALTER TABLE revisions ADD COLUMN credit TEXT NOT NULL DEFAULT ''");
     // Arts (server/catalog-arts.mjs): `rows` of an art from the editor (JSON, scripts/art-document.mjs artRows) and,
@@ -147,16 +149,17 @@ export class CatalogStore {
     } else if (account) {
       // The existing audit includes updates and deleted/claimed works. Using it
       // preserves the budget across this change, restarts and browser switches.
+      const daily = this.authors.daily(account);
       const boundary = this.get(`SELECT a.at FROM audit a JOIN works w ON w.id=a.work
         WHERE w.account=? AND a.action='submit' AND a.at>? ORDER BY a.at DESC LIMIT 1 OFFSET ?`,
-        account, this.now() - 86_400_000, CATALOG_LIMITS.accountDaily - 1);
+        account, this.now() - 86_400_000, daily - 1);
       if (boundary) rateExceeded(boundary.at, 86_400_000, this.now(),
-        `Лимит аккаунта — ${CATALOG_LIMITS.accountDaily} отправок за 24 часа, включая обновления сеток.`, 'submission_account_limit');
+        `Лимит аккаунта — ${daily} отправок за 24 часа, включая обновления сеток.`, 'submission_account_limit');
     } else this.rate(`submit:${identity.browser}`, CATALOG_LIMITS.daily, 86_400_000, {
       message: `Без входа можно отправить ${CATALOG_LIMITS.daily} сетки за 24 часа, включая обновления. После входа — до ${CATALOG_LIMITS.accountDaily} отправок.`, code: 'submission_guest_limit'
     });
     // Shared networks have a deliberately higher budget than one browser.
-    this.rate(`submit-ip:${identity.ip}`, 60, 86_400_000, {
+    if (!this.authors.has(account)) this.rate(`submit-ip:${identity.ip}`, 60, 86_400_000, {
       message: 'Достигнут общий лимит отправок из этой сети за 24 часа.', code: 'submission_network_limit'
     });
     if (this.get("SELECT count(*) n FROM revisions WHERE status='pending'").n >= 5000) fail(503, 'Очередь проверки заполнена. Попробуй позже.');

@@ -28,6 +28,7 @@ export function adminUsers(store, stats, { q = '', sort = 'new', offset = 0, sou
   const rows = store.all(`SELECT a.id, a.name, a.username, a.updated, p.key, p.nickname, p.created, p.telegram, s.source, s.referrer, s.landing, s.signup, s.utm, s.first_seen,
       ${has('visits') ? '(SELECT max(last) FROM visits v WHERE v.account=a.id)' : 'NULL'} seen,
       ${has('moderators') ? '(SELECT 1 FROM moderators m WHERE m.account=a.id)' : 'NULL'} moderator,
+      ${has('trusted_authors') ? '(SELECT 1 FROM trusted_authors m WHERE m.account=a.id)' : 'NULL'} trusted,
       ${count('works', "account=a.id AND state='active' AND public_revision IS NOT NULL")} grids,
       ${count('backgrounds', "account=a.id AND status='approved'")} backgrounds,
       ${count('guides', "account=a.id AND status='approved'")} guides,
@@ -46,7 +47,7 @@ export function adminUsers(store, stats, { q = '', sort = 'new', offset = 0, sou
       profile: creator && { key: creator.key, nickname: creator.name, avatar: creator.avatar, badges: creator.badges },
       joined: row.created || row.updated, seen: row.seen || row.updated, blocked: row.blocked || 0,
       works: { grids: row.grids, backgrounds: row.backgrounds, guides: row.guides, arts: row.arts }, comments: row.comments,
-      online: !!row.seen && now - row.seen < 5 * 60_000, role: admins.has(String(row.id)) ? 'admin' : row.moderator ? 'moderator' : null,
+      trusted: !!row.trusted, online: !!row.seen && now - row.seen < 5 * 60_000, role: admins.has(String(row.id)) ? 'admin' : row.moderator ? 'moderator' : null,
       came: { source: row.source || 'unknown', label: SOURCES[row.source || 'unknown'], site: row.referrer || '', utm: row.utm ? JSON.parse(row.utm) : null,
         landing: row.landing ? stats.pageLabel(row.landing) : '', signup: row.signup ? stats.pageLabel(row.signup) : '', firstSeen: row.first_seen || null } };
   });

@@ -47,6 +47,17 @@ export function metaGroups(meta, size = META_DEFAULTS.size, known = null) {
     return size ? ranked.slice(0, size) : ranked;
   });
 }
+// «Мои герои» (server/my-heroes.mjs, src/MyHeroesDialog.jsx): one position's heroes of one account, `size` of
+// them — the most played first, or the best win rate among those with at least MY_FLOOR matches.
+export const MY_PERIODS = Object.freeze(['quarter', 'year', 'all']);
+export const MY_CAPTIONS = Object.freeze(['MATCHES', 'WINRATE']);
+export const MY_FLOOR = 5;
+export function myHeroes(rows = [], { order = 'matches', size = 10, known = null } = {}) {
+  const heroes = rows.filter((row) => !known || known.has(row.id)).map((row) => ({ id: row.id, matches: row.matches, winRate: row.wins / row.matches }));
+  const list = order === 'wins' ? heroes.filter((hero) => hero.matches >= MY_FLOOR).sort((a, b) => b.winRate - a.winRate || b.matches - a.matches || a.id - b.id)
+    : heroes.sort((a, b) => b.matches - a.matches || b.winRate - a.winRate || a.id - b.id);
+  return list.slice(0, size);
+}
 // A group's heroes in meta order for one position: those that pass META_SHARE strongest first, the
 // rest after them as they were. No hero is added or removed.
 export function orderByMeta(heroIds, rows) {

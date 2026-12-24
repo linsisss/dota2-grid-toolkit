@@ -89,6 +89,8 @@
 /* A narrow column keeps the tiles to their names. */
 @container (max-width: 560px) { .home-tile small { display:none; } .home-tile .home-dotadle-art { width:34px; height:34px; } }
 
+.home-howto { display:flex; flex-wrap:wrap; align-items:center; gap:0 18px; width:100%; }
+.home-howto b { color:var(--lp-ink); font-weight:500; }
 .home-footer { flex-wrap:wrap; padding-top:14px !important; }
 .home-credits { display:flex; align-items:center; flex-wrap:wrap; gap:4px 20px; }
 .home-credits svg { width:14px !important; height:14px !important; }

@@ -27,7 +27,7 @@ function GuideList({ mine: startMine }) {
   const [category, setCategory] = useState(() => params.get('category') || ''), [mine, setMine] = useState(startMine);
   const [sort, setSort] = useState('new'), [query, setQuery] = useState(''), [data, setData] = useState(null), [error, setError] = useState(''), [retry, setRetry] = useState(0), [extra, setExtra] = useState({ page: 0, items: [] });
   const searched = useSearchCount('guides'), filtered = (filter, value) => track('workshop.filter', { section: 'guides', filter, value });
-  useEffect(() => { document.title = `${t('Гайды')} — GridStudio`; });
+  useEffect(() => { document.title = t('Гайды по оформлению Dota 2 — GridStudio'); });
   useEffect(() => {
     const controller = new AbortController();
     setError(''); setExtra({ page: 0, items: [] });

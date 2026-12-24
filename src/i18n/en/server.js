@@ -1,6 +1,10 @@
 // English for messages the server sends (API errors) and the scripts' validation messages; patterns for those made with numbers: 'Русский текст': 'English text' (scripts/i18n.mjs, docs/i18n.md).
 // Not here: the Telegram bot's texts and what only admins see (moderation, the admin panel).
 const messages = {
+  // «Мои герои» (server/my-heroes.mjs).
+  'STRATZ не знает этот аккаунт. Проверь, что с него играли в Dota 2.': 'STRATZ doesn’t know this account. Check that Dota 2 was played on it.',
+  'Неверный запрос.': 'Bad request.',
+  'Герои по профилю пока недоступны.': 'Heroes by profile are unavailable for now.',
   // server/catalog-api.mjs: requests.
   'Нужен Content-Type application/json.': 'Content-Type application/json is required.',
   'Файл слишком большой.': 'The file is too large.',
@@ -304,6 +308,7 @@ const own = [
   [/^За 24 часа можно отправить (\d+) файлов для виджетов\.$/, 'You can send $1 widget files per 24 hours.'],
   [/^Размер видео (\d+)×(\d+), а для (\S+) нужен (\d+)×(\d+)\.$/, 'The video is $1×$2, but $3 needs $4×$5.'],
   [/^Длина видео ([\d.]+) с, можно до (\d+) с\.$/, 'The video is $1 s long; the limit is $2 s.'],
+  [/^За раз можно отправить до (\d+) сеток\.$/, 'Up to $1 grids can be sent at a time.'],
   [/^Лимит аккаунта — (\d+) отправок за 24 часа, включая обновления сеток\.$/, 'The account limit is $1 submissions per 24 hours, grid updates included.'],
   [/^Без входа можно отправить (\d+) сетки за 24 часа, включая обновления\. После входа — до (\d+) отправок\.$/, 'Without signing in, you can send $1 grids per 24 hours, updates included. Signed in, up to $2.'],
   [/^После входа можно предложить (\d+) артов за 24 часа\.$/, 'Signed in, you can offer $1 arts per 24 hours.'],

@@ -1,6 +1,8 @@
 import { buildZip } from '../../scripts/zip.mjs';
 import { installCommand } from '../../scripts/installer.mjs';
-import { CUSTOMIZE_DIRS, CUSTOMIZE_FILE, CUSTOMIZE_PAKS } from '../../scripts/customize-pack.mjs';
+import { CUSTOMIZE_DIRS, CUSTOMIZE_FILE, CUSTOMIZE_PAKS, packMark } from '../../scripts/customize-pack.mjs';
+import { prependVPK } from '../../scripts/vpk.mjs';
+import { md5 } from '../../scripts/md5.mjs';
 import { uploadInstallPack } from '../install-pack.js';
 import { lang, t } from '../../scripts/i18n.mjs';
 import { saveFile } from './background-pack.js';
@@ -28,7 +30,7 @@ function readme({ titles, russian, fonts, credits = [], portraits = [], portrait
   lines.push(t('{n}. Запусти Dota 2.', { n: step++ }), '', t('Вернуть как было:'));
   if (russian) lines.push(t('— удали из game\\dota_russian файлы {files} и папку resource\\cursor, если они из этой сборки;', { files: Object.values(CUSTOMIZE_PAKS).join(', ') }));
   if (fonts) lines.push(t('— шрифты: Steam -> Dota 2 -> «Свойства» -> «Установленные файлы» -> «Проверить целостность файлов игры»;'));
-  lines.push(t('— а если ставил командой, вставь в PowerShell: {command}', { command: customizeRemoveCommand() }), '',
+  lines.push(t('— или вставь в PowerShell: {command} — команда покажет, что стоит от GridStudio, и уберёт всё или по частям.', { command: customizeRemoveCommand() }), '',
     t('После крупного обновления Dota собери файл на сайте заново: меню и тексты в игре меняются.'), '');
   // Whose work is inside (d2pfx's: the cursor pack, the HUD skin, the parts…: each mod, its page and its
   // author), with d2pfx's closing line once at the end.
@@ -42,14 +44,16 @@ function readme({ titles, russian, fonts, credits = [], portraits = [], portrait
 // heroes' own portraits (scripts/hero-portraits.mjs), or null, and portraitNames those heroes for the read-me (portraitHud:
 // those with the HUD portrait too); fonts: [{ name: 'fonts/<file>.otf' | 'OFL.txt',
 // data }]; titles: the modules in it, for the read-me; credits: lines naming whose work is inside (the cursor's
-// d2pfx pack and its author); modCredits: the same for the d2pfx mods of pak04.
+// d2pfx pack and its author); modCredits: the same for the d2pfx mods of pak04; parts: the ids of the modules in
+// it, for each pack's mark (scripts/customize-pack.mjs PAK_PARTS).
 // → { blob, entries: [{ name, size }] }, or null when nothing differs from Dota.
-export async function customizeZip({ menu = null, match = { pak03: null, cursors: [] }, d2pfx = null, portraits = null, portraitNames = [], portraitHud = [], fonts = [], titles = [], credits = [], modCredits = [] }) {
+export async function customizeZip({ menu = null, match = { pak03: null, cursors: [] }, d2pfx = null, portraits = null, portraitNames = [], portraitHud = [], fonts = [], titles = [], credits = [], modCredits = [], parts = [] }) {
   const entries = [];
-  if (menu) entries.push({ name: `${CUSTOMIZE_DIRS.russian}${CUSTOMIZE_PAKS.menu}`, data: new Uint8Array(await menu.arrayBuffer()) });
-  if (match.pak03) entries.push({ name: `${CUSTOMIZE_DIRS.russian}${CUSTOMIZE_PAKS.match}`, data: match.pak03 });
-  if (d2pfx) entries.push({ name: `${CUSTOMIZE_DIRS.russian}${CUSTOMIZE_PAKS.d2pfx}`, data: d2pfx });
-  if (portraits) entries.push({ name: `${CUSTOMIZE_DIRS.russian}${CUSTOMIZE_PAKS.portraits}`, data: portraits });
+  const marked = (pak, data) => ({ name: `${CUSTOMIZE_DIRS.russian}${CUSTOMIZE_PAKS[pak]}`, data: prependVPK(data, packMark(pak, parts), { md5 }) });
+  if (menu) entries.push(marked('menu', new Uint8Array(await menu.arrayBuffer())));
+  if (match.pak03) entries.push(marked('match', match.pak03));
+  if (d2pfx) entries.push(marked('d2pfx', d2pfx));
+  if (portraits) entries.push(marked('portraits', portraits));
   for (const file of match.cursors) entries.push({ name: `${CUSTOMIZE_DIRS.russian}${file.name}`, data: file.data });
   for (const file of fonts) entries.push(file.name.startsWith('fonts/') ? { name: `${CUSTOMIZE_DIRS.fonts}${file.name.slice(6)}`, data: file.data } : file);
   if (!entries.length) return null;

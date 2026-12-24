@@ -120,6 +120,13 @@ function StudioFile({ meta, registry, user, onBack }) {
   useLayoutEffect(() => { reopen.current?.(); }, [lang]);
   // The kept view again once the controls are up: their first layout fits the canvas.
   useLayoutEffect(() => { if (editor?.view) editor.instance.setView(editor.view); }, [editor]);
+  // /editor?new=1&grid=mine («Мои герои») or grid=meta («По мете»): the window opens with the file, once.
+  useEffect(() => {
+    const url = new URL(location.href), wanted = url.searchParams.get('grid');
+    if (!studio || !['mine', 'meta'].includes(wanted)) return;
+    url.searchParams.delete('grid'); history.replaceState(history.state, '', url);
+    studio.openMeta(wanted === 'mine' ? 'mine' : null);
+  }, [studio]);
   return (
     <>
       <StudioLayout key={lang} onBack={async () => { try { if (studio) await studio.flush(); onBack(); } catch (error) { setSyncStatus(error.message); } }} />

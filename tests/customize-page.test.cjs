@@ -94,6 +94,16 @@ test('the one file by a PowerShell command: installs everything, takes away what
   assert.match(script, /\$gone = @\(\$before \| Where-Object \{ \$now -notcontains \$_ \}\)/, 'the last install’s files that are no longer chosen go');
   assert.match(script, /Set-RussianAudio/);
   assert.match(remove, /Restore-Audio/);
+  // What is installed is listed with numbers and only what is picked goes; one under our name that is neither in the
+  // list nor marked is said to be so, and Enter leaves it.
+  const ask = remove.indexOf('Read-Host $ask');
+  assert.ok(ask > 0 && ask < remove.indexOf('foreach ($rel in $gone) { Remove-Ours $rel }'), 'nothing goes before the answer');
+  assert.match(remove, /if \(\$answer -eq ''\) \{ \$picked = \$ours \}/);
+  for (const [pak, name] of [['pak02', 'Меню'], ['pak03', 'Матч и тексты'], ['pak04', 'Моды d2pfx'], ['pak05', 'Портреты героев']]) assert.ok(remove.includes(`@('${pak}_dir.vpk', '${name}')`), pak);
+  assert.match(remove, /Name = 'Курсор'/); assert.match(remove, /Name = 'Шрифт'/);
+  const { PAK_PARTS } = await import('../scripts/customize-pack.mjs');
+  for (const id of ['menu', 'match', 'd2pfx'].flatMap((pak) => PAK_PARTS[pak])) for (const body of [remove, customizeRemoveScript('en')]) assert.ok(body.includes(`'${id}' = '`), id);
+  assert.ok(script.includes('-not (Read-Mark $rel)'), 'our own old file is not kept as somebody’s');
   assert.match(script, /irm https:\/\/gridstudio\.me\/api\/catalog\/install\/all-remove \| iex/);
   assert.throws(() => customizeScript({ sha256, size: 1, url: "https://x/a' ; rm -r ~ ; '" }));
   // Served by the API from the address alone.
@@ -118,4 +128,29 @@ test('one statistics event for the one file, with the parts it had', async (t) =
   const { pcCode } = await import('../scripts/pc-link.mjs');
   assert.equal(pcCode('/background?part=font'), 'f');
   assert.equal(pcCode('/background?part=hud'), 'm');
+});
+
+test('GridStudio’s mark: first in each pack, names what is inside, and changes nothing else', async () => {
+  const [{ buildVPK, prependVPK, readVPK }, { packMark, isPackMark, PAK_PARTS }, { md5 }, { packProblem }, { buildZip }] = await Promise.all([import('../scripts/vpk.mjs'), import('../scripts/customize-pack.mjs'), import('../scripts/md5.mjs'), import('../server/install-packs.mjs'), import('../scripts/zip.mjs')]);
+  const text = (value) => new TextEncoder().encode(value), sum = (bytes) => createHash('md5').update(bytes).digest('hex');
+  const files = [{ path: 'resource/localization/dota_russian.txt', data: text('"lang" { "Tokens" { "a" "b" } }') }, { path: 'resource/localization/abilities_russian.txt', data: text('"lang" { }') }];
+  const pack = buildVPK(files, { md5 }), marked = prependVPK(pack, packMark('match', ['texts', 'hud', 'bg', 'cursor']), { md5 });
+  const read = readVPK(marked).files;
+  assert.equal(read[0].path, 'gridstudio/match-hud-texts.gsmark', 'the pack’s own parts only, in their order');
+  assert.ok(isPackMark(read[0]));
+  assert.deepEqual(read.slice(1).map((file) => [file.path, Buffer.from(file.data).toString(), file.crc]), readVPK(pack).files.map((file) => [file.path, Buffer.from(file.data).toString(), file.crc]));
+  // What the remove command looks for, in the first kilobyte, with every part of the fullest pack.
+  const full = Buffer.from(prependVPK(pack, packMark('menu', PAK_PARTS.menu), { md5 }).subarray(0, 1024)).toString('latin1');
+  assert.equal(/gsmark\x00gridstudio\x00([a-z0-9-]+)\x00/.exec(full)[1], ['menu', ...PAK_PARTS.menu].join('-'));
+  // The checksums of the whole file are right: the same as of a pack built with the mark at once, but for the data's order.
+  const view = new DataView(marked.buffer), tree = view.getUint32(8, true), end = 28 + tree + view.getUint32(12, true);
+  assert.equal(marked.length, end + 48);
+  assert.equal(Buffer.from(marked.subarray(end, end + 16)).toString('hex'), sum(marked.subarray(28, 28 + tree)));
+  assert.equal(Buffer.from(marked.subarray(end + 32)).toString('hex'), sum(marked.subarray(0, end + 32)));
+  assert.throws(() => prependVPK(marked, packMark('match'), { md5 }), 'one mark a pack');
+  // The server takes a marked pack, and nothing else under the mark's name.
+  const zip = async (vpk) => new Uint8Array(await (await buildZip([{ name: 'game/dota_russian/pak03_dir.vpk', data: vpk }])).arrayBuffer());
+  assert.equal(packProblem('all', await zip(marked)), '');
+  for (const bad of [{ path: 'gridstudio/match-virus.gsmark', data: packMark('match').data }, { path: 'gridstudio/match.gsmark', data: text('something else') }])
+    assert.notEqual(packProblem('all', await zip(prependVPK(pack, bad, { md5 }))), '', bad.path);
 });

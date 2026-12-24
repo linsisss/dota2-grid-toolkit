@@ -543,6 +543,16 @@ export default {
   'На всякий случай скопируй куда-нибудь папку {folder}: шрифт из сборки заменит шрифты Dota.': 'Just in case, copy the {folder} folder somewhere: the build’s font replaces Dota’s fonts.',
   'Распакуй архив и скопируй его папку {game} в {folder} {replace}.': 'Unpack the archive and copy its {game} folder into {folder} {replace}.',
   'В настройках Dota поставь русский язык озвучки: моды Dota читает только из папки dota_russian. Интерфейс можно оставить английским. Если в параметрах запуска Dota есть -language (кроме -language russian), убери его.': 'Set the Russian voice-over in Dota’s settings: Dota reads mods only from the dota_russian folder. The interface can stay English. If Dota’s launch options have -language (other than -language russian), remove it.',
+  'Убрать из Dota': 'Remove from Dota',
+  'Всё сразу или по частям: меню, HUD, курсор, портреты, шрифт. Собирать ничего не нужно.': 'All at once or by parts: menu, HUD, cursor, portraits, font. No need to build anything.',
+  'Это делается на компьютере, где стоит Dota.': 'Do this on the computer where Dota is installed.',
+  'В {folder} удали {files} и папку {cursor}. Файлы pak01 не трогай: это озвучка самой Dota.': 'In {folder}, delete {files} and the {cursor} folder. Leave the pak01 files alone: they are Dota’s own voice-over.',
+  'Менял шрифт — в «Установленных файлах» нажми «Проверить целостность файлов игры»: Steam вернёт шрифты Dota.': 'If you changed the font, press “Verify integrity of game files” in Installed Files: Steam brings Dota’s fonts back.',
+  'Она покажет, что стоит от GridStudio. Напиши номера того, что убрать, например 1 3, или нажми {enter}, чтобы убрать всё.': 'It shows what is installed from GridStudio. Type the numbers of what to take away, for example 1 3, or press {enter} to take away everything.',
+  'Шрифты Dota вернутся сами, а язык озвучки — когда уберёшь всё. Моды с других сайтов останутся.': 'The Dota fonts come back by themselves, the audio language once everything is taken away. Mods from other sites stay.',
+  'Убрать руками, без команды': 'Remove by hand, without the command',
+  'Вернуть прежнюю сетку героев': 'Put the previous hero grid back',
+  'Сетка ставится отдельно, и эта команда возвращает ту, что была до установки с сайта:': 'The grid is installed separately; this command puts back the one you had before installing from the site:',
   'Вернуть всё как было — вставь в PowerShell:': 'To put everything back, paste into PowerShell:',
   'Или в Steam: «Проверить целостность файлов игры» вернёт шрифты; файлы в dota_russian удали сам.': 'Or in Steam: “Verify integrity of game files” brings the fonts back; delete the files in dota_russian yourself.',
   'по центру': 'centred',
@@ -618,7 +628,7 @@ export default {
   'Вернуть как было:': 'To put it back:',
   '— удали из game\\dota_russian файлы {files} и папку resource\\cursor, если они из этой сборки;': '— delete {files} and the resource\\cursor folder from game\\dota_russian, if they come from this build;',
   '— шрифты: Steam -> Dota 2 -> «Свойства» -> «Установленные файлы» -> «Проверить целостность файлов игры»;': '— the fonts: Steam -> Dota 2 -> Properties -> Installed Files -> Verify integrity of game files;',
-  '— а если ставил командой, вставь в PowerShell: {command}': '— and if you installed by the command, paste into PowerShell: {command}',
+  '— или вставь в PowerShell: {command} — команда покажет, что стоит от GridStudio, и уберёт всё или по частям.': '— or paste into PowerShell: {command} — the command shows what is installed from GridStudio and takes away all of it or parts.',
   'После крупного обновления Dota собери файл на сайте заново: меню и тексты в игре меняются.': 'After a big Dota update, make the file on the site again: the game’s menu and texts change.',
 
   // D2pfxSections.jsx, d2pfx-ui.jsx, d2pfx-pack.js: the d2pfx mods on «Твоя Dota» (2026-10-17).
@@ -1446,4 +1456,6 @@ export default {
   'справа': 'on the right',
   'В игре акцент, место вкладки и язык меняются и в самом виджете (шестерёнка или перетащить вкладку) и сохраняются на компьютере — до тех пор, пока не соберёшь файл с другими настройками здесь.': 'In the game the accent, the tab\'s place and the language can be changed in the widget itself (the gear, or drag the tab) and are kept on that computer — until you build a file with other settings here.',
   'Предметы — как на STRATZ: старт, обувь, ранние, середина и поздние, по выбранным рангам; прокачка — по свежим матчам сильных игроков на этой позиции. Собери и установи файл заново после крупного обновления Dota.': 'Items as STRATZ shows them: starting, boots, early, mid and late game, for the chosen ranks; the skill order from recent games of strong players on that position. Build and install the file again after a big Dota update.',
+  // The page’s title, as people search for it (2026-12-24).
+  'Кастомизация Dota 2: свой фон, HUD, курсор и шрифт — GridStudio': 'Dota 2 customization: menu background, HUD, cursor and font — GridStudio'
 };

@@ -33,6 +33,7 @@ import { locale, t, translateMessage } from '../../scripts/i18n.mjs';
 import { track } from '../site-stats.js';
 // «Реклама» loads only when it is opened.
 const Advertise = lazy(() => import('./Advertise.jsx'));
+const BatchUpload = lazy(() => import('./BatchUpload.jsx'));
 
 // The workshop's analytics (scripts/analytics-events.mjs): ids there are ASCII, so a tag goes as a slug.
 const TAG_IDS = { 'Аниме': 'anime', 'Милота': 'cute', '18+': 'adult', 'Рамки': 'frames', 'С упором на героя': 'hero-focus', 'Мемы': 'memes', 'Dead inside': 'dead-inside',
@@ -156,6 +157,7 @@ function Gallery() {
   const [kind, setKind] = useState(() => new URLSearchParams(location.search).has('backgrounds') ? 'backgrounds' : 'grids');
   const [query, setQuery] = useState(''), [tag, setTag] = useState(''), [sort, setSort] = useState('popular'), [mine, setMine] = useState(() => new URLSearchParams(location.search).has('mine')), [page, setPage] = useState(0);
   const [data, setData] = useState(null), [privateItems, setPrivateItems] = useState([]), [error, setError] = useState(''), [retry, setRetry] = useState(0), [loading, setLoading] = useState(true);
+  const [batch, setBatch] = useState(false);
   const owned = ownedWorks().filter(x => !privateItems.some(item => item.id === x.id)), searched = useSearchCount('grids');
   useEffect(() => {
     if (kind !== 'grids') return;
@@ -190,7 +192,8 @@ function Gallery() {
   return <>
     <header className="catalog-heading is-gallery"><div><div className="catalog-title"><span className="win-icon page-icon" aria-hidden="true"><Icon name={mine ? 'heart' : 'workshop'}/></span><h1>{mine ? t('Мои публикации') : t('Мастерская')}</h1>{!mine && <SegmentSwitch label={t('Что показать')} value={kind} options={KINDS()} onChange={showKind}/>}</div>
       <p>{mine ? (backgrounds ? t('Опубликованные фоны и заявки на проверке.') : t('Опубликованные сетки и заявки на проверке.')) : backgrounds ? t('Фоны главного меню от пользователей. Возьми готовый или собери свой.') : t('Найди свой вариант. Открой в редакторе и сделай по-своему.')}</p></div>
-      <div className="catalog-actions">{backgrounds ? <a className="catalog-button primary" href={CUSTOMIZE_PATH}><Icon name="plus"/>{t('Собрать фон')}</a> : <>{!mine && <InstallButton/>}<a className="catalog-button primary" href={`${EDITOR_PATH}?new=1`}><Icon name="plus"/>{t('Создать сетку')}</a></>}</div></header>
+      <div className="catalog-actions">{backgrounds ? <a className="catalog-button primary" href={CUSTOMIZE_PATH}><Icon name="plus"/>{t('Собрать фон')}</a> : <>{!mine && <InstallButton/>}<button type="button" className="catalog-button" onClick={() => (auth.user ? setBatch(true) : auth.requestLogin(t('Войди, чтобы отправить несколько сеток сразу.'), 'batch'))}><Icon name="layers"/>{t('Загрузить пачкой')}</button><a className="catalog-button primary" href={`${EDITOR_PATH}?new=1`}><Icon name="plus"/>{t('Создать сетку')}</a></>}</div></header>
+    {batch && <Suspense fallback={null}><BatchUpload onClose={() => { setBatch(false); if (mine) setRetry(x => x + 1); }}/></Suspense>}
     <div key={kind} className="workshop-switch-view">{backgrounds ? <Backgrounds key={auth.user?.id || 'guest'} mine={mine} onMine={showMine} auth={auth}/> : <>
     <div className="catalog-toolbar"><SortTabs sort={sort} mine={mine} categories onSort={value=>{filter(setSort,value);filtered('grids','sort',value);}} onMine={()=>{showMine(true);filtered('grids','tab','mine');}}/>
       {!mine && <label className="catalog-search"><Icon name="search"/><input aria-label={t('Поиск сеток')} placeholder={t('Название или автор')} value={query} maxLength={80} onChange={e=>filter(setQuery,e.target.value)}/></label>}</div>

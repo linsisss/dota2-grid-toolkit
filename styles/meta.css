@@ -52,6 +52,17 @@
 .meta-size-thumb { position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: 44px; border-radius: 99px; background: #c4b5ed2e; box-shadow: inset 0 0 0 1px #c4b5ed55; transform: translateX(calc(var(--index) * 100%)); transition: transform .3s var(--meta-ease); }
 .meta-size button { height: 28px; border: 0; border-radius: 99px; background: none; color: var(--meta-muted); font: inherit; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: color .2s; }
 .meta-size button[aria-checked='true'] { color: var(--meta-ink); }
+/* «Мои герои» (src/MyHeroesDialog.jsx): the profile's field and switches of words. */
+.meta-size.is-words { display: inline-flex; }
+.meta-size.is-words button { padding: 0 12px; white-space: nowrap; }
+.meta-size.is-words button[aria-checked='true'] { background: #c4b5ed2e; box-shadow: inset 0 0 0 1px #c4b5ed55; }
+.mine-switches { display: flex; flex-wrap: wrap; gap: 8px; }
+.mine-profile { display: flex; gap: 10px; }
+.mine-profile input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid var(--meta-line); border-radius: 10px; background: #ffffff08; color: var(--meta-ink); font: inherit; font-size: 15px; }
+.mine-profile input:focus-visible { outline: 2px solid #c4b5ed; outline-offset: 1px; }
+.mine-profile .button { height: 42px; min-height: 42px; margin: 0; }
+.mine-hint { margin: 0; color: var(--meta-muted); font-size: 13px; }
+@media (max-width: 560px) { .mine-profile { flex-direction: column; } .mine-profile input { flex: none; } }
 
 /* The preview: what the group or the grid will be. */
 .meta-preview { display: grid; gap: 10px; min-height: 150px; }

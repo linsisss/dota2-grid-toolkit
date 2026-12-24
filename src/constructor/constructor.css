@@ -386,6 +386,10 @@ textarea.kz-input { resize:vertical; line-height:1.4; }
 .kz-sum-chip { display:flex; align-items:center; gap:8px; height:44px; padding:0 14px; border-radius:14px; color:var(--kz-text); font-size:13px; }
 .kz-sum-chip > svg { color:var(--cat-accent); }
 .kz-sum-chip b { color:var(--kz-ink); font-weight:600; font-variant-numeric:tabular-nums; }
+.kz-sum-row { display:flex; gap:8px; }
+.kz-sum-chip.kz-remove > svg { color:var(--kz-muted); }
+.kz-sum-chip.kz-remove:hover > svg { color:#f0a4a4; }
+.kz-build-links { display:flex; justify-content:center; gap:20px; }
 .kz-sum-panel { display:grid; gap:10px; width:360px; max-height:calc(100dvh - 210px); padding:12px; border-radius:16px; overflow:auto; scrollbar-width:thin; scrollbar-color:#3a3445 transparent; animation:kz-pop 180ms var(--ease); }
 .kz-sum-panel h3 { margin:0 0 0 4px; font-size:13px; font-weight:600; }
 .kz-sum-panel .cz-receipt { margin:0; }

@@ -89,7 +89,7 @@ export default function CustomizeApp() {
       setGeneration((value) => value + 1); setHold(false);
     })();
   }, [auth?.loading]);
-  useEffect(() => { document.title = constructor ? t('Конструктор меню Dota — GridStudio') : t('Оформление Dota: фон, интерфейс и шрифт — GridStudio'); }, [lang, constructor]);
+  useEffect(() => { document.title = t('Кастомизация Dota 2: свой фон, HUD, курсор и шрифт — GridStudio'); }, [lang, constructor]);
   useEffect(() => {
     if (!LINKED) return;
     const url = new URL(location.href); url.searchParams.delete('background'); history.replaceState(history.state, '', url);

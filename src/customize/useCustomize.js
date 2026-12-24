@@ -149,7 +149,7 @@ export function useCustomize({ preset, studioItem, onRemove, replace, notice = n
       const [match, fonts, mods, portraits] = await Promise.all([ui.files(), font.files(), modsLoad || fetchMods(),
         pt.files((share) => setBusy({ label: t('Собираем портреты героев… {percent}%', { percent: Math.round(share * 100) }), progress: share }))]);
       setBusy({ label: t('Собираем…') });
-      const zip = await customizeZip({ menu: menu?.blob ?? null, match, d2pfx: mods, portraits, portraitNames: pt.names, portraitHud: pt.hudNames, fonts, titles: getWidgets().some((widget) => !widget.hidden) ? [...titles, t('Виджеты главного меню')] : titles, credits: ui.cursors.credits, modCredits: d2.credits });
+      const zip = await customizeZip({ parts: bg.theme ? [...parts, 'theme'] : parts, menu: menu?.blob ?? null, match, d2pfx: mods, portraits, portraitNames: pt.names, portraitHud: pt.hudNames, fonts, titles: getWidgets().some((widget) => !widget.hidden) ? [...titles, t('Виджеты главного меню')] : titles, credits: ui.cursors.credits, modCredits: d2.credits });
       if (!zip) return null;
       const given = await deliverCustomize(zip.blob, { delivery, onProgress: (share) => setBusy({ label: t('Отправляем на GridStudio… {percent}%', { percent: Math.round(share * 100) }), progress: share }) });
       bg.delivered({ delivery });

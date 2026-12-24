@@ -13,7 +13,7 @@ export const OG_SIZE = [1200, 630];
 export const OG_PAGES = {
   home: {
     entry: 'index.html', path: '/',
-    title: 'GridStudio — сетки героев, фоны и шрифты для Dota 2',
+    title: 'GridStudio — кастомизация Dota 2: сетки героев, фоны, HUD и шрифты',
     description: 'Собери свою сетку героев, фон главного меню или шрифт для Dota 2 в браузере — или возьми готовое в мастерской. Бесплатно.',
     alt: 'GridStudio — редактор сеток героев Dota 2',
   },
@@ -28,7 +28,7 @@ export const OG_PAGES = {
   },
   workshop: {
     entry: 'catalog.html', path: '/workshop', label: 'Мастерская', icon: 'workshop',
-    title: 'Мастерская — сетки героев Dota 2',
+    title: 'Сетки героев Dota 2 — скачать готовые',
     description: 'Сетки героев Dota 2 от пользователей. Поставь любую за пару кликов, открой в редакторе и переделай под себя или создай свою.',
     alt: 'Сетки героев в мастерской GridStudio',
     headline: ['Сетки героев', 'от пользователей'],
@@ -37,7 +37,7 @@ export const OG_PAGES = {
   },
   backgrounds: {
     path: '/workshop?backgrounds', label: 'Мастерская', icon: 'workshop',
-    title: 'Мастерская — фоны главного меню Dota 2',
+    title: 'Анимированные фоны для меню Dota 2',
     description: 'Анимированные фоны главного меню Dota 2 от пользователей. Поставь любой за пару кликов или собери свой.',
     alt: 'Фоны главного меню в мастерской GridStudio',
     headline: ['Фоны меню', 'от пользователей'],
@@ -52,7 +52,7 @@ export const OG_PAGES = {
   },
   background: {
     entry: 'customize.html', path: '/customize', label: 'Оформление Dota', icon: 'image',
-    title: 'Свой фон, интерфейс и шрифт в Dota 2',
+    title: 'Кастомизация Dota 2: свой фон, HUD, курсор и шрифт',
     description: 'Фон главного меню из картинки, GIF или видео, вид HUD, чат, курсор, шрифт и тексты — на одной странице, и всё ставится одним файлом.',
     alt: 'Конструктор фона главного меню GridStudio',
     headline: ['Оформление', 'Dota 2'],

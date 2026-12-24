@@ -35,10 +35,12 @@ const VALVE_HOTSPOTS = {
 };
 VALVE_HOTSPOTS.cursor_hand_open_vsz0 = [14, 14]; VALVE_HOTSPOTS.cursor_hand_closed_vsz0 = [14, 14];
 
-// A 32-bit BMP (BGRA, bottom-up, like Valve's) from canvas RGBA pixels.
+// A 32-bit BMP (BGRA, bottom-up, like Valve's) from canvas RGBA pixels. CURSOR_MARK in the header's four
+// reserved bytes, which readers skip, says the file is GridStudio's (the remove command, scripts/installer.mjs).
+export const CURSOR_MARK = 'GRID';
 export function cursorBMP(width, height, rgba) {
   const bmp = new Uint8Array(54 + width * height * 4), view = new DataView(bmp.buffer);
-  bmp.set([0x42, 0x4d]); view.setUint32(2, bmp.length, true); view.setUint32(10, 54, true); view.setUint32(14, 40, true);
+  bmp.set([0x42, 0x4d]); view.setUint32(2, bmp.length, true); bmp.set(new TextEncoder().encode(CURSOR_MARK), 6); view.setUint32(10, 54, true); view.setUint32(14, 40, true);
   view.setInt32(18, width, true); view.setInt32(22, height, true); view.setUint16(26, 1, true); view.setUint16(28, 32, true); view.setUint32(34, width * height * 4, true);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const from = (y * width + x) * 4, to = 54 + ((height - 1 - y) * width + x) * 4;

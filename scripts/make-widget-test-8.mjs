@@ -17,7 +17,7 @@ import { md5 } from './md5.mjs';
 const out = process.argv[2] || 'gridstudio-widget-test-8.zip';
 const read = (file) => readFileSync(new URL(`../assets/dota-menu/${file}`, import.meta.url), 'utf8');
 const base = { video: null, dashboard: read('dashboard.xml'), home: read('dashboard_page_home.xml'), frontpage: read('frontpage_contents.css'), contents: read('frontpage_contents.xml'),
-  banners: { carnival: read('front_page_dark_carnival.xml'), season: read('front_page_seasonal_reward_line.xml') }, news: { carnival: true, season: true }, md5 };
+  banners: { carnival: read('front_page_cell_dark_carnival.xml'), season: read('front_page_trove_of_terror_cell.xml'), seasonStyle: read('front_page_trove_of_terror_cell.css') }, news: { carnival: true, season: true }, md5 };
 const pack = (valve) => menuBackgroundPack({ ...base, valve });
 const parts = [
   ['1-chat-vkladki', pack({ chat: { x: -320, y: -80 }, tabs: ['mods', 'heroes', 'collection', 'watch', 'learn'] })],

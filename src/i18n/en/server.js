@@ -207,6 +207,7 @@ const messages = {
   'В архиве шрифта есть лишний файл.': 'The font archive holds a file it shouldn’t.',
   'Это не моды d2pfx.': 'These are not d2pfx mods.',
   'В модах d2pfx есть лишний файл.': 'The d2pfx mods hold a file they shouldn’t.',
+  'Сборка сделана до обновления Dota: обнови страницу и собери её ещё раз.': 'This build was made before the Dota update: reload the page and build it again.',
   'Файл мода d2pfx не совпадает с d2pfx.': 'A d2pfx mod file doesn’t match d2pfx’s.',
   'Файл уже загружен.': 'The file is already uploaded.',
   'Хранилище гайдов заполнено. Попробуй позже.': 'Guide storage is full. Try again later.',

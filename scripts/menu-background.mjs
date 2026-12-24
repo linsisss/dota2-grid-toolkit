@@ -3,10 +3,10 @@ import { LASTMATCH_RULES, LASTMATCH_STYLE, WIDGET_SCRIPT, WIDGET_STYLE, widgetMe
 import { META_SCRIPT, PREGAME_SCRIPT, metaWidgetFiles } from './meta-widget.mjs';
 
 // A Dota 2 main-menu background pack: pakNN_dir.vpk for a game/dota_<language>/ folder.
-// The dashboard's background manager loads whatever layout its override-background names (Valve
-// itself points it at a seasonal layout file). The pack replaces dashboard.vxml_c with Valve's
-// current layout (assets/dota-menu/dashboard.xml) naming our layout instead, and our layout plays
-// the user's video full screen. With `clean`, the home page loses its right-hand news/event
+// The dashboard's background manager loads the background its override-background names (Valve
+// itself names a seasonal one). The pack replaces dashboard.vxml_c with Valve's current layout
+// (assets/dota-menu/dashboard.xml) naming the last match's background instead, and that layout of
+// Valve's plays the user's video full screen (MENU_BACKGROUND). With `clean`, the home page loses its right-hand news/event
 // column (Valve's dashboard_page_home.xml without #TodayPages), so nothing covers the video.
 // With `event` (1.6.4), Valve's own background, the season event where rewards are claimed, stays
 // one click away: see menuEvent below. With `profile` (1.6.4), players' profiles get buttons to their
@@ -86,20 +86,30 @@ export function mediaKind(bytes) {
 }
 
 export const MENU_VIDEO = 'panorama/videos/gridstudio_background.webm';
-export const MENU_LAYOUT = 'panorama/layout/gridstudio_background.vxml_c';
+// Where the video plays (2026-12-24). Until client 7001 (3 December) Valve's override-background named a layout
+// (s2r://panorama/layout/….vxml_c) and ours was one more; since then it names a panel type (DOTABackgroundDarkCarnival),
+// and users' backgrounds stopped showing. So the video goes into Valve's own background of the last match, which the
+// type DOTADashboardBackgroundLastMatch loads, the way dota2-mod-manager and dota2-minify do it: its own panels stay
+// (the game's code finds them by id) but collapsed, and both Valve's dashboard and the manager's layout name the type.
+export const MENU_BACKGROUND = 'DOTADashboardBackgroundLastMatch';
+export const MENU_LAYOUT = 'panorama/layout/dashboard_background_last_match.vxml_c';
+export const MENU_MANAGER = 'panorama/layout/dashboard_background_manager.vxml_c';
+// The pack's own background layout before that: a tab opened before the update still builds it.
+const MENU_LAYOUT_OLD = 'panorama/layout/gridstudio_background.vxml_c';
 export const MENU_STYLE = 'panorama/styles/gridstudio_background.vcss_c';
 
-const LAYOUT = (event) => `<root>
-	<styles>
-		<include src="s2r://panorama/styles/dotastyles.vcss_c" />
-		<include src="s2r://${MENU_STYLE}" />
-	</styles>
-	<Panel class="GridStudioBackground" hittest="false">${event ? `
-		<CustomLayoutPanel id="GridStudioEvent" layout="${event.layout}" />` : ''}
-		<MoviePanel id="GridStudioMovie" src="s2r://${MENU_VIDEO}" repeat="true" autoplay="onload" hittest="false" />
-	</Panel>
-</root>
-`;
+// Valve's layout of the last match's background (assets/dota-menu/dashboard_background_last_match.xml) with `markup` as
+// its last panel, over Valve's own, which are collapsed, and `style` as its last stylesheet.
+export function backgroundLayoutWith(lastMatch, markup, style = MENU_STYLE) {
+  const parts = new RegExp(`^([\\s\\S]*)\\n\\t</styles>([\\s\\S]*\\n\\t<${MENU_BACKGROUND}>)([\\s\\S]*)\\n\\t</${MENU_BACKGROUND}>([\\s\\S]*)$`).exec(lastMatch || '');
+  if (!parts) throw new Error('В dashboard_background_last_match.xml не найден фон последнего матча.');
+  const own = parts[3].replace(/(\n\t\t<[A-Za-z]\w*)(?=[\s/>])/g, '$1 style="visibility: collapse;"');
+  return `${parts[1]}\n\t\t<include src="s2r://${style}" />\n\t</styles>${parts[2]}${own}\n${markup}\n\t</${MENU_BACKGROUND}>${parts[4]}`;
+}
+const BACKGROUND = (event) => `\t\t<Panel class="GridStudioBackground" hittest="false">${event ? `
+			<CustomLayoutPanel id="GridStudioEvent" layout="${event.layout}" />` : ''}
+			<MoviePanel id="GridStudioMovie" src="s2r://${MENU_VIDEO}" repeat="true" autoplay="onload" hittest="false" />
+		</Panel>`;
 const STYLE = (event) => `.GridStudioBackground
 {
 	width: 100%;
@@ -344,10 +354,14 @@ function panoramaFile(path, source, valve = false) {
   return { path, data: panoramaResource(path, source) };
 }
 
-export function menuDashboard(dashboard) {
-  const pattern = /(<DOTADashboardBackgroundManager\b[^>]*\boverride-background=")[^"]*(")/g;
-  if ((dashboard.match(pattern) || []).length !== 1) throw new Error('В dashboard.xml не найден DOTADashboardBackgroundManager с override-background.');
-  return dashboard.replace(pattern, `$1s2r://${MENU_LAYOUT}$2`);
+// Valve's dashboard.xml or dashboard_background_manager.xml, showing the background our video is in.
+export function menuDashboard(layout, name = 'dashboard.xml') {
+  const pattern = /<DOTADashboardBackgroundManager\b([^>]*?)\s*\/>/g;
+  if (((layout || '').match(pattern) || []).length !== 1) throw new Error(`В ${name} не найден DOTADashboardBackgroundManager для override-background.`);
+  return layout.replace(pattern, (_, attributes) => {
+    const named = /\boverride-background="[^"]*"/, ours = `override-background="${MENU_BACKGROUND}"`;
+    return `<DOTADashboardBackgroundManager${named.test(attributes) ? attributes.replace(named, ours) : `${attributes} ${ours}`} />`;
+  });
 }
 // The news column's two cards, one by one (asked for on 2026-10-08, after Dota's update of 2026-10-07
 // put Valve's own «Диковинки Квортеро» cell under the Dark Carnival card). Both hidden: the column goes
@@ -359,7 +373,7 @@ export function menuDashboard(dashboard) {
 // hidden the other one moves up into its place. NEWS_CELLS: the cells' places in frontpage_contents.xml.
 // The see-through news column's style on the home page (MENU_GLASS.news, 2026-10-22; HOME_STYLE_TEXT).
 export const HOME_STYLE = 'panorama/styles/gridstudio_home.vcss_c';
-export const NEWS_CELLS = Object.freeze({ carnival: '.TopCell', season: '#QuarteroCell' });
+export const NEWS_CELLS = Object.freeze({ carnival: '.TopCell', season: '.BottomCell' });
 export const NEWS_STYLE = 'panorama/styles/frontpage_contents.vcss_c';
 // Valve's frontpage_contents.css (assets/dota-menu, watched by check-dota-menu.mjs) with the hidden cards and, since
 // 2026-11-02, the cards' sizes and their small icons (`cards`: menuValve's, see below). A card made smaller shrinks
@@ -374,14 +388,14 @@ export function newsCardsText(valve, hidden, cards = MENU_VALVE.cards) {
   const above = !shown('carnival') ? 0 : c.icon ? c.size + 12 : Math.round(NEWS_CARD.carnival * c.scale / 100) + 16;
   if (shown('season')) {
     const y = [above ? `y: ${above}px;` : 'y: firstRow;'];
-    if (q.icon) rules.push(rule(`#${NEWS_ICONS.season}`, [...y, ...iconBox(q.size)]), rule(`#${NEWS_ICONS.season} DOTAEventStatus`, ['horizontal-align: center;', 'vertical-align: center;', `ui-scale: ${Math.round(q.size / 1.3)}%;`]));
+    if (q.icon) rules.push(rule(`#${NEWS_ICONS.season}`, [...y, ...iconBox(q.size)]));
     else if (q.scale < 100 || above !== NEWS_ROW) rules.push(rule(NEWS_CELLS.season, [...y, ...(q.scale < 100 ? shrink(q.scale, NEWS_CARD.season) : [])]));
   }
   if ((shown('carnival') && c.icon) || (shown('season') && q.icon)) rules.push(NEWS_ICON_RULES);
   const sized = [['carnival', c], ['season', q]].some(([cell, card]) => shown(cell) && cardChanged(card));
   return `${valve.trimEnd()}\n\n/* GridStudio: ${sized ? 'the news cards on the home page, hidden, smaller or small icons' : 'news cards hidden on the home page'}. */\n${rules.join('\n')}`;
 }
-// The cards' heights in Valve's column (frontpage_shared.css: a tall cell 484, the Quartero cell 234 under it at thirdRow 500),
+// The cards' heights in Valve's column (frontpage_shared.css: a tall cell 484, the other one 234 under it at thirdRow 500),
 // 330 wide at the left of Valve's column (#FrontpageContents 388 wide at the screen's right edge).
 const NEWS_CARD = { carnival: 484, season: 234 }, NEWS_ROW = 500, NEWS_WIDTH = 330;
 // A card made smaller: Panorama scales about the panel's middle whatever its transform-origin (test 8, 2026-11-02: the cards
@@ -389,7 +403,7 @@ const NEWS_CARD = { carnival: 484, season: 234 }, NEWS_ROW = 500, NEWS_WIDTH = 3
 const shrink = (scale, height) => { const lost = 1 - scale / 100;
   return [`pre-transform-scale2d: ${(scale / 100).toFixed(2)};`, `transform: translateX( ${Math.round(NEWS_WIDTH * lost / 2)}px ) translateY( ${-Math.round(height * lost / 2)}px );`]; };
 // The small icons: our own buttons in our copy of frontpage_contents.xml (newsIconsLayout), with the cards' own calls and
-// pictures — Dark Carnival's emblem; Quartero's art under its level shield (Valve's DOTAEventStatus control).
+// pictures — Dark Carnival's sack; the treasure's art (Trove of Terror, since client 7001; Quartero's Curios before it).
 export const NEWS_LAYOUT = 'panorama/layout/frontpage_contents.vxml_c';
 export const NEWS_ICONS = Object.freeze({ carnival: 'GSCarnivalIcon', season: 'GSSeasonIcon' });
 // At the cards' right edge (test 8: `horizontal-align: right` put them at the screen's edge, past Valve's 58px margin).
@@ -427,24 +441,25 @@ const NEWS_ICON_RULES = `.GSNewsIcon
 {
 	width: 100%;
 	height: 100%;
-	opacity: 0.7;
+	border-radius: 13px;
 }
 `;
 // Valve's frontpage_contents.xml with the cards that are icons swapped for our buttons. `banners`: Valve's two cards'
-// layouts (assets/dota-menu front_page_dark_carnival.xml, front_page_seasonal_reward_line.xml), for their calls and pictures.
+// layouts and the second one's stylesheet, where its picture is (assets/dota-menu front_page_cell_dark_carnival.xml,
+// front_page_trove_of_terror_cell.xml and .css), for their calls and pictures.
 export function newsIconsLayout(contents, banners, icons) {
   const take = (text, pattern, what) => { const found = pattern.exec(text || '')?.[1]; if (!found) throw new Error(`В карточке новостей не найдено: ${what}.`); return found; };
   const picture = (src) => src.replace(/_c$/, '');
   let out = contents;
   const swap = (pattern, markup, what) => { const next = out.replace(pattern, markup); if (next === out) throw new Error(`В frontpage_contents.xml не найдена ${what}.`); out = next; };
   if (icons.carnival) {
-    const call = take(banners.carnival, /<DOTAFrontpageCellDarkCarnival\b[^>]*\bonactivate="([^"]+)"/, 'вызов Dark Carnival'), art = picture(take(banners.carnival, /<Image class="DarkCarnivalLogo en" src="([^"]+)"/, 'эмблема Dark Carnival'));
-    swap(/<DOTAFrontpageCellDarkCarnival\b[^>]*\/>/, `<Button id="${NEWS_ICONS.carnival}" class="GSNewsIcon" onactivate="${call}"><Image class="GSNewsIconArt" src="${art}" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>`, 'карточка Dark Carnival');
+    const call = take(banners.carnival, /<CustomLayoutPanel class="DarkCarnivalCell" onactivate="([^"]+)"/, 'вызов Dark Carnival'), art = picture(take(banners.carnival, /<Image class="FloatingImage Sack\w*" src="([^"]+)"/, 'картинка Dark Carnival'));
+    swap(/<CustomLayoutPanel class="FrontpageCell TopCell TallCell"[^>]*\/>/, `<Button id="${NEWS_ICONS.carnival}" class="GSNewsIcon" onactivate="${call}"><Image class="GSNewsIconArt" src="${art}" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>`, 'карточка Dark Carnival');
   }
   if (icons.season) {
-    const call = take(banners.season, /<CustomLayoutPanel class="FrontPageSeasonalRewardLineCell" onactivate="([^"]+)"/, 'вызов Квортеро');
-    const art = picture(take(banners.season, /<Image class="BackgroundImage" src="([^"]+)"/, 'картинка Квортеро')), event = take(banners.season, /<DOTAFrontpageCellSeasonalRewards eventID="([A-Z0-9_]+)"/, 'событие Квортеро');
-    swap(/<CustomLayoutPanel class="FrontpageCell BottomCell" id="QuarteroCell"[^>]*\/>/, `<Button id="${NEWS_ICONS.season}" class="GSNewsIcon" onactivate="${call}"><Image class="GSNewsIconArt" src="${art}" scaling="stretch-to-cover-preserve-aspect" hittest="false" /><DOTAEventStatus class="Quartero" eventID="${event}" hittest="false" /></Button>`, 'карточка Квортеро');
+    const call = take(banners.season, /<Panel class="FrontPageTroveOfTerrorCell" onactivate="([^"]+)"/, 'вызов сокровищницы');
+    const art = picture(take(banners.seasonStyle, /\.DefaultCellContainer \.BackgroundImage\s*\{[^}]*background-image: url\("([^"]+)"\)/, 'картинка сокровищницы'));
+    swap(/<CustomLayoutPanel class="FrontpageCell BottomCell"[^>]*\/>/, `<Button id="${NEWS_ICONS.season}" class="GSNewsIcon" onactivate="${call}"><Image class="GSNewsIconArt" src="${art}" scaling="stretch-to-cover-preserve-aspect" hittest="false" /></Button>`, 'карточка сокровищницы');
   }
   return out;
 }
@@ -1004,7 +1019,7 @@ export function miniProfilePage(page) {
 
 // Every file menuBackgroundPack may write: the server takes a pack for the PowerShell command only with
 // these (server/install-packs.mjs), so nobody can hand out anything else under gridstudio.me.
-export const MENU_PACK_PATHS = Object.freeze(['panorama/layout/dashboard.vxml_c', 'panorama/layout/dashboard_page_home.vxml_c', HOME_STYLE, NEWS_STYLE, MENU_LAYOUT, MENU_STYLE, MENU_UI_STYLE,
+export const MENU_PACK_PATHS = Object.freeze(['panorama/layout/dashboard.vxml_c', 'panorama/layout/dashboard_page_home.vxml_c', HOME_STYLE, NEWS_STYLE, MENU_LAYOUT, MENU_MANAGER, MENU_LAYOUT_OLD, MENU_STYLE, MENU_UI_STYLE,
   MENU_VIDEO, HERO_PAGE, HERO_STYLE, HERO_VIDEO, GRID_PAGE, GRID_STYLE, GRID_VIDEO, PROFILE_PAGE, PROFILE_STYLE, ...Object.values(PROFILE_ICONS),
   LOADING_PAGE, LOADING_STYLE, LOADING_VIDEO, MENU_HIDE_STYLE, GLASS_STYLE, FRIENDS_PAGE, FRIENDS_STYLE, MINI_PROFILE_PAGE, MINI_PROFILE_STYLE,
   WIDGET_STYLE, WIDGET_SCRIPT, MENU_LAYOUT_STYLE, NEWS_LAYOUT, LASTMATCH_STYLE, META_SCRIPT, PREGAME_SCRIPT]);
@@ -1036,12 +1051,13 @@ export const MENU_PACK_VIDEOS = Object.freeze([MENU_VIDEO, HERO_VIDEO, GRID_VIDE
 // media: [{ path, data }] the images' textures and the videos (needs `home`: the widgets live in our copy of it).
 // theme (2026-11-01): «Тема меню», scripts/menu-theme.mjs themeFiles' { [path]: text } — Valve's stylesheets recoloured;
 // its frontpage_contents.css (fresher than `frontpage`) carries the hidden news cards too.
-export function menuBackgroundPack({ video, dashboard, home = null, frontpage = null, widgets = null, theme = null, news = null, hero = null, event = null, profile = null, grid = null, loading = null, hide = [], glass = null, friends = null, miniProfile = null, friendsClosed = false, valve = null, contents = null, banners = null, lastmatch = null, meta = null, md5 }) {
+export function menuBackgroundPack({ video, dashboard, backdrop = null, home = null, frontpage = null, widgets = null, theme = null, news = null, hero = null, event = null, profile = null, grid = null, loading = null, hide = [], glass = null, friends = null, miniProfile = null, friendsClosed = false, valve = null, contents = null, banners = null, lastmatch = null, meta = null, md5 }) {
   const hidden = home ? (news ? Object.keys(NEWS_CELLS).filter((cell) => news[cell] === false) : Object.keys(NEWS_CELLS)) : [];
   const clean = hidden.length === Object.keys(NEWS_CELLS).length;
   const off = Object.keys(MENU_HIDE).filter((key) => hide.includes(key));
   const see = menuGlass(glass), glassText = menuGlassText(see);
   if (!video && ((hero && !hero.video) || (loading && !loading.video))) throw new Error('Без фона меню видео меню негде взять.');
+  if (video && (!backdrop?.manager || !backdrop?.lastMatch)) throw new Error('Для фона меню нужны dashboard_background_manager.xml и dashboard_background_last_match.xml.');
   if (see.friends < 100 && !friends) throw new Error('Для прозрачной панели друзей нужен friend_menu.xml.');
   if ((see.header < 100 || see.showcase < 100) && !miniProfile) throw new Error('Для прозрачного мини-профиля нужен mini_showcase.xml.');
   if (see.news < 100 && !home) throw new Error('Для прозрачных новостей нужен dashboard_page_home.xml.');
@@ -1062,11 +1078,12 @@ export function menuBackgroundPack({ video, dashboard, home = null, frontpage = 
   const styled = styles.length ? styleDashboard(menu, styles) : menu, board = tabsMoved ? orderTabs(styled, set.tabs) : styled;
   const files = video ? [
     panoramaFile('panorama/layout/dashboard.vxml_c', board, true),
-    panoramaFile(MENU_LAYOUT, LAYOUT(season)),
+    panoramaFile(MENU_LAYOUT, backgroundLayoutWith(backdrop.lastMatch, BACKGROUND(season)), true),
+    panoramaFile(MENU_MANAGER, menuDashboard(backdrop.manager, 'dashboard_background_manager.xml'), true),
     panoramaFile(MENU_STYLE, STYLE(season)),
     { path: MENU_VIDEO, data: video }
   ] : styles.length || tabsMoved ? [panoramaFile('panorama/layout/dashboard.vxml_c', board, true)] : [];
-  if (season) files.splice(3, 0, panoramaFile(MENU_UI_STYLE, MENU_UI(season, clean)));
+  if (season) files.splice(4, 0, panoramaFile(MENU_UI_STYLE, MENU_UI(season, clean)));
   // Our copy of the home page: without the news column, or with the see-through column's style, and the widgets.
   const own = clean ? cleanHomePage(home) : newsGlass < 100 || newsMoved ? newsHomePage(home) : null, made = widgets?.made || null;
   const page = friendsClosed ? friendsClosedPage(own || home) : own;

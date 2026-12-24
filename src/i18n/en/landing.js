@@ -51,6 +51,10 @@ export default {
   'Меню, интерфейс и сетка героев — бесплатно, прямо в браузере. А между катками — мини-игры.': 'Menu, interface and hero grid — free, right in the browser. And minigames between matches.',
   'Оформление Dota': 'Dota customization', 'Фон меню, интерфейс в матче, курсор, шрифт и моды — собери и поставь одним файлом.': 'Menu background, in-match interface, cursor, font and mods — build them and install as one file.',
   'Разложи героев по позициям, нарисуй символами арт или надпись и поставь сетку в Dota за пару кликов.': 'Sort heroes by position, draw art or a caption in symbols and put the grid into Dota in a couple of clicks.',
+  // The New Year home page (src/landing/Winter.jsx).
+  'Настрой Dota 2\nпод ёлку.': 'Dress up Dota 2\nfor New Year.',
+  'Меню и интерфейс': 'Menu and interface', 'Свой фон, HUD, курсор и шрифт в Dota.': 'Your own background, HUD, cursor and font in Dota.',
+  'Герои по ролям, рисунки и надписи.': 'Heroes by role, drawings and captions.',
   'Готовые фоны': 'Ready backgrounds', 'Готовые сетки': 'Ready grids',
   'Ещё на сайте': 'More on the site', 'Герой дня по портрету': 'Hero of the day by portrait', 'Девять игр Crownfall': 'Nine Crownfall games', 'Моды и советы': 'Mods and tips',
 };

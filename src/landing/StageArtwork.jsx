@@ -11,7 +11,7 @@ import { t } from '../../scripts/i18n.mjs';
 // fades into it; the editor screenshot `image` comes only when there is no grid (no server, or
 // none with 3 likes). Showing that screenshot first swapped one grid for another on every visit.
 const LAST_KEY = 'gridstudio.landing-grid';
-function useLandingGrid() {
+export function useLandingGrid(sizes = '(max-width: 960px) 100vw, 60vw') {
   const [state, setState] = useState({ item: null, done: false });
   useEffect(() => {
     let active = true, last = '';
@@ -31,12 +31,21 @@ function useLandingGrid() {
           setState({ item: next, done: true });
           try { localStorage.setItem(LAST_KEY, next.id); } catch { /* The next visit may repeat it. */ }
         };
-        image.sizes = '(max-width: 960px) 100vw, 60vw'; image.srcset = next.srcset || ''; image.src = next.image;
+        image.sizes = sizes; image.srcset = next.srcset || ''; image.src = next.image;
       })
       .catch(none);
     return () => { active = false; };
   }, []);
   return state;
+}
+
+// Whose grid it is, linked to its page in the workshop.
+export function GridCaption({ item }) {
+  return <a className="stage-caption" href={`${CATALOG_PATH}?id=${item.id}`}>
+    <span className="stage-caption-likes" aria-label={t('Лайков: {count}', { count: item.likes })}><Icon name="heart" size={16} aria-hidden="true"/>{item.likes}</span>
+    <span className="stage-caption-title">{t('«{title}»', { title: item.title })}{item.author ? ` — ${item.author}` : ''}</span>
+    <span className="stage-caption-note">{t('случайная сетка из мастерской')}</span>
+  </a>;
 }
 
 // Every surface uses the same camera. Screen and platform meet at y = 100%.
@@ -70,10 +79,6 @@ export default function StageArtwork({ image }) {
         </div>
       </div>
     </div>
-    {item && <a className="stage-caption" href={`${CATALOG_PATH}?id=${item.id}`}>
-      <span className="stage-caption-likes" aria-label={t('Лайков: {count}', { count: item.likes })}><Icon name="heart" size={16} aria-hidden="true"/>{item.likes}</span>
-      <span className="stage-caption-title">{t('«{title}»', { title: item.title })}{item.author ? ` — ${item.author}` : ''}</span>
-      <span className="stage-caption-note">{t('случайная сетка из мастерской')}</span>
-    </a>}
+    {item && <GridCaption item={item}/>}
   </div>;
 }

@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { createHash } = require('node:crypto');
+// Valve's two layouts the menu video goes into (scripts/menu-background.mjs MENU_BACKGROUND).
+const backdrop = { manager: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_manager.xml', 'utf8'), lastMatch: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_last_match.xml', 'utf8') };
 
 const modules = Promise.all([import('../scripts/vpk.mjs'), import('../scripts/menu-background.mjs'), import('../scripts/dota-font.mjs'), import('../scripts/zip.mjs')]);
 const md5 = data => new Uint8Array(createHash('md5').update(data).digest());
@@ -37,21 +39,31 @@ test('VPK v2 packs list, checksum and hash their files', async () => {
   assert.throws(() => buildVPK([{ path: '../evil', data: new Uint8Array(1) }], { md5 }), /Недопустимый путь/);
 });
 
-test('the menu pack points Valve\'s dashboard at our video layout', async () => {
-  const [{ readVPK, panoramaSource }, { menuBackgroundPack, menuDashboard, MENU_VIDEO, MENU_LAYOUT }] = await modules;
+test('the menu pack plays the video in the last match\'s background, which Valve\'s dashboard is pointed at', async () => {
+  const [{ readVPK, panoramaSource }, { menuBackgroundPack, menuDashboard, MENU_VIDEO, MENU_LAYOUT, MENU_MANAGER }] = await modules;
   const dashboard = readFileSync('assets/dota-menu/dashboard.xml', 'utf8'), home = readFileSync('assets/dota-menu/dashboard_page_home.xml', 'utf8');
   const video = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);
-  const files = Object.fromEntries(readVPK(menuBackgroundPack({ video, dashboard, home, md5 })).files.map(file => [file.path, file.data]));
-  assert.deepEqual(Object.keys(files).sort(), ['panorama/layout/dashboard.vxml_c', 'panorama/layout/dashboard_page_home.vxml_c', MENU_LAYOUT, 'panorama/styles/gridstudio_background.vcss_c', MENU_VIDEO].sort());
+  const files = Object.fromEntries(readVPK(menuBackgroundPack({ backdrop, video, dashboard, home, md5 })).files.map(file => [file.path, file.data]));
+  assert.deepEqual(Object.keys(files).sort(), ['panorama/layout/dashboard.vxml_c', 'panorama/layout/dashboard_page_home.vxml_c', MENU_LAYOUT, MENU_MANAGER, 'panorama/styles/gridstudio_background.vcss_c', MENU_VIDEO].sort());
   const ours = panoramaSource(files['panorama/layout/dashboard.vxml_c']);
-  assert.match(ours, new RegExp(`override-background="s2r://${MENU_LAYOUT}"`));
+  // Since client 7001 the override is a panel type, not a layout's path (a path showed no background of ours).
+  assert.match(ours, /override-background="DOTADashboardBackgroundLastMatch"/);
+  assert.match(panoramaSource(files[MENU_MANAGER]), /<DOTADashboardBackgroundManager override-background="DOTADashboardBackgroundLastMatch" \/>/);
+  assert.match(readFileSync('assets/dota-menu/dashboard.xml', 'utf8'), /override-background="DOTA\w+"/, 'Valve\'s own names a type too');
   // Everything else in Valve's layout is kept as it is.
   assert.equal(ours.replace(/override-background="[^"]*"/, ''), dashboard.replace(/override-background="[^"]*"/, ''));
-  assert.match(panoramaSource(files[MENU_LAYOUT]), new RegExp(`<MoviePanel[^>]+src="s2r://${MENU_VIDEO}"`));
+  const background = panoramaSource(files[MENU_LAYOUT]);
+  assert.match(background, new RegExp(`<MoviePanel[^>]+src="s2r://${MENU_VIDEO}"`));
+  // Valve's panels stay, by their ids, but collapsed; nothing else of its layout changes.
+  assert.equal((background.match(/^\t\t<[^/][^>]* style="visibility: collapse;"/gm) || []).length, 6);
+  assert.equal((background.match(/^\t\t<(?!\/|include)/gm) || []).length, 7, 'the six and ours');
+  for (const id of backdrop.lastMatch.match(/\bid="[^"]+"/g)) assert.ok(background.includes(id), id);
+  assert.equal(background.replace(/ style="visibility: collapse;"/g, '').replace(/\n\t\t<include src="s2r:\/\/panorama\/styles\/gridstudio_background\.vcss_c" \/>/, '').replace(/\n\t\t<Panel class="GridStudioBackground"[\s\S]*?\n\t\t<\/Panel>/, ''), backdrop.lastMatch);
   assert.doesNotMatch(panoramaSource(files['panorama/layout/dashboard_page_home.vxml_c']), /TodayPages|FrontpageContents/);
   assert.deepEqual(files[MENU_VIDEO], video);
-  assert.equal(readVPK(menuBackgroundPack({ video, dashboard, md5 })).files.length, 4, 'the home page stays Valve\'s without "clean"');
+  assert.equal(readVPK(menuBackgroundPack({ backdrop, video, dashboard, md5 })).files.length, 5, 'the home page stays Valve\'s without "clean"');
   assert.throws(() => menuDashboard('<root/>'), /override-background/);
+  assert.throws(() => menuBackgroundPack({ video, dashboard, md5 }), /dashboard_background_last_match/);
 });
 
 test('the season event stays one click away: a button in Valve\'s dashboard, the event nested in our layout', async () => {
@@ -63,7 +75,7 @@ test('the season event stays one click away: a button in Valve\'s dashboard, the
   // that still shows the event.
   assert.equal(menuEvent(current, event), null, 'the current menu has no event of ours');
   const dashboard = current.replace(/(override-background=")[^"]*(")/, `$1${event.layout}$2`);
-  const sources = (options) => Object.fromEntries(readVPK(menuBackgroundPack({ video: new Uint8Array([1]), dashboard, md5, ...options })).files
+  const sources = (options) => Object.fromEntries(readVPK(menuBackgroundPack({ backdrop, video: new Uint8Array([1]), dashboard, md5, ...options })).files
     .filter(file => !file.path.endsWith('.webm')).map(file => [file.path, panoramaSource(file.data)]));
   // event.json is the event Valve's menu shows now (check-dota-menu.mjs --update keeps them apart until it is).
   assert.equal(menuEvent(dashboard, event), event);
@@ -91,14 +103,14 @@ test('the season event stays one click away: a button in Valve\'s dashboard, the
   // Without it, or once Valve shows another event, the pack is the one from before.
   const plain = sources({}), stale = sources({ event: { ...event, layout: 's2r://panorama/layout/dashboard_background_other.vxml_c' } });
   assert.deepEqual(stale, plain);
-  assert.deepEqual(Object.keys(plain).sort(), ['panorama/layout/dashboard.vxml_c', MENU_LAYOUT, MENU_STYLE].sort());
+  assert.deepEqual(Object.keys(plain).sort(), ['panorama/layout/dashboard.vxml_c', MENU_LAYOUT, 'panorama/layout/dashboard_background_manager.vxml_c', MENU_STYLE].sort());
   assert.doesNotMatch(plain[MENU_LAYOUT] + plain['panorama/layout/dashboard.vxml_c'], /GridStudioEvent/);
 });
 
 test('the «Герои» page gets a darker background or a video of its own under the hero grid', async () => {
   const [{ readVPK, panoramaSource }, { menuBackgroundPack, gridPage, GRID_PAGE, GRID_STYLE, GRID_VIDEO }] = await modules;
   const read = (file) => readFileSync(`assets/dota-menu/${file}`, 'utf8'), dashboard = read('dashboard.xml'), page = read('dashboard_page_heroes.xml');
-  const files = (grid) => Object.fromEntries(readVPK(menuBackgroundPack({ video: new Uint8Array([1]), dashboard, grid: grid && { page, ...grid }, md5 })).files.map(file => [file.path, file.data]));
+  const files = (grid) => Object.fromEntries(readVPK(menuBackgroundPack({ backdrop, video: new Uint8Array([1]), dashboard, grid: grid && { page, ...grid }, md5 })).files.map(file => [file.path, file.data]));
   // Darker: a veil under the grid, over the menu's background (which stays).
   const dim = files({ dim: 0.4 }), dimPage = panoramaSource(dim[GRID_PAGE]);
   assert.match(dimPage, /<DOTAHeroesPage class="DashboardPage" defaultfocus="HeroGrid">\s*<Panel id="GridStudioGridVeil" hittest="false" \/>\s*<Panel id="BanDisplayContainer">/);
@@ -119,7 +131,7 @@ test('the «Герои» page gets a darker background or a video of its own und
 test('the loading screen plays the menu video or its own; top bar buttons hide', async () => {
   const [{ readVPK, panoramaSource }, { menuBackgroundPack, loadingPage, LOADING_PAGE, LOADING_STYLE, LOADING_VIDEO, MENU_HIDE_STYLE, MENU_PACK_PATHS }] = await modules;
   const read = (file) => readFileSync(`assets/dota-menu/${file}`, 'utf8'), dashboard = read('dashboard.xml'), page = read('loading_screen_background_image.xml');
-  const files = (options) => Object.fromEntries(readVPK(menuBackgroundPack({ video: new Uint8Array([1]), dashboard, md5, ...options })).files.map(file => [file.path, file.data]));
+  const files = (options) => Object.fromEntries(readVPK(menuBackgroundPack({ backdrop, video: new Uint8Array([1]), dashboard, md5, ...options })).files.map(file => [file.path, file.data]));
   // The menu's video: over Valve's logo and the equipped picture, the rest of the layout Valve's.
   const menu = files({ loading: { page } }), menuPage = panoramaSource(menu[LOADING_PAGE]);
   assert.match(menuPage, /<Panel id="LoadPanel" \/>\s*<MoviePanel id="GridStudioLoadingMovie" src="s2r:\/\/panorama\/videos\/gridstudio_background\.webm"/);
@@ -144,7 +156,7 @@ test('profiles get Stratz and Dotabuff buttons that open the player\'s page', as
   const [{ readVPK, panoramaSource }, { menuBackgroundPack, profilePage, PROFILE_PAGE, PROFILE_STYLE, PROFILE_ICONS }] = await modules;
   const read = (file) => readFileSync(`assets/dota-menu/${file}`, 'utf8'), dashboard = read('dashboard.xml'), page = read('dashboard_page_showcase.xml');
   const icons = { stratz: read('icons/stratz.svg'), dotabuff: read('icons/dotabuff.svg') };
-  const files = Object.fromEntries(readVPK(menuBackgroundPack({ video: new Uint8Array([1]), dashboard, profile: { page, icons }, md5 })).files.map(file => [file.path, file.data]));
+  const files = Object.fromEntries(readVPK(menuBackgroundPack({ backdrop, video: new Uint8Array([1]), dashboard, profile: { page, icons }, md5 })).files.map(file => [file.path, file.data]));
   const ours = panoramaSource(files[PROFILE_PAGE]);
   // Valve's page with our style after theirs and a row after the status line, inside #ProfileMainCorner.
   assert.match(ours, /dashboard_page_showcase\.vcss_c" \/>\s*<include src="s2r:\/\/panorama\/styles\/gridstudio_profile\.vcss_c" \/>/);
@@ -162,7 +174,7 @@ test('profiles get Stratz and Dotabuff buttons that open the player\'s page', as
   assert.match(panoramaSource(files[PROFILE_STYLE]), /#GridStudioStatsLinks\s*\{[^}]*margin-top: 22px;/);
   for (const [path, data] of Object.entries(files)) if (!path.endsWith('.webm')) assert.doesNotMatch(panoramaSource(data), /[^\x00-\x7f]/, path);
   assert.throws(() => profilePage('<root/>'), /строка статуса/);
-  assert.equal(readVPK(menuBackgroundPack({ video: new Uint8Array([1]), dashboard, md5 })).files.some(file => file.path === PROFILE_PAGE), false, 'only when asked');
+  assert.equal(readVPK(menuBackgroundPack({ backdrop, video: new Uint8Array([1]), dashboard, md5 })).files.some(file => file.path === PROFILE_PAGE), false, 'only when asked');
 });
 
 test('the background under a profile: as in the menu, darker or hidden', async () => {
@@ -469,7 +481,7 @@ test('news cards hide one by one; both hidden is the clean home page of before',
   const dashboard = readFileSync('assets/dota-menu/dashboard.xml', 'utf8'), home = readFileSync('assets/dota-menu/dashboard_page_home.xml', 'utf8');
   const frontpage = readFileSync('assets/dota-menu/frontpage_contents.css', 'utf8');
   const video = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 1, 2, 3]);
-  const pack = (news) => Object.fromEntries(readVPK(menuBackgroundPack({ video, dashboard, home, frontpage, news, md5 })).files.map((file) => [file.path, file.data]));
+  const pack = (news) => Object.fromEntries(readVPK(menuBackgroundPack({ backdrop, video, dashboard, home, frontpage, news, md5 })).files.map((file) => [file.path, file.data]));
   const homeOf = (files) => panoramaSource(files['panorama/layout/dashboard_page_home.vxml_c']);
   const one = pack({ carnival: false, season: true });
   assert.equal(one['panorama/layout/dashboard_page_home.vxml_c'], undefined, 'the home page stays Valve\'s');
@@ -484,7 +496,7 @@ test('news cards hide one by one; both hidden is the clean home page of before',
   assert.equal(none['panorama/layout/dashboard_page_home.vxml_c'], undefined, 'nothing hidden: Valve\'s home page');
   assert.equal(none[NEWS_STYLE], undefined);
   assert.ok(MENU_PACK_PATHS.includes(NEWS_STYLE), 'the server takes the style in a PowerShell pack');
-  assert.throws(() => menuBackgroundPack({ video, dashboard, home, news: { carnival: false, season: true }, md5 }), /frontpage_contents\.css/);
+  assert.throws(() => menuBackgroundPack({ backdrop, video, dashboard, home, news: { carnival: false, season: true }, md5 }), /frontpage_contents\.css/);
   assert.throws(() => newsCardsText('.Other {}', ['carnival']), /места карточек/);
   // Studio recipes keep the choice; recipes before it have `clean` only.
   const { studioRecipe } = await import('../scripts/studio-background.mjs');

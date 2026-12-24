@@ -1,0 +1,95 @@
+/* The New Year home page (src/landing/Home.jsx WinterHome, Winter.jsx), over home.css. */
+.is-winter { --scene:max(100%, min(1920px, 133.34%)); }
+.winter-main { width:100%; }
+.winter-top { display:grid; grid-template-columns:100%; }
+.winter-top > * { grid-area:1 / 1; }
+.winter-front { position:relative; z-index:3; align-self:start; }
+.winter-front .home-nav { max-width:1296px; padding:64px clamp(18px, 5vw, 72px) 10px; }
+
+.winter-scene { position:relative; justify-self:center; width:var(--scene); aspect-ratio:2 / 1; }
+.winter-picture { position:absolute; inset:0; overflow:hidden; container-type:inline-size; background:linear-gradient(#221d3a, #2d2748 38%, #57527a 42%, #bdb7d3 88%);
+  -webkit-mask-image:linear-gradient(#000 88%, transparent 99.5%); mask-image:linear-gradient(#000 88%, transparent 99.5%); }
+/* The screen's plane as the render's camera sees it: focal length, vanishing point, centre, size and turn, in
+   shares of the scene's width. A new render of the scene needs new numbers. */
+.winter-space { position:absolute; inset:0; perspective:78.0062cqw; perspective-origin:61.625cqw 29.0625cqw; }
+.winter-screen { position:absolute; left:45.5383cqw; top:22.0379cqw; width:31.8858cqw; height:16.8197cqw; background:#15141a;
+  transform:matrix3d(.995071,.005275,.099028,0,-.012856,.997019,.076072,0,-.098331,-.076971,.992173,0,0,0,0,1); }
+.winter-screen img { position:absolute; inset:0; width:100%; height:100%; }
+.winter-screen .stage-grid { animation:stage-grid-in 700ms ease both; }
+.winter-light { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.winter-light.is-second { animation:winter-blend 5s ease-in-out infinite; }
+.winter-light.is-dark { opacity:0; transition:opacity .6s; }
+:root[data-lights=off] .winter-light.is-dark { opacity:1; }
+@keyframes winter-blend { 0%, 100% { opacity:0; } 50% { opacity:1; } }
+.winter-snow { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+/* On the drift under the monitor. */
+.winter-scene .stage-caption { position:absolute; z-index:4; left:61.7%; top:81.2%; width:max-content; max-width:min(600px, 34%); margin:0; translate:-50% 0; border-color:#ffffff1f; background:#1d1a28e6; backdrop-filter:none; color:#efeaf5; }
+.winter-scene .stage-caption:hover { background:#282436; }
+.winter-scene .stage-caption-note { color:#b9b1c9; }
+
+.winter-garland { position:absolute; z-index:4; top:0; left:0; right:0; height:76px; pointer-events:none; }
+.winter-garland svg { position:absolute; width:100%; height:76px; }
+.winter-garland path { stroke:#6a6180; stroke-width:2.5; }
+.winter-garland i { position:absolute; width:13px; height:20px; margin-left:-7px; border-radius:46% 46% 50% 50% / 34% 34% 66% 66%; background:var(--bulb); box-shadow:0 5px 20px 3px color-mix(in srgb, var(--bulb) 60%, transparent); transition:opacity .5s, box-shadow .5s; animation:winter-twinkle 5s ease-in-out infinite; }
+.winter-garland i:nth-of-type(2n) { animation-delay:-2.5s; }
+.winter-garland i::before { content:""; position:absolute; left:2.5px; top:-6px; width:8px; height:8px; border-radius:2px; background:#57506a; }
+.winter-garland i::after { content:""; position:absolute; left:3px; top:4px; width:3px; height:7px; border-radius:3px; background:#ffffffb0; }
+@keyframes winter-twinkle { 50% { opacity:.5; } }
+:root[data-lights=off] .winter-garland i { animation:none; opacity:.3; box-shadow:none; }
+
+.winter-copy { max-width:1296px; margin:0 auto; padding:20px clamp(18px, 5vw, 72px) 0; }
+.winter-copy h1 { margin:0; font-size:clamp(40px, 5vw, 72px); line-height:1; font-weight:700; letter-spacing:-.045em; }
+
+
+.winter-body { position:relative; z-index:2; display:grid; gap:24px; width:100%; max-width:1296px; margin:-6px auto 0; padding:0 clamp(18px, 5vw, 72px) 18px; }
+/* The two ways to start, beside the monitor: what each gives in Dota is in its picture. */
+.is-winter .home-cards.is-two { width:min(470px, 37vw); gap:18px; margin-top:38px; }
+.is-winter .home-cards.is-two .home-card { position:relative; padding:9px 9px 11px; gap:4px; border-radius:16px; border-color:#ffffff24; background:#1f1c28f2; box-shadow:0 18px 40px -18px #000000b0; }
+.is-winter .home-cards.is-two .home-card:hover { border-color:#c4b5ed80; background:#262231; }
+.is-winter .home-cards.is-two .home-thumb { aspect-ratio:16 / 9; border-radius:9px; }
+.is-winter .home-thumb.is-grid:not(.has-work) { padding:8px; }
+.is-winter .home-thumb-caption { display:none; }
+.is-winter .home-cards.is-two .home-card h2 { margin:7px 5px 0; font-size:18px; letter-spacing:-.02em; }
+.is-winter .home-cards.is-two .home-card p { margin:0 5px; color:#c3bad3; font-size:13.5px; line-height:1.4; }
+.is-winter .home-cards.is-two .home-card-actions { display:grid; grid-template-columns:1fr; gap:2px; margin-top:auto; padding-top:9px; }
+.is-winter .home-cards.is-two .home-card-action { min-height:40px; border-radius:10px; font-size:14px; }
+.is-winter .home-cards.is-two .home-card-more { min-height:32px; border:0; background:none; color:#d8d0e6; }
+.is-winter .home-card-more:hover { color:#fff; text-decoration:underline; text-underline-offset:3px; }
+/* Snow on the cards' top edge, cut from the same render. */
+.is-winter .home-card::before { content:""; position:absolute; z-index:2; left:-2%; top:-10px; width:104%; height:22px; background:url('../../assets/season/card-snow-1.webp') 0 0 / 100% 100% no-repeat; pointer-events:none; }
+.is-winter .home-card + .home-card::before { background-image:url('../../assets/season/card-snow-2.webp'); }
+.is-winter .home-tiles { margin-top:0; }
+.is-winter .gs-spot.is-landing { margin-top:2px; }
+.is-winter .home-footer { max-width:1296px; padding-left:clamp(18px, 5vw, 72px); padding-right:clamp(18px, 5vw, 72px); }
+
+@media (min-width: 701px) {
+  .is-winter .home-tiles { gap:24px; }
+  .is-winter .home-tiles .home-tile { gap:14px; padding:12px; border-radius:18px; }
+  .is-winter .home-tile .home-dotadle-art { width:54px; height:54px; }
+  .is-winter .home-tile b { font-size:16px; }
+  .is-winter .home-tile small { font-size:14px; }
+}
+/* Too narrow for the copy beside the monitor: the scene goes under it, the monitor in the middle. */
+@media (max-width: 1180px) {
+  .is-winter { --scene:clamp(900px, 150vw, 1600px); }
+  .winter-top { grid-template-rows:auto auto; }
+  .winter-front { grid-row:1; }
+  .winter-scene { grid-row:2; justify-self:start; margin:-56px 0 0 calc(50% - var(--scene) * .615); }
+  .winter-picture { -webkit-mask-image:linear-gradient(transparent, #000 20%, #000 86%, transparent 99.5%); mask-image:linear-gradient(transparent, #000 20%, #000 86%, transparent 99.5%); }
+  .is-winter .home-cards.is-two { width:min(620px, 100%); }
+  .winter-scene .stage-caption { left:61.5%; max-width:min(560px, calc(100vw - 36px)); }
+}
+@media (max-width: 700px) {
+  .winter-front .home-nav { padding-top:66px; }
+  .winter-front .season-switch { top:62px; }
+  .winter-garland i:nth-of-type(3n) { display:none; }
+  .winter-copy { padding-top:14px; }
+  .winter-body { gap:18px; }
+  .is-winter .home-cards.is-two { gap:22px; margin-top:30px; }
+  .is-winter .home-cards.is-two .home-card { grid-template-columns:42% minmax(0, 1fr); column-gap:10px; padding:16px 10px 10px; }
+  .is-winter .home-cards.is-two .home-card h2 { margin-top:2px; }
+  .is-winter .home-cards.is-two .home-card-actions { grid-template-columns:1fr 1fr; margin-top:8px; padding-top:0; }
+  .is-winter .home-cards.is-two .home-card-more { min-height:40px; }
+  .winter-scene .stage-caption-note { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { .winter-light.is-second { opacity:.5; } }

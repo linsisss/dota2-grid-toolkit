@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { encode } from 'uqr';
 import { Icon, Modal, rich } from './catalog/Common.jsx';
 import { COIN_ICONS } from '../scripts/coin-icons.mjs';
@@ -73,8 +74,10 @@ function Coin({ coin }) {
   </li>;
 }
 
+// In <body>, not where it is opened: the home page's footer sizes its own links and icons, and the QR codes
+// in the window shrank to 14 px with them.
 export default function SupportDialog({ onClose }) {
-  return <Modal title={t('Поддержать разработку')} icon="support" lead={t('GridStudio бесплатный. Спасибо за любую помощь — она идёт на развитие сайта.')} onClose={onClose}>
+  return createPortal(<Modal title={t('Поддержать разработку')} icon="support" lead={t('GridStudio бесплатный. Спасибо за любую помощь — она идёт на развитие сайта.')} onClose={onClose}>
     <div className="support">
       <section>
         <h3 className="support-label">{t('Рублями')}</h3>
@@ -96,5 +99,5 @@ export default function SupportDialog({ onClose }) {
         <Icon name="external" size={16}/>
       </a>
     </div>
-  </Modal>;
+  </Modal>, document.body);
 }

@@ -4,12 +4,15 @@ import { installCommand } from '../../scripts/installer.mjs';
 import { uploadInstallPack } from '../install-pack.js';
 import { lang } from '../../scripts/i18n.mjs';
 import dashboard from '../../assets/dota-menu/dashboard.xml?raw';
+import backgroundManager from '../../assets/dota-menu/dashboard_background_manager.xml?raw';
+import lastMatchBackground from '../../assets/dota-menu/dashboard_background_last_match.xml?raw';
 import home from '../../assets/dota-menu/dashboard_page_home.xml?raw';
 import frontpage from '../../assets/dota-menu/frontpage_contents.css?raw';
 import contents from '../../assets/dota-menu/frontpage_contents.xml?raw';
 import lastmatch from '../../assets/dota-menu/frontpage_lastmatch.css?raw';
-import carnivalBanner from '../../assets/dota-menu/front_page_dark_carnival.xml?raw';
-import seasonBanner from '../../assets/dota-menu/front_page_seasonal_reward_line.xml?raw';
+import carnivalBanner from '../../assets/dota-menu/front_page_cell_dark_carnival.xml?raw';
+import seasonBanner from '../../assets/dota-menu/front_page_trove_of_terror_cell.xml?raw';
+import seasonBannerStyle from '../../assets/dota-menu/front_page_trove_of_terror_cell.css?raw';
 import heroPage from '../../assets/dota-menu/dashboard_page_hero_new_v2.xml?raw';
 import season from '../../assets/dota-menu/event.json';
 import showcase from '../../assets/dota-menu/dashboard_page_showcase.xml?raw';
@@ -63,10 +66,10 @@ const gridOption = (grid, gridVideo) => grid?.mode === 'dim' ? { page: heroesPag
 const loadingOption = (loading, loadingVideo) => loading?.mode === 'menu' || loading?.mode === 'own' ? { page: loadingPage, video: loading.mode === 'own' ? loadingVideo : null } : null;
 // `video` null: no menu background of ours (the one-page customization); the pack is then null when
 // nothing else in it differs from Dota.
-export const packBackground = (video, { clean, news = null, hero = { mode: 'menu' }, event = true, profile = true, profileBg = 'menu', friendsClosed = false, valve = null, meta = null, widgets = null, themed = null, grid = { mode: 'menu' }, loading = { mode: 'off' }, hide = [], glass = null }, heroVideo = null, gridVideo = null, loadingVideo = null) => blobOf(menuBackgroundPack({ video, dashboard, home, frontpage, widgets, theme: themed, glass, friends: friendMenu, miniProfile: miniShowcase,
+export const packBackground = (video, { clean, news = null, hero = { mode: 'menu' }, event = true, profile = true, profileBg = 'menu', friendsClosed = false, valve = null, meta = null, widgets = null, themed = null, grid = { mode: 'menu' }, loading = { mode: 'off' }, hide = [], glass = null }, heroVideo = null, gridVideo = null, loadingVideo = null) => blobOf(menuBackgroundPack({ video, dashboard, backdrop: { manager: backgroundManager, lastMatch: lastMatchBackground }, home, frontpage, widgets, theme: themed, glass, friends: friendMenu, miniProfile: miniShowcase,
   news: clean ? { carnival: false, season: false } : { carnival: news?.carnival !== false, season: news?.season !== false },
   hero: hero?.mode === 'off' ? null : { page: heroPage, video: hero?.mode === 'own' ? heroVideo : null }, event: event ? season : null,
-  profile: profile || profileBg !== 'menu' ? { page: showcase, icons: { stratz, dotabuff }, links: !!profile, bg: profileBg } : null, grid: gridOption(grid, gridVideo), loading: loadingOption(loading, loadingVideo), hide, friendsClosed: !!friendsClosed, valve, contents, banners: { carnival: carnivalBanner, season: seasonBanner }, lastmatch,
+  profile: profile || profileBg !== 'menu' ? { page: showcase, icons: { stratz, dotabuff }, links: !!profile, bg: profileBg } : null, grid: gridOption(grid, gridVideo), loading: loadingOption(loading, loadingVideo), hide, friendsClosed: !!friendsClosed, valve, contents, banners: { carnival: carnivalBanner, season: seasonBanner, seasonStyle: seasonBannerStyle }, lastmatch,
   meta: meta ? { ...meta, origin: location.origin, page: heroesPage, pregame, logo: stratz } : null, md5 }));
 const blobOf = (bytes) => bytes && new Blob([bytes], { type: 'application/octet-stream' });
 // «Командой PowerShell» (and the .bat installer's 'installer' of before): the pack goes to the site and

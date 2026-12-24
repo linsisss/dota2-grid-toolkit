@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+// Valve's two layouts the menu video goes into (scripts/menu-background.mjs MENU_BACKGROUND).
+const backdrop = { manager: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_manager.xml', 'utf8'), lastMatch: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_last_match.xml', 'utf8') };
 
 const recipe = (extra = {}) => ({ aspect: '16:9', fit: 'cover', blur: 40, dim: 20, frame: { zoom: 1.5, x: 0.25, y: 0.5 }, clean: false, folder: 'russian', delivery: 'file',
   piece: { start: 1.5, end: 21.5 }, crossfade: 1, source: { kind: 'workshop', id: 7, title: 'Корги' }, hero: { mode: 'menu' }, event: true, profile: true, grid: { mode: 'menu' }, loading: { mode: 'off' }, hide: [], ...extra });
@@ -86,7 +88,7 @@ test('the pack: Valve\'s hero page shows the menu video through, plays a video o
   const { readVPK, panoramaSource } = await import('../scripts/vpk.mjs');
   const { md5 } = await import('../scripts/md5.mjs');
   const layout = (name) => readFileSync(require('node:path').join(__dirname, '../assets/dota-menu', name), 'utf8');
-  const pack = (hero) => { const read = readVPK(menuBackgroundPack({ video: new Uint8Array([1, 2, 3]), dashboard: layout('dashboard.xml'), hero, md5 })); return read.files || read; };
+  const pack = (hero) => { const read = readVPK(menuBackgroundPack({ backdrop, video: new Uint8Array([1, 2, 3]), dashboard: layout('dashboard.xml'), hero, md5 })); return read.files || read; };
   const paths = (files) => files.map((file) => file.path).sort();
   assert.ok(!paths(pack(null)).includes(HERO_PAGE), 'off: Valve\'s page untouched');
   const same = pack({ page: layout('dashboard_page_hero_new_v2.xml') });
@@ -114,7 +116,7 @@ test('the pack plays as few movies as it can: the menu video once, whatever page
   const { readVPK, panoramaSource } = await import('../scripts/vpk.mjs');
   const { md5 } = await import('../scripts/md5.mjs');
   const layout = (name) => readFileSync(require('node:path').join(__dirname, '../assets/dota-menu', name), 'utf8');
-  const movies = (options) => readVPK(menuBackgroundPack({ video: new Uint8Array([1]), dashboard: layout('dashboard.xml'), md5, ...options })).files
+  const movies = (options) => readVPK(menuBackgroundPack({ backdrop, video: new Uint8Array([1]), dashboard: layout('dashboard.xml'), md5, ...options })).files
     .filter((file) => file.path.endsWith('.vxml_c')).reduce((sum, file) => sum + (panoramaSource(file.data).match(/<MoviePanel\b/g) || []).length, 0);
   const hero = layout('dashboard_page_hero_new_v2.xml'), heroes = layout('dashboard_page_heroes.xml'), loading = layout('loading_screen_background_image.xml');
   assert.equal(movies({ hero: { page: hero } }), 1, 'menu + «За героем» as in the menu (the default): one movie');

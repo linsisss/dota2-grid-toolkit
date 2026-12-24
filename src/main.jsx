@@ -21,6 +21,8 @@ import '../styles/editor-windows.css';
 import '../styles/editor-panels.css';
 import './site-kit.css';
 import { SITE_SLIDES, autoSlides } from '../scripts/slide-indicator.mjs';
+import './season/season.css';
+import { startSeason } from '../scripts/season.mjs';
 import { watchErrors } from '../scripts/community.mjs';
 import { listenForCommunity } from './Community.jsx';
 
@@ -40,5 +42,7 @@ languageReady(() => import('./i18n/en/common.js'), () => import('./i18n/en/serve
 autoSlides(document.body, SITE_SLIDES);
 // Errors nothing caught go into the note «Сообщить о баге» copies (scripts/community.mjs).
 watchErrors();
+// The New Year lights (scripts/season.mjs), December 1 – January 14: a string over the Studio, none over the editor (season.css).
+startSeason();
 // The editor's help and error messages open «Чат и новости» (src/Community.jsx).
 listenForCommunity();

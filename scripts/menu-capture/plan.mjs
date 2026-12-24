@@ -35,8 +35,8 @@ export const SCREEN = freeze({ width: 1920, height: 1080 });
 export const CAPTURE_STYLE = 'panorama/styles/gridstudio_menu_capture.vcss_c';
 // The background's layout and style: the very paths the menu background builder uses (MENU_LAYOUT /
 // MENU_STYLE), so the dashboard loads them the way it loads the owner's own background.
-import { MENU_LAYOUT, MENU_STYLE, MENU_HIDE, MENU_HIDE_STYLE, HOME_STYLE } from '../menu-background.mjs';
-export { MENU_LAYOUT, MENU_STYLE, MENU_HIDE, MENU_HIDE_STYLE, HOME_STYLE };
+import { MENU_LAYOUT, MENU_MANAGER, MENU_STYLE, MENU_HIDE, MENU_HIDE_STYLE, HOME_STYLE, backgroundLayoutWith } from '../menu-background.mjs';
+export { MENU_LAYOUT, MENU_MANAGER, MENU_STYLE, MENU_HIDE, MENU_HIDE_STYLE, HOME_STYLE };
 export const DASHBOARD = 'panorama/layout/dashboard.vxml_c';
 export const HOME = 'panorama/layout/dashboard_page_home.vxml_c';
 export const FRIENDS = 'panorama/layout/friend_menu.vxml_c';
@@ -45,7 +45,9 @@ export const VALVE_LAYOUTS = freeze({
   dashboard: 'panorama/layout/dashboard.xml', home: 'panorama/layout/dashboard_page_home.xml', friends: 'panorama/layout/friend_menu.xml',
   // Read only, for the selector audit (not replaced: it includes .vts scripts, which no replaced layout of
   // ours has had yet, so it stays Valve's).
-  frontpage: 'panorama/layout/frontpage_contents.xml'
+  frontpage: 'panorama/layout/frontpage_contents.xml',
+  // The background our probe panel goes into, and its manager.
+  backdrop: 'panorama/layout/dashboard_background_last_match.xml', manager: 'panorama/layout/dashboard_background_manager.xml'
 });
 export const SCOPE_FILE = freeze({ dashboard: DASHBOARD, home: HOME, friends: FRIENDS });
 
@@ -91,8 +93,8 @@ export const GROUPS = freeze([
   { id: 'play', title: 'ИГРАТЬ', lane: 'bottom', scope: 'dashboard', selectors: ['#Play'], rect: [1520, 995, 1875, 1066] },
   // The news column's two cells (frontpage_contents.xml inside the home page; our style is included in the
   // home page, as production's own news toggle is).
-  { id: 'carnival', title: 'Новости: Dark Carnival', lane: 'right', scope: 'home', hide: 'news.carnival', selectors: ['#FrontpageContents DOTAFrontpageCellDarkCarnival'], rect: [1484, 52, 1910, 632] },
-  { id: 'season', title: 'Новости: Диковинки Квортеро', lane: 'right', scope: 'home', hide: 'news.season', selectors: ['#FrontpageContents #QuarteroCell'], rect: [1484, 552, 1910, 882] }
+  { id: 'carnival', title: 'Новости: Dark Carnival', lane: 'right', scope: 'home', hide: 'news.carnival', selectors: ['#FrontpageContents .TopCell'], rect: [1484, 52, 1910, 632] },
+  { id: 'season', title: 'Новости: сокровищница', lane: 'right', scope: 'home', hide: 'news.season', selectors: ['#FrontpageContents .BottomCell'], rect: [1484, 552, 1910, 882] }
 ]);
 export const GROUP_IDS = freeze(GROUPS.map((g) => g.id));
 export const group = (id) => GROUPS.find((g) => g.id === id) || null;
@@ -198,19 +200,12 @@ const perState = (states, value) => merge(states.flatMap((s) => [[GUARD, value(s
 const trackName = (id) => `GSMenu${id.replace(/(^|[-_.])([a-z])/g, (_, __, c) => c.toUpperCase()).replace(/[^A-Za-z0-9]/g, '')}`;
 
 // The background layout: the backdrop panel and the probe squares, all ours (ASCII, no handlers).
-export function backgroundLayout() {
-  const squares = PROBES.rows.flatMap((_, r) => Array.from({ length: PROBES.squares }, (__, i) => `\t\t<Panel id="GSProbe${r}${i}" class="GSProbe" hittest="false" />`));
-  return `<root>
-	<styles>
-		<include src="s2r://panorama/styles/dotastyles.vcss_c" />
-		<include src="s2r://${MENU_STYLE}" />
-	</styles>
-	<Panel class="${BG}" hittest="false">
-		<Panel id="GSBackdrop" hittest="false" />
+export function backgroundLayout(lastMatch) {
+  const squares = PROBES.rows.flatMap((_, r) => Array.from({ length: PROBES.squares }, (__, i) => `\t\t\t<Panel id="GSProbe${r}${i}" class="GSProbe" hittest="false" />`));
+  return backgroundLayoutWith(lastMatch, `\t\t<Panel class="${BG}" hittest="false">
+\t\t\t<Panel id="GSBackdrop" hittest="false" />
 ${squares.join('\n')}
-	</Panel>
-</root>
-`;
+\t\t</Panel>`);
 }
 // Its style: the backdrop track and the code tracks (one per square position; both rows run them).
 export function backgroundStyle(packId, states) {

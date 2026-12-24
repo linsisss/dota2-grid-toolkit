@@ -30,7 +30,7 @@ export const MODULES = () => [
   { id: 'hero', group: 'menu', icon: 'user', scene: 'hero', title: t('За героем'), text: t('«Герои» → «Снаряжение», за моделью') },
   { id: 'loading', group: 'menu', icon: 'film', scene: 'loading', title: t('Экран загрузки'), text: t('Пока грузится матч') },
   { id: 'buttons', group: 'menu', icon: 'layers', scene: 'menu', title: t('Кнопки меню'), text: t('Лишние кнопки, карточки на главной, прозрачные панели') },
-  { id: 'meta', group: 'menu', icon: 'trophy', scene: 'grid', title: t('Мета героев'), text: t('Топ героев и сборки в «Героях» и на выборе героя') },
+  { id: 'meta', group: 'menu', icon: 'trophy', scene: 'grid', title: t('Мета героев'), text: t('Топ героев и сборки в «Героях»') },
   { id: 'menuparts', group: 'menu', icon: 'template', scene: 'menu', title: t('Детали меню'), d2pfx: true, text: t('Верхняя панель, поиск игры, кнопка «Играть» — с d2pfx') },
   { id: 'hud', group: 'match', icon: 'sliders', scene: 'match', title: t('Вид HUD'), text: t('Подложки, украшения, размер панелей') },
   { id: 'hudskin', group: 'match', icon: 'brush', scene: 'match', title: t('HUD-скин'), d2pfx: true, text: t('Готовые скины HUD с d2pfx') },

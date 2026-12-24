@@ -1,0 +1,121 @@
+{
+  "version": "2.3.2",
+  "date": "2026-12-24",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.3.2",
+  "sections": [
+    {
+      "title": "Оформление Dota",
+      "changes": [
+        {
+          "text": "Если ставил оформление раньше — собери и установи его заново",
+          "children": [
+            "Старые файлы сделаны под Dota до обновления 3 декабря"
+          ]
+        },
+        {
+          "text": "Dota снова запускается с кнопками «Играть» из d2pfx",
+          "children": [
+            "Pink, Grey, Purple, Cursed и Sky Play Button"
+          ]
+        },
+        {
+          "text": "Свой фон главного меню снова виден"
+        },
+        {
+          "text": "В «Балагане безумия» снова выбирается сложность",
+          "children": [
+            "С кнопками Play Pinkv2, White, Black и Red, Grey Search Bar и Crystal Interface"
+          ]
+        },
+        {
+          "text": "«Мета героев» убрана с экрана выбора героя: с ней матч мог остаться на чёрном экране",
+          "children": [
+            "На странице «Герои» она осталась"
+          ]
+        },
+        {
+          "text": "Скрытие и размер карточек новостей работают с теми, что сейчас в Dota"
+        }
+      ]
+    },
+    {
+      "title": "Сайт",
+      "changes": [
+        {
+          "text": "Новогодняя главная до 14 января: снежная поляна со случайной сеткой из мастерской в мониторе"
+        },
+        {
+          "text": "Снег и гирлянда на остальных страницах",
+          "children": [
+            "Гирлянда гасится лампочкой в шапке, выбор запоминается"
+          ]
+        },
+        {
+          "text": "QR-коды в «Поддержать разработку» снова нормального размера"
+        },
+        {
+          "text": "Бот для входа больше не пропадает на пару минут, когда сайт занят"
+        }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Dota customization",
+        "changes": [
+          {
+            "text": "If you installed a customization earlier, build and install it again",
+            "children": [
+              "The old files were made for Dota before the December 3 update"
+            ]
+          },
+          {
+            "text": "Dota starts again with the «Play» buttons from d2pfx",
+            "children": [
+              "Pink, Grey, Purple, Cursed and Sky Play Button"
+            ]
+          },
+          {
+            "text": "Your own main menu background shows again"
+          },
+          {
+            "text": "The difficulty can be chosen again in the Dark Carnival game mode",
+            "children": [
+              "With Play Pinkv2, White, Black and Red, Grey Search Bar and Crystal Interface"
+            ]
+          },
+          {
+            "text": "«Hero meta» is off the hero pick screen: a match could stay on a black screen with it",
+            "children": [
+              "It is still on the «Heroes» page"
+            ]
+          },
+          {
+            "text": "Hiding and resizing news cards works with the ones Dota has now"
+          }
+        ]
+      },
+      {
+        "title": "Site",
+        "changes": [
+          {
+            "text": "A New Year home page until January 14: a snowy clearing with a random workshop grid in the monitor"
+          },
+          {
+            "text": "Snow and a string of lights on the other pages",
+            "children": [
+              "The bulb in the header turns the lights off, the choice is remembered"
+            ]
+          },
+          {
+            "text": "QR codes in «Support the development» are their normal size again"
+          },
+          {
+            "text": "The sign-in bot no longer goes silent for a couple of minutes when the site is busy"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -81,7 +81,7 @@ const pack = (data) => buildVPK([{ path: PREGAME_SCRIPT, data }], { version: 2, 
 const parts = [
   ['0-check', pack(newScript(PREGAME_SCRIPT, CHECK))],
   ['1-release', sitePack(oldPack.menuBackgroundPack, old.metaSettings)],
-  ['2-fix', loudPack(sitePack(menuBackgroundPack, metaSettings))],
+  ['2-fix', loudPack(sitePack(menuBackgroundPack, (value) => metaSettings(value, { pick: true })))],
   ['3-no-web', pack(newScript(PREGAME_SCRIPT, `${valveText}\n\n${loud(noWeb(metaWidgetScript({ ...options, where: 'pick' })))}`))],
   ['4-valve', pack(newScript(PREGAME_SCRIPT, valve))]
 ];

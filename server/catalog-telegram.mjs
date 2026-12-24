@@ -177,6 +177,8 @@ export function reviewKeyboard(job, config) {
 }
 export const isChatMember = member => ['creator', 'administrator', 'member'].includes(member?.status) || (member?.status === 'restricted' && member.is_member === true);
 
+// SQLITE_BUSY (5): another process is writing.
+export const databaseBusy = (error) => error?.errcode === 5 || /database is locked/i.test(error?.message || '');
 export class CatalogTelegram {
   constructor(store, config, api, { render = renderCatalogPreview, renderArt = renderArtPreview, renderGuide = guidePreviewImage, compare = renderComparison, log = console.log, avatar = telegramAvatar, backgrounds = null, guides = null } = {}) {
     this.store = store; this.config = config; this.api = api; this.render = render; this.renderArt = renderArt; this.renderGuide = renderGuide; this.compare = compare; this.log = log;
@@ -652,9 +654,12 @@ export class CatalogTelegram {
     if (!this.queue.lease(this.owner)) throw new Error('Для этой базы уже работает процесс Telegram-модерации.');
     this.queue.recover();
     let leaseLost = false;
-    const heartbeat = setInterval(() => { if (!this.queue.lease(this.owner)) leaseLost = true; }, 20_000);
+    // The database is shared with the site: while it writes for longer than the bot waits, SQLite answers «database is
+    // locked». The lease lasts two minutes, so a missed beat is no loss, and the loop goes on in a moment (2026-12-24:
+    // it used to end the process, and the lease it left kept the next starts out for two minutes).
+    const heartbeat = setInterval(() => { try { if (!this.queue.lease(this.owner)) leaseLost = true; } catch (error) { if (!databaseBusy(error)) { leaseLost = true; this.log(`Очередь: ${error.message}`); } } }, 20_000);
     try {
-      while (!signal.aborted) {
+      while (!signal.aborted) try {
         if (leaseLost || !this.queue.lease(this.owner)) throw new Error('Процесс потерял право обрабатывать очередь.');
         await this.faqMedia(); await this.deliverOne(); await this.refreshCards(); await this.deliverAuthorNotices(); await this.deliverArtNotices(); await this.deliverGuideNotices(); await this.deliverRejectNotices(); await this.deliverBadgeNotices(); await this.deliverCommentNotices(); await this.deliverNotifications(); await this.deliverMilestones(); await this.deliverDotadleReminders();
         let updates;
@@ -672,8 +677,14 @@ export class CatalogTelegram {
           if (update.chosen_inline_result) await this.chosenInline(update.chosen_inline_result);
           this.queue.set('offset', update.update_id + 1);
         }
+      } catch (error) {
+        if (!databaseBusy(error)) throw error;
+        this.log('База занята. Очередь сохранена; повтор через 2 секунды.');
+        await delay(2_000, null, { signal }).catch(() => {});
+        // What a restart does: a card caught mid-way is drawn again, or marked uncertain if it may have been sent.
+        try { this.queue.recover(); } catch (again) { if (!databaseBusy(again)) throw again; }
       }
-    } finally { clearInterval(heartbeat); this.queue.release(this.owner); }
+    } finally { clearInterval(heartbeat); try { this.queue.release(this.owner); } catch { /* The lease runs out by itself. */ } }
   }
 }
 
@@ -683,6 +694,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!process.env.CATALOG_TELEGRAM_BOT_TOKEN && !process.env.TELEGRAM_BOT_TOKEN && existsSync('.env.release.local')) loadEnvFile('.env.release.local');
     const config = telegramConfig(), catalog = catalogConfig();
     store = new CatalogStore(catalog.database, catalog.salt);
+    // The bot has no visitors waiting for it: it can stand in line for the database longer than the site.
+    store.db.exec('PRAGMA busy_timeout=20000');
     const telegram = Telegram.fromToken(config.token, { retryOnFloodWait: false, apiRetryLimit: 0, apiTimeout: 30_000 });
     const worker = new CatalogTelegram(store, config, telegram.api, { backgrounds: new CatalogBackgrounds(store, { dir: catalog.media }),
       guides: new CatalogGuides(store, { dir: catalog.guides, salt: catalog.salt }) });

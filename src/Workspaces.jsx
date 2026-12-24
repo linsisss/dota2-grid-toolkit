@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import SeasonSwitch from './season/SeasonSwitch.jsx';
 import { AccountButton, AccountAvatar, accountLabel, useAccount } from './catalog/Account.jsx';
 import { Brand, Icon, Modal, Notice, SegmentSwitch, rich } from './catalog/Common.jsx';
 import WorkspacePreview from './WorkspacePreview.jsx';
@@ -303,7 +304,7 @@ export default function Workspaces({ registry, onOpen }) {
     : show === 'looks' ? ['Здесь будет твоё оформление', 'Настрой фоны, кнопки, HUD, курсор и шрифт на странице «Оформление Dota» и нажми «Сохранить в Студию».']
     : show === 'grids' ? ['Создай первую сетку', 'Начни с пустой сетки или импортируй свой JSON. Вход не обязателен.']
     : ['Создай первый файл', 'Начни с пустой сетки, импортируй свой JSON или собери фон главного меню. Вход не обязателен.']).map((text) => t(text));
-  return <div className="catalog-page workspace-page"><header className="workspace-topbar"><Brand/><div><CommunityLink/><AccountButton/></div></header>
+  return <div className="catalog-page workspace-page"><header className="workspace-topbar"><Brand/><div><CommunityLink/><SeasonSwitch/><AccountButton/></div></header>
     <div className="workspace-shell"><aside className="workspace-sidebar"><nav aria-label={t('Студия')}><button aria-current={!archive ? 'page' : undefined} onClick={() => setArchive(false)}><Icon name="grid"/>{t('Студия')}</button><button aria-current={archive ? 'page' : undefined} onClick={() => setArchive(true)}><Icon name="archive"/>{t('Архив')}</button><a href={CUSTOMIZE_PATH}><Icon name="brush"/>{t('Фон меню')}</a><a href={FONT_PATH}><Icon name="font"/>{t('Шрифты')}</a><a href={CATALOG_PATH}><Icon name="workshop"/>{t('Мастерская')}</a><a href={GUIDES_PATH}><Icon name="guides"/>{t('Гайды')}</a></nav>
       <div className="workspace-sidebar-foot"><CommunityCard/><div className="workspace-storage-note"><strong className="account-profile">{auth.user && <AccountAvatar user={auth.user}/>}<span>{auth.user ? accountLabel(auth.user) : t('Без аккаунта')}</span></strong><p>{auth.user ? auth.fileSync.busy ? t('Сохраняем файлы в аккаунте…') : t('Файлы сохраняются в аккаунте автоматически. Локальные копии остаются в браузере.') : t('Файлы хранятся в этом браузере. Очистка данных или освобождение места браузером может удалить прогресс.')}</p>{!auth.user && <button className="catalog-link" onClick={() => auth.requestLogin()}>{t('Привязать к аккаунту')}</button>}
         <div style={{ marginTop: 12 }}><LanguageSwitch className="workspace-language"/></div></div></div>

@@ -16,7 +16,7 @@ const out = args.find((arg, i) => !arg.startsWith('--') && !args[i - 1]?.startsW
 const origin = option('--origin') || 'https://dev.gridstudio.me';
 const read = (file) => readFileSync(new URL(`../assets/dota-menu/${file}`, import.meta.url), 'utf8');
 const pack = (settings) => menuBackgroundPack({ video: null, dashboard: read('dashboard.xml'), md5,
-  meta: { ...metaSettings({ heroes: true, pick: true, ...settings }), origin, page: read('dashboard_page_heroes.xml'), pregame: read('dota_hud_pregame.js'), logo: read('icons/stratz.svg') } });
+  meta: { ...metaSettings({ heroes: true, pick: true, ...settings }, { pick: true }), origin, page: read('dashboard_page_heroes.xml'), pregame: read('dota_hud_pregame.js'), logo: read('icons/stratz.svg') } });
 const parts = [['1-left-gold', pack({})], ['2-right-sapphire', pack({ side: 'right', top: 70, accent: '#5aa9ff', lang: 'en' })]];
 const README = `Тест 15 GridStudio — ${new Date().toISOString().slice(0, 10)}: «Мета героев» к релизу
 

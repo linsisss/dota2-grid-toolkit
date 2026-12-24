@@ -20,7 +20,8 @@
 // a play-panel background and a play button both bring play.vcss_c). Only one file can be in the pack:
 // the choice of the section higher in D2PFX_PRIORITY keeps it (parts over the whole HUD skin, as d2pfx's
 // own builder puts «parts» first), and the page says so at both choices (d2pfxPlan conflicts).
-import { appendPanoramaText, crc32, panoramaSource } from './vpk.mjs';
+import { appendPanoramaText, crc32, panoramaResource, panoramaSource } from './vpk.mjs';
+import { PLAY_EVENT_RULES } from './d2pfx-play-event.mjs';
 
 export const D2PFX_PAK = 'pak04_dir.vpk';
 // The game files a mod may bring; anything else in its pack (a read-me) stays out.
@@ -96,7 +97,20 @@ export function d2pfxPlan(choice, catalog) {
 //   mod's colour on Valve's gradient: clear over the hero, the mod's #16171dec under the numbers.
 const PORTRAIT_FIX = '/* GridStudio fix: the hero portrait (#stats_container_bg lies over it) */'
   + '.Reborn #stats_container_bg{background-color: gradient( linear, 0% 0%, 100% 0%, from( #16171d00 ), color-stop( .4, #16171d00 ), color-stop( .6, #16171d88 ), color-stop( .7, #16171dc8 ), color-stop( .8, #16171de8 ), to( #16171dec ) );}';
+//   The play panel's stylesheet of six mods (2026-12-24): October's, so Valve's rules for the Dark Carnival event go after it.
+//   October's own rule for the same section is more exact than Valve's new one and stacked its panels one under another: the
+//   curtain took the whole height and the difficulties went below the edge (the owner's test in Dota, 24 December 2026).
+const PLAY_EVENT_RESET = 'DOTAPlay.Season_Dark_Carnival.SectionVisible_CustomGames #CustomGamesSectionContent{flow-children: none; background-image: none; '
+  + 'background-color: gradient( radial, 100% 100%, 0% 0%, 110% 40%, from( #7A2A16 ), color-stop( 0.45, #24102B ), to( #000000 ) );}';
+const PLAY_EVENT = `/* GridStudio fix: Valve's rules for the Dark Carnival event */${PLAY_EVENT_RULES.join('')}${PLAY_EVENT_RESET}`;
+const playEvent = (crc, sha256) => Object.freeze([Object.freeze({ path: 'panorama/styles/play.vcss_c', crc, note: 'ивент Dark Carnival', rule: '#CustomGamesSectionContent', append: PLAY_EVENT, sha256 })]);
 export const D2PFX_FIXES = Object.freeze({
+  'play-pinkv2': playEvent(0x607082fd, 'cf0ad33907c1b5fb14c0746aad3829558b4d62eab4f9806fc2a88730c319e8cb'),
+  'play-white': playEvent(0x1cb62c10, 'b7e9d433f0fae7987b6536bc6d00a969c9ecb170f0ee73e78d56772aa7244987'),
+  'play-black': playEvent(0x316ecc6d, '8553c8a242102fd591f3596298108f539245690e3f6e9c2833485dcec618cbbc'),
+  'play-red': playEvent(0xdbe6969b, '4c7f01152c6f0a39c851a074e4ebf6f03fab707890841b13f4720881962322dc'),
+  'grey-search-bar': playEvent(0x5ff4d818, '6a52c4b554e2743a954ee60192a129cc5fbf30a2199e5da36f7ad79df0536312'),
+  'crystal-interface': playEvent(0x73b99342, '50d90ea4f989c8ef324ea95bd5aed0a38f2cf17095c46f434671ebc6b0307037'),
   'fluttershy-hud': Object.freeze([Object.freeze({
     path: 'panorama/styles/hud/hud_reborn.vcss_c', crc: 0xe5202c05, note: 'портрет героя',
     rule: '.Reborn #stats_container_bg{background-image: none;background-color: #16171dec;}', append: PORTRAIT_FIX,
@@ -115,6 +129,23 @@ export function d2pfxFixed(id, files, table = D2PFX_FIXES) {
 }
 // The notes of a mod's fixes («портрет героя»), or none.
 export const d2pfxFixNotes = (id) => (D2PFX_FIXES[id] || []).map((fix) => fix.note);
+
+// Layouts (2026-12-24). A mod's layout is a copy of Valve's of the day it was made, and Dota closes with «FATAL ERROR:
+// Unable to find child …» when a panel its code asks for is not in it: after client 7001 (3 December 2026) the five play
+// buttons' play.xml had no CustomGameDifficultyInfinite, and Dota did not start (users' screenshots). So these layouts
+// never come from the mod:
+//   play.xml — Valve's current one (assets/dota-menu/play.xml, watched by check-dota-menu.mjs) with the mod's only change
+//     to it, its stylesheet after Valve's;
+//   hud/hud_reborn.xml — left out: Fluttershy Hud's is an old copy of Valve's with no change of its own.
+export const PLAY_LAYOUT = 'panorama/layout/play.vxml_c';
+export const D2PFX_NO_LAYOUTS = Object.freeze(['panorama/layout/hud/hud_reborn.vxml_c']);
+const PLAY_STYLES_END = /\n([ \t]*)<\/styles>/;
+export function playLayout(valve) {
+  if (!PLAY_STYLES_END.test(valve) || !/<DOTAPlay\b/.test(valve)) throw new Error('В play.xml не найдено место для стиля кнопки «Играть».');
+  return panoramaResource(PLAY_LAYOUT, valve.replace(PLAY_STYLES_END, (_, indent) => `\n${indent}\t<include src="s2r://panorama/styles/play_button.vcss_c" />\n${indent}</styles>`));
+}
+export const d2pfxLayouts = (files, valvePlay) => files.filter((file) => !D2PFX_NO_LAYOUTS.includes(file.path.toLowerCase()))
+  .map((file) => (file.path.toLowerCase() === PLAY_LAYOUT ? { ...file, data: playLayout(valvePlay) } : file));
 
 // The pack's files: each pick's files ([{ mod, files: [{ path, data }] }] in plan order); the first to bring
 // a path keeps it. Only game files (D2PFX_FILE) go in.

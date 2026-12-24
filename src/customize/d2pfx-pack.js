@@ -4,7 +4,8 @@
 // checked against their CRC, our few fixes applied (D2PFX_FIXES), and all chosen mods put into one
 // pak04_dir.vpk — the first choice in D2PFX_PRIORITY keeps a file two of them bring.
 import catalog from './d2pfx-mods.json';
-import { D2PFX_FILE, d2pfxFiles, d2pfxFixed, d2pfxPlan } from '../../scripts/d2pfx-mods.mjs';
+import valvePlay from '../../assets/dota-menu/play.xml?raw';
+import { D2PFX_FILE, d2pfxFiles, d2pfxFixed, d2pfxLayouts, d2pfxPlan } from '../../scripts/d2pfx-mods.mjs';
 import { buildVPK, crc32, readVPK } from '../../scripts/vpk.mjs';
 import { readZip } from '../../scripts/zip.mjs';
 import { md5 } from '../../scripts/md5.mjs';
@@ -24,7 +25,8 @@ export function loadMod(mod) {
       const files = readVPK(bytes).files.filter((file) => D2PFX_FILE.test(file.path));
       if (!files.length || files.some((file) => crc32(file.data) !== file.crc)) throw new Error(t('файл мода повреждён'));
       // Our fixes (D2PFX_FIXES: Fluttershy Hud's portrait) — the server knows the fixed files too.
-      return d2pfxFixed(mod.id, files.map((file) => ({ path: file.path, data: file.data })));
+      // Its old copies of Valve's layouts stay out (d2pfxLayouts): Dota closes at the start on them.
+      return d2pfxLayouts(d2pfxFixed(mod.id, files.map((file) => ({ path: file.path, data: file.data }))), valvePlay);
     })().catch((problem) => { loads.delete(mod.id); throw new Error(t('Не удалось скачать мод «{name}» с Dota2PornFX: {error}', { name: mod.label || mod.name, error: problem.message })); }));
   }
   return loads.get(mod.id);

@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync, existsSync } = require('node:fs');
 const { createHash } = require('node:crypto');
+// Valve's two layouts the menu video goes into (scripts/menu-background.mjs MENU_BACKGROUND).
+const backdrop = { manager: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_manager.xml', 'utf8'), lastMatch: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_last_match.xml', 'utf8') };
 
 // The see-through top bar and friends rail (2026-10-22, «Кнопки меню» → «Фон панелей»; MENU_GLASS in
 // scripts/menu-background.mjs).
@@ -49,17 +51,17 @@ test('at 100 % nothing changes; below it, only the panels’ grounds', async () 
 
 test('each panel on its own; with hidden buttons and a menu video', async () => {
   const [{ readVPK, panoramaSource }, m] = await modules;
-  const paths = (options) => Object.keys(unpack(readVPK(m.menuBackgroundPack({ dashboard, friends, md5, video: null, ...options }))));
+  const paths = (options) => Object.keys(unpack(readVPK(m.menuBackgroundPack({ backdrop, dashboard, friends, md5, video: null, ...options }))));
   assert.deepEqual(paths({ glass: { bar: 0 } }).sort(), ['panorama/layout/dashboard.vxml_c', m.GLASS_STYLE].sort());
   assert.deepEqual(paths({ glass: { friends: 99 } }).sort(), [m.FRIENDS_PAGE, m.FRIENDS_STYLE].sort(), 'the rail alone does not touch the dashboard');
   const zero = unpack(readVPK(m.menuBackgroundPack({ video: null, dashboard, friends, glass: { bar: 0, friends: 0 }, md5 })));
   assert.match(panoramaSource(zero[m.GLASS_STYLE].data), /opacity: 0\.00;/);
   assert.equal((panoramaSource(zero[m.FRIENDS_STYLE].data).match(/background-color: #[0-9a-f]{6}00;/g) || []).length, m.RAIL_GROUNDS.length);
   // Hidden buttons and the see-through bar share the dashboard: both styles, hidden ones first.
-  const both = unpack(readVPK(m.menuBackgroundPack({ video: new Uint8Array([1]), dashboard, friends, hide: ['plus'], glass: { bar: 55 }, md5 })));
+  const both = unpack(readVPK(m.menuBackgroundPack({ backdrop, video: new Uint8Array([1]), dashboard, friends, hide: ['plus'], glass: { bar: 55 }, md5 })));
   const board = panoramaSource(both['panorama/layout/dashboard.vxml_c'].data);
   assert.match(board, /gridstudio_menu_hide\.vcss_c" \/>\n\t\t<include src="s2r:\/\/panorama\/styles\/gridstudio_menu_glass\.vcss_c" \/>\n\t<\/styles>/);
-  assert.match(board, /override-background="s2r:\/\/panorama\/layout\/gridstudio_background\.vxml_c"/);
+  assert.match(board, /override-background="DOTADashboardBackgroundLastMatch"/);
   assert.match(panoramaSource(both[m.GLASS_STYLE].data), /opacity: 0\.55;/);
   // Percents are whole and inside 0…100.
   assert.deepEqual(m.menuGlass({ bar: 140, friends: -3 }), { ...ALL, bar: 100, friends: 0 });
@@ -291,7 +293,7 @@ test('the server takes a pack with every panel see-through for the PowerShell co
   const { packProblem } = await import('../server/install-packs.mjs');
   const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]);
   const glass = { bar: 30, friends: 30, news: 30, header: 30, showcase: 30, party: 30 };
-  const pack = m.menuBackgroundPack({ video: webm, dashboard, home, news: { carnival: true, season: true }, friends, miniProfile, glass, md5 });
+  const pack = m.menuBackgroundPack({ backdrop, video: webm, dashboard, home, news: { carnival: true, season: true }, friends, miniProfile, glass, md5 });
   assert.equal(packProblem('bg', pack), '');
 });
 
@@ -301,8 +303,8 @@ test('the see-through news column masks the cards’ shadows out of the gap and 
   const { width, cell, top, bottom } = m.NEWS_COLUMN, css = m.menuGlassText({ news: 40 }).home;
   // The masks follow Valve's cells as our copy of frontpage_contents.xml places them (watched by check-dota-menu.mjs).
   const contents = read('frontpage_contents.xml');
-  assert.match(contents, /<DOTAFrontpageCellDarkCarnival class="FrontpageCell TopCell TallCell" \/>/);
-  assert.match(contents, /<CustomLayoutPanel class="FrontpageCell BottomCell" id="QuarteroCell"/);
+  assert.match(contents, /<CustomLayoutPanel class="FrontpageCell TopCell TallCell"/);
+  assert.match(contents, /<CustomLayoutPanel class="FrontpageCell BottomCell"/);
   assert.equal((contents.match(/class="FrontpageCell /g) || []).length, 2, 'two cells, no third one the masks would cut');
   assert.deepEqual([width, cell, top, bottom], [388, 330, [0, 484], [500, 734]]);
   // Vertical: opaque over the top card, clear between its bottom and the next card's top, opaque again.

@@ -16,7 +16,7 @@ export function PackCredits({ pack, compact = false }) {
 }
 // Our fixes to a mod (D2PFX_FIXES in scripts/d2pfx-mods.mjs), next to its credit: «исправлено GridStudio:
 // портрет героя» — the file in the pack is then not d2pfx's byte for byte, and the page says so.
-export const fixLine = (mod) => { const notes = d2pfxFixNotes(mod.id); return notes.length ? t('исправлено GridStudio: {what}', { what: notes.map((note) => t(note)).join(', ') }) : ''; };
+export const fixLine = (mod) => { const notes = [...d2pfxFixNotes(mod.id), ...(mod.layout ? ['разметка новой Dota'] : [])]; return notes.length ? t('исправлено GridStudio: {what}', { what: notes.map((note) => t(note)).join(', ') }) : ''; };
 export function FixNote({ mod, compact = false }) {
   const line = fixLine(mod);
   return line ? <span className={`cur-credits d2-fixed${compact ? ' is-compact' : ''}`} title={t('GridStudio исправил ошибку в стилях мода: добавил после его правил своё, остальное — файлы d2pfx без изменений.')}>

@@ -122,11 +122,11 @@ test('menu capture: Valve\'s layouts get one include each, ours have no handlers
     assert.equal(edited.replace(`\n\t\t<include src="s2r://${P.CAPTURE_STYLE}" />`, ''), text, `${name}: only the include`);
     assert.ok(edited.indexOf(P.CAPTURE_STYLE) < edited.indexOf('</styles>') && edited.slice(0, edited.indexOf('</styles>')).lastIndexOf('<include') === edited.indexOf(`<include src="s2r://${P.CAPTURE_STYLE}"`), `${name}: the last style`);
   }
-  // The background: the menu builder's own route (override-background → our layout), ours ASCII without handlers.
-  assert.match(MB.menuDashboard(dashboard), new RegExp(`override-background="s2r://${P.MENU_LAYOUT}"`));
-  const layout = P.backgroundLayout();
-  assert.ok(P.checkPanoramaFile(P.MENU_LAYOUT, layout));
-  assert.throws(() => P.checkPanoramaFile(P.MENU_LAYOUT, layout.replace('hittest="false" />', 'onactivate="x()" />')), /Обработчик/);
+  // The background: the menu builder's own route (override-background → the last match's background with our panel in it), Valve's text ASCII.
+  assert.match(MB.menuDashboard(dashboard), new RegExp(`override-background="${MB.MENU_BACKGROUND}"`));
+  const layout = P.backgroundLayout(readFileSync(join(REPO, 'assets/dota-menu/dashboard_background_last_match.xml'), 'utf8'));
+  assert.ok(P.checkPanoramaFile(P.MENU_LAYOUT, layout, true));
+  assert.throws(() => P.checkPanoramaFile(P.HOME_STYLE.replace('.vcss_c', '.vxml_c'), layout), /Обработчик/);
   assert.match(layout, new RegExp(P.MENU_STYLE.replace(/[.]/g, '\\.')));
   assert.equal((layout.match(/GSProbe\d\d"/g) || []).length, P.PROBES.rows.length * P.PROBES.squares);
   // Every token of every selector of ours is in Valve's layouts (the repo's copies).

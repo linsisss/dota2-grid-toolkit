@@ -69,7 +69,7 @@ test('the widget\'s scripts are ASCII, ask only the site they are made for, and 
 
 test('the menu pack carries «Мета героев» with or without the grid\'s background, and the server takes exactly the site\'s scripts', async () => {
   const { menuBackgroundPack, GRID_PAGE } = await import('../scripts/menu-background.mjs');
-  const { META_SCRIPT, PREGAME_SCRIPT, META_LOGO } = await widget;
+  const { META_SCRIPT, PREGAME_SCRIPT, META_LOGO, META_PICK } = await widget;
   const { packProblem } = await import('../server/install-packs.mjs');
   const { readVPK, buildVPK, panoramaSource } = await import('../scripts/vpk.mjs');
   const { newScript } = await import('../scripts/panorama-laco.mjs');
@@ -92,7 +92,7 @@ test('the menu pack carries «Мета героев» with or without the grid\'
   assert.match(page, /gridstudio_meta\.vjs/, 'with the meta\'s script');
   assert.ok(!darker[PREGAME_SCRIPT], 'no pick screen script when it is off');
   // The one-file customization (server/install-packs.mjs customizeProblem): the menu's pak02 with the meta passes…
-  const pack = menuBackgroundPack({ video: null, dashboard, meta: meta(), md5 });
+  const pack = menuBackgroundPack({ video: null, dashboard, meta: meta({ pick: false }), md5 });
   const { CUSTOMIZE_DIRS, CUSTOMIZE_PAKS } = await import('../scripts/customize-pack.mjs');
   const { buildZip } = await import('../scripts/zip.mjs');
   const all = async (bytes) => new Uint8Array(await (await buildZip([{ name: `${CUSTOMIZE_DIRS.russian}${CUSTOMIZE_PAKS.menu}`, data: bytes }])).arrayBuffer());
@@ -100,8 +100,10 @@ test('the menu pack carries «Мета героев» with or without the grid\'
   // …a script asking another site, or Valve's pick screen script replaced by anything else, does not.
   const swap = (path, data) => buildVPK(readVPK(pack).files.map((file) => (file.path === path ? { path, data } : file)), { version: 2, md5 });
   const other = (await widget).metaWidgetScript({ origin: 'https://gridstudio.me', where: 'heroes' }).replace('https://gridstudio.me/api/catalog', 'https://evil.example/api/catalog');
-  for (const bad of [swap(META_SCRIPT, newScript(META_SCRIPT, other)), swap(PREGAME_SCRIPT, newScript(PREGAME_SCRIPT, 'function OnHeroGridBecameVisible() {}'))])
-    assert.match(packProblem('all', await all(bad)), /скрипт/);
+  assert.match(packProblem('all', await all(swap(META_SCRIPT, newScript(META_SCRIPT, other)))), /скрипт/);
+  // The pick screen's script is not handed out while META_PICK is off, not even the site's own from a page opened before.
+  assert.equal(META_PICK, false);
+  assert.match(packProblem('all', await all(menuBackgroundPack({ video: null, dashboard, meta: meta(), md5 }))), /обнови страницу/);
 });
 
 test('looks and «Студия» recipes keep «Мета героев» only when it shows somewhere', async () => {
@@ -110,12 +112,13 @@ test('looks and «Студия» recipes keep «Мета героев» only whe
   assert.equal(metaSettings({ heroes: false, pick: false, bracket: 'all' }), null);
   assert.deepEqual(metaSettings({ heroes: true, bracket: 'nope', accent: '#123456', side: 'up', top: 101, lang: 'de' }),
     { heroes: true, pick: false, bracket: 'all', accent: '#e8c66a', side: 'left', top: 8, lang: 'ru' }, 'what it cannot read is the default');
-  assert.deepEqual(metaSettings({ pick: true, bracket: 'legend_ancient', accent: '#5aa9ff', side: 'right', top: 60, lang: 'en' }),
+  assert.equal(metaSettings({ pick: true, bracket: 'legend_ancient' }), null, 'the pick screen is off (META_PICK)');
+  assert.deepEqual(metaSettings({ pick: true, bracket: 'legend_ancient', accent: '#5aa9ff', side: 'right', top: 60, lang: 'en' }, { pick: true }),
     { heroes: false, pick: true, bracket: 'legend_ancient', accent: '#5aa9ff', side: 'right', top: 60, lang: 'en' });
   const { studioRecipe } = await import('../scripts/studio-background.mjs');
   const { lookDocument, lookParts, LOOK_FORMAT, LOOK_VERSION } = await import('../scripts/customize-look.mjs');
   const look = lookDocument({ format: LOOK_FORMAT, version: LOOK_VERSION, menu: { meta: { heroes: true, pick: true, bracket: 'legend_ancient' } } });
-  assert.deepEqual(look.menu.meta, { heroes: true, pick: true, bracket: 'legend_ancient', accent: '#e8c66a', side: 'left', top: 8, lang: 'ru' });
+  assert.deepEqual(look.menu.meta, { heroes: true, pick: false, bracket: 'legend_ancient', accent: '#e8c66a', side: 'left', top: 8, lang: 'ru' });
   assert.ok(lookParts(look).includes('meta'));
   assert.equal(lookDocument({ format: LOOK_FORMAT, version: LOOK_VERSION, menu: {} }).menu.meta, null);
   void studioRecipe;

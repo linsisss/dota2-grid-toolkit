@@ -21,6 +21,11 @@ import { newScript, readResource } from './panorama-laco.mjs';
 export const META_SCRIPT = 'panorama/scripts/gridstudio_meta.vjs_c';
 export const PREGAME_SCRIPT = 'panorama/scripts/hud/dota_hud_pregame.vts_c';
 export const META_PLACES = Object.freeze(['heroes', 'pick']);
+// The pick screen is off since 2026-12-24: users lost matches to a black screen after the pick, gone once the meta was removed,
+// and no «Radiant against Dire» screen before it. Both are started by functions of the very script our file replaces
+// (TransitionFromMapLoadingScreen ends the pick screen), so the likely cause is that Dota does not run our copy at all.
+// On again only after a match played to the end with it. The scripts/make-widget-test-*.mjs packs pass { pick: true }.
+export const META_PICK = false;
 // The sites a widget may ask: the one it was built on (a page served elsewhere, as on a developer's machine, asks GridStudio).
 export const META_ORIGINS = Object.freeze(['https://gridstudio.me', 'https://dev.gridstudio.me']);
 export const metaOrigin = (origin) => (META_ORIGINS.includes(origin) ? origin : META_ORIGINS[0]);
@@ -35,9 +40,9 @@ export const META_WIDGET_DEFAULTS = Object.freeze({ heroes: true, pick: true, br
 
 // «Мета героев» of a look or a recipe: where it shows, for which ranks, how it looks and where its tab is; null when
 // nowhere (as in Dota). `lang`: the widget's language until switched in it (the site's by default).
-export function metaSettings(value) {
+export function metaSettings(value, { pick: allowed = META_PICK } = {}) {
   if (!value || typeof value !== 'object') return null;
-  const heroes = value.heroes === true, pick = value.pick === true;
+  const heroes = value.heroes === true, pick = allowed && value.pick === true;
   if (!heroes && !pick) return null;
   const d = META_WIDGET_DEFAULTS;
   return { heroes, pick, bracket: Object.hasOwn(META_BRACKETS, value.bracket) ? value.bracket : d.bracket,

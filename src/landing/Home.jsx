@@ -2,10 +2,14 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../Icon.jsx';
 import { Spot, useSpot } from '../Spot.jsx';
 import editorImage from '../../assets/design/editor-landing-reference.webp';
+import menuImage from '../../assets/design/menu-card.webp';
 import customizeImage from '../../assets/design/customize-card.webp';
 import linsissya from '../../assets/design/linsissya.webp';
 import dissonance from '../../assets/design/dissonance.webp';
 import StageArtwork from './StageArtwork.jsx';
+import { WinterGarland, WinterScene } from './Winter.jsx';
+import SeasonSwitch from '../season/SeasonSwitch.jsx';
+import { isNewYear } from '../../scripts/season.mjs';
 import { ADVERTISE_PATH, CATALOG_PATH, CUSTOMIZE_PATH, GUIDES_PATH, STUDIO_PATH } from '../catalog/api.js';
 import { AccountButton, AccountProvider } from '../catalog/Account.jsx';
 import { VersionButton } from '../ChangelogButton.jsx';
@@ -101,31 +105,79 @@ function Tiles() {
   </nav>;
 }
 
-function HomePage() {
-  useLanguage();
+// A heading of two lines, "\n" between them; the second never breaks.
+const lines = (text) => text.split('\n').map((line, i) => i ? <span key={i}><br /><span className="heading-line">{line}</span></span> : line);
+
+function Header() {
+  return <header className="landing-nav home-nav">
+    <Brand />
+    <nav aria-label={t('Разделы')}><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a>
+      <a href={DOTADLE_PATH}>Dotadle</a><a href={STUDIO_PATH}>{t('Студия')}<Icon name="arrow" /></a><SeasonSwitch /><AccountButton /></nav>
+  </header>;
+}
+function Cards() {
+  return <div className="home-cards is-two">
+    <Card thumb={<CustomizeThumb />} title={t('Оформление Dota')} text={t('Фон меню, интерфейс в матче, курсор, шрифт и моды — собери и поставь одним файлом.')} action={t('Настроить')} href={CUSTOMIZE_PATH} more={t('Готовые фоны')} moreHref={`${CATALOG_PATH}?backgrounds`} />
+    <Card thumb={<GridThumb />} title={t('Сетка героев')} text={t('Разложи героев по позициям, нарисуй символами арт или надпись и поставь сетку в Dota за пару кликов.')} action={t('Создать сетку')} href={STUDIO_PATH} more={t('Готовые сетки')} moreHref={CATALOG_PATH} />
+  </div>;
+}
+function Footer() {
+  return <footer className="landing-footer home-footer"><Credits /><span className="landing-footer-source"><a href="https://github.com/linsisss/dota2-grid-toolkit" target="_blank" rel="noreferrer">GitHub<Icon name="external" /></a><VersionButton /><LanguageSwitch /></span></footer>;
+}
+
+// The same two ways in the New Year first screen, each shown by what comes out of it in Dota: the menu with a
+// background of one's own and a hero grid (the owner, 2026-12-24: two bare buttons said nothing to a newcomer).
+function WinterCards() {
+  return <div className="home-cards is-two">
+    <Card thumb={<span className="home-thumb" aria-hidden="true"><img src={menuImage} alt="" width="960" height="540" /></span>} title={t('Меню и интерфейс')} text={t('Свой фон, HUD, курсор и шрифт в Dota.')} action={t('Настроить')} href={CUSTOMIZE_PATH} more={t('Готовые фоны')} moreHref={`${CATALOG_PATH}?backgrounds`} />
+    <Card thumb={<GridThumb />} title={t('Сетка героев')} text={t('Герои по ролям, рисунки и надписи.')} action={t('Создать сетку')} href={STUDIO_PATH} more={t('Готовые сетки')} moreHref={CATALOG_PATH} />
+  </div>;
+}
+
+// December 1 – January 14 (the owner chose «Снежная поляна» on 2026-12-24): the snowy yard over the first
+// screen, the random grid in its monitor (src/landing/Winter.jsx) and the two cards beside it, the banner and the tiles under it.
+function WinterHome() {
+  return <div className="landing-page landing-stage home-page is-look-2 is-winter">
+    <WinterGarland />
+    <main className="winter-main">
+      <div className="winter-top">
+        <WinterScene fallback={editorImage} />
+        <div className="winter-front">
+          <Header />
+          <div className="winter-copy">
+            <h1>{lines(t('Настрой Dota 2\nпод ёлку.'))}</h1>
+            <WinterCards />
+          </div>
+        </div>
+      </div>
+      <div className="winter-body"><Spot place="landing" className="is-landing" /><Tiles /></div>
+    </main>
+    <Footer />
+  </div>;
+}
+
+function UsualHome() {
   // With the banner (src/Spot.jsx) the stage is smaller to leave it room; until the answer, as if shown.
   const spot = useSpot(), spotShown = spot === undefined || !!spot?.places?.landing;
-  useEffect(() => { document.title = t('GridStudio — сетки героев, фоны и шрифты для Dota 2'); });
   return <div className="landing-page landing-stage home-page is-look-2">
-    <header className="landing-nav home-nav">
-      <Brand />
-      <nav aria-label={t('Разделы')}><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a>
-        <a href={DOTADLE_PATH}>Dotadle</a><a href={STUDIO_PATH}>{t('Студия')}<Icon name="arrow" /></a><AccountButton /></nav>
-    </header>
+    <Header />
     <main className="landing-main home-main">
       <div className="landing-copy home-copy">
-        <h1>{t('Настрой Dota 2\nпод себя.').split('\n').map((line, i) => i ? <span key={i}><br /><span className="heading-line">{line}</span></span> : line)}</h1>
+        <h1>{lines(t('Настрой Dota 2\nпод себя.'))}</h1>
         <p className="landing-description">{t('Меню, интерфейс и сетка героев — бесплатно, прямо в браузере. А между катками — мини-игры.')}</p>
-        <div className="home-cards is-two">
-          <Card thumb={<CustomizeThumb />} title={t('Оформление Dota')} text={t('Фон меню, интерфейс в матче, курсор, шрифт и моды — собери и поставь одним файлом.')} action={t('Настроить')} href={CUSTOMIZE_PATH} more={t('Готовые фоны')} moreHref={`${CATALOG_PATH}?backgrounds`} />
-          <Card thumb={<GridThumb />} title={t('Сетка героев')} text={t('Разложи героев по позициям, нарисуй символами арт или надпись и поставь сетку в Dota за пару кликов.')} action={t('Создать сетку')} href={STUDIO_PATH} more={t('Готовые сетки')} moreHref={CATALOG_PATH} />
-        </div>
+        <Cards />
         <Tiles />
       </div>
       <div className={`landing-visual${spotShown ? ' has-spot' : ''}`}><StageArtwork image={editorImage} /><Spot place="landing" className="is-landing" /></div>
     </main>
-    <footer className="landing-footer home-footer"><Credits /><span className="landing-footer-source"><a href="https://github.com/linsisss/dota2-grid-toolkit" target="_blank" rel="noreferrer">GitHub<Icon name="external" /></a><VersionButton /><LanguageSwitch /></span></footer>
+    <Footer />
   </div>;
+}
+
+function HomePage() {
+  useLanguage();
+  useEffect(() => { document.title = t('GridStudio — сетки героев, фоны и шрифты для Dota 2'); });
+  return isNewYear() ? <WinterHome /> : <UsualHome />;
 }
 
 export default function Home() { return <AccountProvider><HomePage /></AccountProvider>; }

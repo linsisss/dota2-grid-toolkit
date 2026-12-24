@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Brand, Icon, Modal, Notice } from '../catalog/Common.jsx';
+import SeasonSwitch from '../season/SeasonSwitch.jsx';
 import { AccountButton, AccountProvider, useAccount } from '../catalog/Account.jsx';
 import { CATALOG_PATH, STUDIO_PATH, catalogAPI } from '../catalog/api.js';
 import { GUIDES_PATH } from '../guides/api.js';
@@ -335,7 +336,7 @@ function Shell() {
   const [mode, setMode] = useState(() => new URLSearchParams(location.search).has('practice') ? 'practice' : 'daily'), [guide, setGuide] = useState(() => !seen());
   const go = (next) => { setMode(next); setGuide(false); markSeen(); const url = new URL(location.href); if (next === 'practice') url.searchParams.set('practice', ''); else url.searchParams.delete('practice'); history.replaceState(history.state, '', url.toString().replace('practice=', 'practice')); };
   return <div className="catalog-page dle-page">
-    <header className="catalog-nav"><Brand/><nav><CommunityLink/><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a><a href={STUDIO_PATH}>{t('Студия')}<Icon name="arrow"/></a><LanguageSwitch/><AccountButton/></nav></header>
+    <header className="catalog-nav"><Brand/><nav><CommunityLink/><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a><a href={STUDIO_PATH}>{t('Студия')}<Icon name="arrow"/></a><LanguageSwitch/><SeasonSwitch/><AccountButton/></nav></header>
     <main className="catalog-main">{mode === 'practice' ? <Practice onGuide={() => setGuide(true)} onDaily={() => go('daily')}/> : <Daily onGuide={() => setGuide(true)} onPractice={() => go('practice')}/>}</main>
     {guide && <Guide onClose={() => { setGuide(false); markSeen(); }} onPractice={() => go('practice')}/>}
   </div>;

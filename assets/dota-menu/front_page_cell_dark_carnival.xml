@@ -1,0 +1,38 @@
+<root>
+	<styles>
+		<include src="s2r://panorama/styles/dotastyles.vcss_c" />
+		<include src="s2r://panorama/styles/frontpage_shared.vcss_c" />
+		<include src="s2r://panorama/styles/events/dark_carnival/dark_carnival_shared.vcss_c" />
+		<include src="s2r://panorama/styles/banners/front_page_cell_dark_carnival.vcss_c" />
+	</styles>
+	<scripts>
+		<include src="s2r://panorama/scripts/util.vts" />
+		<include src="s2r://panorama/scripts/sequence_actions.vts" />
+		<include src="s2r://panorama/scripts/dota_sequence_actions.vts" />
+	</scripts>
+	<CustomLayoutPanel class="DarkCarnivalCell" onactivate="DOTAShowDarkCarnivalStoreItem(0);">
+		<Panel class="CellContent">
+			<Image class="BackgroundImage Background" src="s2r://panorama/images/front_page/dark_carnival_act2_store_background_png.vtex" scaling="cover" />
+			<Panel class="ShortCellBackground" />
+			<DOTAScenePanel hittest="false" id="BackgroundFXWindow" map="scenes/ui_generic_rays" camera="shot_camera" particleonly="true" />
+			<Panel class="FloatingImages">
+				<Image class="FloatingImage SackAct2" src="s2r://panorama/images/front_page/dark_carnival_act2_store_sack_png.vtex" />
+				<Image class="FloatingImage HeartAct2" src="s2r://panorama/images/front_page/dark_carnival_act2_store_heart_png.vtex" />
+				<Image class="FloatingImage TowerAct2" src="s2r://panorama/images/front_page/dark_carnival_act2_store_tower_png.vtex" />
+			</Panel>
+			<DOTAParticleScenePanel class="SmokeFXBottom" particleName="particles/ui/events/seasonal/smoke.vpcf" renderdeferred="true" particleonly="false" startActive="true" cameraOrigin="0 200 0" lookAt="0 0 0" fov="10" squarePixels="true" />
+			<Image class="BackgroundImage Foreground" src="s2r://panorama/images/front_page/dark_carnival_act2_store_foreground_png.vtex" scaling="stretch-to-fit-preserve-aspect" />
+			<Panel class="ShortCellForeground" />
+		</Panel>
+		<Panel class="Top">
+			<Label class="TitleSmall StoreTitleText" text="#DOTA_DarkCarnival_Store" hittest="false" />
+		</Panel>
+		<Panel class="BottomShadow" />
+		<Panel class="Bottom">
+			<Label class="DescriptionText" text="#DOTA_DarkCarnival_StoreCell_Description_Act2" />
+			<Panel class="HorizontalLine" />
+			<Label class="LabelMedium ExploreText" text="#DOTA_DarkCarnival_StoreCell_Explore" hittest="false" />
+		</Panel>
+		<Panel class="CellBorder" hittest="false" />
+	</CustomLayoutPanel>
+</root>

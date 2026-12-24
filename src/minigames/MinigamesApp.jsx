@@ -7,6 +7,7 @@
 // The games and the shared core: docs/minigames.md.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Brand, Icon } from '../catalog/Common.jsx';
+import SeasonSwitch from '../season/SeasonSwitch.jsx';
 import { AccountButton, AccountProvider } from '../catalog/Account.jsx';
 import { CATALOG_PATH, STUDIO_PATH } from '../catalog/api.js';
 import { GUIDES_PATH } from '../guides/api.js';
@@ -190,7 +191,7 @@ function Shell() {
   const title = game ? `${t(hubGame(game)?.name || game)} — ${t('Мини-игры')} — GridStudio` : `${t('Мини-игры')} — GridStudio`;
   useEffect(() => { document.title = title; }, [title]);
   return <div className="catalog-page mg-page mg-hub hub-look-1">
-    <header className="catalog-nav"><Brand/><nav><CommunityLink/><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a><a href={STUDIO_PATH}>{t('Студия')}<Icon name="arrow"/></a><LanguageSwitch className="mg-nav-language"/><AccountButton/></nav></header>
+    <header className="catalog-nav"><Brand/><nav><CommunityLink/><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a><a href={STUDIO_PATH}>{t('Студия')}<Icon name="arrow"/></a><LanguageSwitch className="mg-nav-language"/><SeasonSwitch/><AccountButton/></nav></header>
     <main className="catalog-main mg-main" inert={!!game}>
       <Hero featured={featured} wall={wall} isLast={!!last} onOpen={open} onRandom={random}/>
       <Library bests={bests} ranks={ranks} onOpen={open}/>

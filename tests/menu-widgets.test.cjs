@@ -243,7 +243,7 @@ test('Valve\'s panels set by hand: the chat by its margins, the tabs in their or
   const { buildZip } = await import('../scripts/zip.mjs');
   const { CUSTOMIZE_DIRS } = await import('../scripts/customize-pack.mjs');
   const base = { video: null, dashboard: read('dashboard.xml'), home: read('dashboard_page_home.xml'), frontpage: read('frontpage_contents.css'), contents: read('frontpage_contents.xml'),
-    banners: { carnival: read('front_page_dark_carnival.xml'), season: read('front_page_seasonal_reward_line.xml') }, news: { carnival: true, season: true }, md5 };
+    banners: { carnival: read('front_page_cell_dark_carnival.xml'), season: read('front_page_trove_of_terror_cell.xml'), seasonStyle: read('front_page_trove_of_terror_cell.css') }, news: { carnival: true, season: true }, md5 };
   const build = (valve, extra = {}) => { const pack = m.menuBackgroundPack({ ...base, ...extra, valve }); return pack && Object.fromEntries(readVPK(pack).files.map((f) => [f.path, panoramaSource(f.data)])); };
   const passes = async (valve, extra) => { const pack = m.menuBackgroundPack({ ...base, ...extra, valve }); const zip = new Uint8Array(await (await buildZip([{ name: `${CUSTOMIZE_DIRS.russian}pak02_dir.vpk`, data: pack }])).arrayBuffer()); return packProblem('all', zip); };
   assert.equal(build(m.MENU_VALVE), null, 'as in Dota: nothing to change');
@@ -269,11 +269,11 @@ test('Valve\'s panels set by hand: the chat by its margins, the tabs in their or
   // The cards: smaller towards the top right corner, the next one under it; or our small icons with the cards' own calls.
   const small = build({ cards: { carnival: { scale: 50 } } });
   assert.match(small[m.NEWS_STYLE], /\.TopCell\n\{\n\tpre-transform-scale2d: 0\.50;\n\ttransform: translateX\( 83px \) translateY\( -121px \);\n\}/, 'its top right corner kept (Panorama scales about the middle)');
-  assert.match(small[m.NEWS_STYLE], /#QuarteroCell\n\{\n\ty: 258px;\n\}/);
+  assert.match(small[m.NEWS_STYLE], /\.BottomCell\n\{\n\ty: 258px;\n\}/);
   const icons = build({ cards: { carnival: { icon: true, size: 90 }, season: { icon: true, size: 100 } } });
-  assert.match(icons[m.NEWS_LAYOUT], /<Button id="GSCarnivalIcon" class="GSNewsIcon" onactivate="DOTAShowDarkCarnivalOverworldPage\( \d+ \)"><Image class="GSNewsIconArt" src="s2r:\/\/panorama\/images\/[^"]+\.vtex"/);
-  assert.match(icons[m.NEWS_LAYOUT], /<Button id="GSSeasonIcon"[^>]*onactivate="DOTAShowSeasonalRewardsPage\( EVENT_ID_\w+ \)"><Image [^>]*\/><DOTAEventStatus class="Quartero" eventID="EVENT_ID_\w+"/);
-  assert.doesNotMatch(icons[m.NEWS_LAYOUT], /DOTAFrontpageCellDarkCarnival|QuarteroCell/);
+  assert.match(icons[m.NEWS_LAYOUT], /<Button id="GSCarnivalIcon" class="GSNewsIcon" onactivate="DOTAShowDarkCarnivalStoreItem\(\d+\);"><Image class="GSNewsIconArt" src="s2r:\/\/panorama\/images\/[^"]+\.vtex"/);
+  assert.match(icons[m.NEWS_LAYOUT], /<Button id="GSSeasonIcon"[^>]*onactivate="DOTAShowTreasurePage\( \d+ \)"><Image [^>]*src="s2r:\/\/panorama\/images\/front_page\/trove_of_terror_png\.vtex"/);
+  assert.doesNotMatch(icons[m.NEWS_LAYOUT], /front_page_cell_dark_carnival|TroveOfTerrorCell/);
   assert.match(icons[m.NEWS_STYLE], /#GSSeasonIcon\n\{\n\ty: 102px;\n\tx: 230px;\n\twidth: 100px;\n\theight: 100px;/, 'at the cards\' right edge');
   const hiddenIcon = build({ cards: { carnival: { icon: true } } }, { news: { carnival: false, season: true } });
   assert.deepEqual(Object.keys(hiddenIcon), [m.NEWS_STYLE], 'a hidden card is no icon: only hidden');

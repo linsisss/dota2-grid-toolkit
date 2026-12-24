@@ -23,7 +23,7 @@ import { buildZip } from './zip.mjs';
 import { NEWS_STYLE, menuBackgroundPack, menuDashboard } from './menu-background.mjs';
 import * as P from './menu-capture/plan.mjs';
 
-const SOURCE = 'https://raw.githubusercontent.com/spirit-bear-productions/dota_vpk_updates/main/';
+const SOURCE = 'https://raw.githubusercontent.com/muk-as/DOTA2_CLIENT/HEAD/game/dota/pak01_dir/';
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2), offline = args.includes('--offline');
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -76,7 +76,7 @@ if (valveCss) {
 // 4. The packs' files.
 const capture = { M1: P.m1CaptureStyle(), V1: P.v1CaptureStyle() };
 const background = { M1: P.backgroundStyle('M1', P.M1_STATES), V1: P.backgroundStyle('V1', P.V1_STATES) };
-const layout = P.backgroundLayout();
+const layout = P.backgroundLayout(valve.backdrop), manager = menuDashboard(valve.manager, 'dashboard_background_manager.xml');
 // V1: production's pack for the hide set (no video: it carries only dashboard.xml with the hide style
 // included, the hide style and, since 2026-10-31, the news column's own stylesheet with the hidden card), read back.
 const frontpage = normalize(readFileSync(repoCopy('../styles/frontpage_contents.css'), 'utf8'));
@@ -88,12 +88,12 @@ const files = {
     { path: P.DASHBOARD, text: P.withCaptureStyle(menuDashboard(valve.dashboard), 'dashboard.xml'), valve: true },
     { path: P.HOME, text: P.withCaptureStyle(valve.home, 'dashboard_page_home.xml'), valve: true },
     { path: P.FRIENDS, text: P.withCaptureStyle(valve.friends, 'friend_menu.xml'), valve: true },
-    { path: P.MENU_LAYOUT, text: layout }, { path: P.MENU_STYLE, text: background.M1.text }, { path: P.CAPTURE_STYLE, text: capture.M1.text }
+    { path: P.MENU_LAYOUT, text: layout, valve: true }, { path: P.MENU_MANAGER, text: manager, valve: true }, { path: P.MENU_STYLE, text: background.M1.text }, { path: P.CAPTURE_STYLE, text: capture.M1.text }
   ],
   V1: [
     { path: P.DASHBOARD, text: P.withCaptureStyle(menuDashboard(prod[P.DASHBOARD]), 'dashboard.xml (production)'), valve: true },
     { path: NEWS_STYLE, text: prod[NEWS_STYLE] }, { path: P.MENU_HIDE_STYLE, text: prod[P.MENU_HIDE_STYLE] },
-    { path: P.MENU_LAYOUT, text: layout }, { path: P.MENU_STYLE, text: background.V1.text }, { path: P.CAPTURE_STYLE, text: capture.V1.text }
+    { path: P.MENU_LAYOUT, text: layout, valve: true }, { path: P.MENU_MANAGER, text: manager, valve: true }, { path: P.MENU_STYLE, text: background.V1.text }, { path: P.CAPTURE_STYLE, text: capture.V1.text }
   ]
 };
 for (const [id, list] of Object.entries(files)) for (const f of list) P.checkPanoramaFile(`${id} ${f.path}`, f.text, f.valve);

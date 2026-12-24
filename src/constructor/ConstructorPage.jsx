@@ -3,6 +3,7 @@ import { Brand, Icon, Modal, Notice } from '../catalog/Common.jsx';
 import { t } from '../../scripts/i18n.mjs';
 import { track } from '../site-stats.js';
 import { CATALOG_PATH, GUIDES_PATH, STUDIO_PATH } from '../catalog/api.js';
+import SeasonSwitch from '../season/SeasonSwitch.jsx';
 import { AccountButton } from '../catalog/Account.jsx';
 import LanguageSwitch from '../LanguageSwitch.jsx';
 import { WIDGET_LIMITS, WIDGET_TYPES, cleanDesign, designWidget } from '../../scripts/menu-widgets.mjs';
@@ -506,7 +507,7 @@ export default function ConstructorPage({ preset, studioItem, onRemove, replace,
       <LookBar looks={looks} auth={bg.auth}/>
       <nav className="kz-doc-links"><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a><a href={STUDIO_PATH}>{t('Студия')}</a>
         <a href={(() => { const url = new URL(location.href); url.searchParams.set('app', 'a'); url.searchParams.delete('widget'); return url.pathname + url.search; })()}>{t('Прежняя страница')}</a></nav>
-      <div className="kz-doc-account"><LanguageSwitch/><AccountButton/></div>
+      <div className="kz-doc-account"><LanguageSwitch/><SeasonSwitch/><AccountButton/></div>
     </div>}
     {(notice || openError) && <div className="kz-glass kz-notice">{openError && <Notice error>{openError}</Notice>}<LookNotice notice={notice} onUndo={page.undoLook} onClose={() => onNotice(null)}/></div>}
 

@@ -144,7 +144,14 @@ test('a fix: rules added after the mod\'s, the rest of the compiled file byte fo
 test('Fluttershy Hud: the portrait fix is ASCII, credited on the page, and the server takes the fixed file', async () => {
   const { D2PFX_FIXES, D2PFX_FILE, d2pfxFixNotes } = await import('../scripts/d2pfx-mods.mjs');
   const catalog = json('src/customize/d2pfx-mods.json'), server = json('server/d2pfx-files.json'), en = fs.readFileSync(path.join(root, 'src/i18n/en/customize.js'), 'utf8');
-  assert.deepEqual(Object.keys(D2PFX_FIXES), ['fluttershy-hud']);
+  // Every mod with a whole play.vcss_c of its own gets the Dark Carnival event's rules (2026-12-24).
+  assert.deepEqual(Object.keys(D2PFX_FIXES), ['play-pinkv2', 'play-white', 'play-black', 'play-red', 'grey-search-bar', 'crystal-interface', 'fluttershy-hud']);
+  assert.equal(server.files['panorama/styles/play.vcss_c'].length, 12, 'six mods\' files and the six fixed ones');
+  assert.match(D2PFX_FIXES['play-red'][0].append, /\.Season_Dark_Carnival #CustomGamesSectionContent \.DarkCarnivalPlayContents\{/);
+  // October's more exact rule for the section stacked its panels: the difficulties went below the edge (the owner's test in Dota).
+  for (const id of ['play-pinkv2', 'play-white', 'play-black', 'play-red', 'grey-search-bar', 'crystal-interface']) {
+    assert.match(D2PFX_FIXES[id][0].append, /DOTAPlay\.Season_Dark_Carnival\.SectionVisible_CustomGames #CustomGamesSectionContent\{flow-children: none; background-image: none;[^}]*\}$/);
+  }
   for (const [id, fixes] of Object.entries(D2PFX_FIXES)) {
     assert.ok(catalog.mods[id], id);
     for (const fix of fixes) {
@@ -174,6 +181,7 @@ test('Fluttershy Hud\'s real hud_reborn.vcss_c: fixed to the pinned SHA-256, d2p
   const { d2pfxProblem } = await import('../server/install-packs.mjs');
   const vpk = (await readZip(new Uint8Array(fs.readFileSync(cached)), { want: (name) => name === mod.inner, limit: 300_000_000 })).find((entry) => entry.name === mod.inner).data;
   const files = readVPK(vpk).files.filter((file) => D2PFX_FILE.test(file.path)).map((file) => ({ path: file.path, data: file.data }));
+  const { d2pfxLayouts } = await import('../scripts/d2pfx-mods.mjs'), play = fs.readFileSync(path.join(root, 'assets/dota-menu/play.xml'), 'utf8');
   const fixed = d2pfxFixed('fluttershy-hud', files), fix = D2PFX_FIXES['fluttershy-hud'][0];
   const changed = fixed.filter((file, i) => file !== files[i]);
   assert.deepEqual(changed.map((file) => file.path), [fix.path], 'only hud_reborn.vcss_c');
@@ -181,6 +189,31 @@ test('Fluttershy Hud\'s real hud_reborn.vcss_c: fixed to the pinned SHA-256, d2p
   assert.equal(createHash('sha256').update(after).digest('hex'), fix.sha256);
   assert.equal(panoramaSource(after), panoramaSource(before) + fix.append);
   assert.deepEqual([...after.subarray(after.length - 64440)], [...before.subarray(before.length - 64440)], 'the SrMa source map as it was');
-  assert.equal(d2pfxProblem(buildVPK(fixed, { md5 })), '', 'the fixed pak04 passes the server');
-  assert.equal(d2pfxProblem(buildVPK(files, { md5 })), '', 'd2pfx\'s own still passes (pages built before the fix)');
+  assert.equal(d2pfxProblem(buildVPK(d2pfxLayouts(fixed, play), { md5 })), '', 'the fixed pak04 passes the server');
+  assert.equal(d2pfxProblem(buildVPK(d2pfxLayouts(files, play), { md5 })), '', 'd2pfx\'s own stylesheet still passes (pages built before the fix)');
+  assert.match(d2pfxProblem(buildVPK(fixed, { md5 })), /обнови страницу/, 'its old HUD layout does not');
+});
+
+// 2026-12-24: after client 7001 Dota closed at the start with the play buttons («Unable to find child
+// 'CustomGameDifficultyInfinite' in layout file 'panorama\\layout\\play.xml'»): their play.xml was October's.
+test('a mod\'s old copies of Valve\'s layouts never go in: the play panel is Valve\'s current one with the mod\'s stylesheet', async () => {
+  const { D2PFX_NO_LAYOUTS, PLAY_LAYOUT, d2pfxLayouts, playLayout } = await import('../scripts/d2pfx-mods.mjs');
+  const { buildVPK, panoramaResource, panoramaSource } = await import('../scripts/vpk.mjs');
+  const { d2pfxProblem } = await import('../server/install-packs.mjs');
+  const valve = fs.readFileSync(path.join(root, 'assets/dota-menu/play.xml'), 'utf8'), old = panoramaResource(PLAY_LAYOUT, '<root><DOTAPlay/></root>');
+  const image = { path: 'panorama/images/yzt_button.vtex_c', data: new Uint8Array(4) };
+  const files = d2pfxLayouts([{ path: PLAY_LAYOUT, data: old }, { path: D2PFX_NO_LAYOUTS[0], data: old }, image], valve);
+  assert.deepEqual(files.map((file) => file.path), [PLAY_LAYOUT, image.path]);
+  assert.equal(files[1], image);
+  const made = panoramaSource(files[0].data), line = '\t\t<include src="s2r://panorama/styles/play_button.vcss_c" />\n';
+  assert.ok(made.includes('id="CustomGameDifficultyInfinite"'));
+  assert.equal(made.replace(line, ''), valve, 'nothing else is ours');
+  assert.ok(made.indexOf(line) > made.indexOf('ranked_phone') && made.indexOf(line) < made.indexOf('</styles>'), 'after Valve\'s stylesheets');
+  assert.throws(() => playLayout('<root></root>'));
+  assert.equal(d2pfxProblem(buildVPK([files[0]], { md5 })), '');
+  assert.match(d2pfxProblem(buildVPK([{ path: PLAY_LAYOUT, data: old }], { md5 })), /обнови страницу/);
+  assert.match(d2pfxProblem(buildVPK([{ path: D2PFX_NO_LAYOUTS[0], data: old }], { md5 })), /обнови страницу|лишний файл/);
+  // Every layout the offered mods bring is one looked at here; a new one needs a decision first.
+  assert.deepEqual(Object.keys(json('server/d2pfx-files.json').files).filter((file) => file.endsWith('.vxml_c')).sort(),
+    ['panorama/layout/hud/dota_hud_portrait.vxml_c', ...D2PFX_NO_LAYOUTS, PLAY_LAYOUT].sort());
 });

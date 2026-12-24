@@ -7,6 +7,8 @@ import '../../styles/game-fonts.css';
 import './catalog.css';
 import '../site-kit.css';
 import { SITE_SLIDES, autoSlides } from '../../scripts/slide-indicator.mjs';
+import '../season/season.css';
+import { startSeason } from '../../scripts/season.mjs';
 import { watchErrors } from '../../scripts/community.mjs';
 import { countVisit } from '../site-stats.js';
 import { loadYandexAds } from '../yandex-ads.js';
@@ -27,5 +29,7 @@ languageReady(() => import('../i18n/en/common.js'), () => import('../i18n/en/ser
 autoSlides(document.body, SITE_SLIDES);
 // Errors nothing caught go into the note «Сообщить о баге» copies (scripts/community.mjs).
 watchErrors();
+// The New Year lights (scripts/season.mjs), December 1 – January 14.
+startSeason();
 // Yandex's ads (src/yandex-ads.js): not in the editor or the admin panel, only on gridstudio.me.
 loadYandexAds();

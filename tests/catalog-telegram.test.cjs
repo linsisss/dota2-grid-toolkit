@@ -370,3 +370,24 @@ test('«Отклонить» on the card opens the reasons; a reason reaches the
   assert.equal(cardReasons({ kind: 'background', summary: '{}' }, { origin: 'https://gridstudio.me' }).find((r) => r.code === 'p').text, 'Картинки не пропускаем');
   assert.equal(cardReasons({ kind: 'submission', summary: '{}' }, { origin: 'https://gridstudio.me' }).some((r) => r.code === 'p'), false);
 });
+
+// 2026-12-13…23: the site held the database for longer than five seconds, the bot ended with «database is locked», and the
+// lease it left kept its next starts out for two minutes, 144 restarts in ten days.
+test('a busy database pauses the bot, does not end it, and the lease is given back', async t => {
+  const f = await fixture(t), { databaseBusy } = await import('../server/catalog-telegram.mjs');
+  const busy = Object.assign(new Error('database is locked'), { code: 'ERR_SQLITE_ERROR', errcode: 5 });
+  assert.ok(databaseBusy(busy) && !databaseBusy(new Error('no such table')) && !databaseBusy(null));
+  const controller = new AbortController(), lines = []; let polls = 0, locked = 0;
+  f.worker.log = (line) => lines.push(line);
+  for (const name of ['faqMedia', 'refreshCards']) f.worker[name] = async () => {};
+  f.api.getUpdates = async () => { polls += 1; controller.abort(); return []; };
+  const lease = f.worker.queue.lease.bind(f.worker.queue);
+  f.worker.queue.lease = (owner) => { if (locked === 1) { locked += 1; throw busy; } if (!locked) locked = 1; return lease(owner); };
+  await f.worker.run(controller.signal);
+  assert.equal(locked, 2); assert.equal(polls, 1, 'went on after the pause');
+  assert.equal(lines.filter(line => /База занята/.test(line)).length, 1);
+  assert.ok(Number(f.worker.queue.setting('lease-until')) <= Date.now(), 'the next start need not wait');
+  // Any other error still ends it: systemd starts it again and the log shows why.
+  f.worker.queue.lease = lease; f.worker.faqMedia = async () => { throw new Error('no such table'); };
+  await assert.rejects(f.worker.run(new AbortController().signal), /no such table/);
+});

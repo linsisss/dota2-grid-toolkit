@@ -6,7 +6,7 @@ import { fail } from './catalog-store.mjs';
 import { panoramaSource, readVPK } from '../scripts/vpk.mjs';
 import { MENU_LAYOUT, MENU_PACK_PATHS, MENU_PACK_VIDEOS, MENU_VIDEO, widgetMediaFile } from '../scripts/menu-background.mjs';
 import { WIDGET_SCRIPT, widgetLink, widgetScriptData, widgetScriptText } from '../scripts/menu-widgets.mjs';
-import { META_SCRIPT, PREGAME_SCRIPT, metaScriptOptions } from '../scripts/meta-widget.mjs';
+import { META_PICK, META_SCRIPT, PREGAME_SCRIPT, metaScriptOptions } from '../scripts/meta-widget.mjs';
 import { THEME_MARK, themeStyleRel } from '../scripts/menu-theme.mjs';
 import { readVtex } from '../scripts/dota-vtex.mjs';
 import { HUD_STYLE } from '../scripts/hud-style.mjs';
@@ -14,7 +14,7 @@ import { ABILITIES_PATH, TEXTS_PATH } from '../scripts/dota-texts.mjs';
 import { CURSOR_IDS as CURSOR_ID_LIST, CURSOR_SIZES } from '../scripts/dota-cursor.mjs';
 import { CUSTOMIZE_PAKS, customizeEntry } from '../scripts/customize-pack.mjs';
 import { DOTA_FONT_FILES } from '../scripts/dota-font.mjs';
-import { D2PFX_FILE } from '../scripts/d2pfx-mods.mjs';
+import { D2PFX_FILE, D2PFX_NO_LAYOUTS, PLAY_LAYOUT, playLayout } from '../scripts/d2pfx-mods.mjs';
 import { portraitsPackProblem } from '../scripts/hero-portraits.mjs';
 
 // The menu background's and the font's packs for their PowerShell commands (asked for on 2026-10-03:
@@ -82,6 +82,7 @@ function backgroundProblem(bytes, { whole = true } = {}) {
     // The widgets' script: exactly the site's own code with data of the allowed shape, in exactly the file the site makes.
     if (file.path === WIDGET_SCRIPT) { const script = widgetScriptText(file.data); if (!script || !widgetScriptData(script)) return 'В файле меню недопустимое: скрипт.'; continue; }
     // «Мета героев»: the same — exactly the site's script for one of its own addresses (and Valve's pick screen script before it).
+    if (file.path === PREGAME_SCRIPT && !META_PICK) return OUTDATED;
     if (file.path === META_SCRIPT || file.path === PREGAME_SCRIPT) { if (!metaScriptOptions(file.path, file.data, PREGAME_VALVE)) return 'В файле меню недопустимое: скрипт.'; continue; }
     let text;
     try { text = panoramaSource(file.data); } catch { return 'Файл меню повреждён.'; }
@@ -158,7 +159,10 @@ function cursorProblem(path, data) {
 // The d2pfx mods' pak04 (scripts/d2pfx-mods.mjs): only d2pfx's own files, byte for byte — every path and
 // SHA-256 is one of those the page's list was made from (server/d2pfx-files.json, scripts/make-d2pfx-catalog.mjs),
 // or one of our few fixed files (D2PFX_FIXES, whose hashes are listed there too), so nothing but the mods the
-// page offers can be handed out under gridstudio.me.
+// page offers can be handed out under gridstudio.me. The play panel's layout is the site's own (d2pfxLayouts): an old
+// one, or an old HUD layout, from a page opened before 2026-12-24 closes Dota at the start.
+const PLAY_OURS = createHash('sha256').update(playLayout(readFileSync(new URL('../assets/dota-menu/play.xml', import.meta.url), 'utf8'))).digest('hex');
+const OUTDATED = 'Сборка сделана до обновления Dota: обнови страницу и собери её ещё раз.';
 let d2pfxKnown = null;
 const d2pfxFiles = () => (d2pfxKnown ||= JSON.parse(readFileSync(new URL('./d2pfx-files.json', import.meta.url), 'utf8')).files);
 export function d2pfxProblem(bytes) {
@@ -169,7 +173,9 @@ export function d2pfxProblem(bytes) {
   for (const file of files) {
     if (seen.has(file.path) || !D2PFX_FILE.test(file.path) || !known[file.path]) return 'В модах d2pfx есть лишний файл.';
     seen.add(file.path);
-    if (!known[file.path].includes(createHash('sha256').update(file.data).digest('hex'))) return 'Файл мода d2pfx не совпадает с d2pfx.';
+    const sha = createHash('sha256').update(file.data).digest('hex');
+    if (D2PFX_NO_LAYOUTS.includes(file.path) || (file.path === PLAY_LAYOUT && sha !== PLAY_OURS)) return OUTDATED;
+    if (file.path !== PLAY_LAYOUT && !known[file.path].includes(sha)) return 'Файл мода d2pfx не совпадает с d2pfx.';
   }
   return '';
 }

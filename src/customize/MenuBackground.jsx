@@ -557,7 +557,7 @@ export function useMenuBackground({ preset = null, studioItem = null, page = 'me
     loading: ownLoading ? t('Свой фон: {name}', { name: ownLine(loadingOwn) }) : states.loading === 'follow' ? t('Тот же фон, что в меню') : '',
     buttons: [hide.length && t('скрыто кнопок: {count}', { count: hide.length }), (!carnival || !seasonCard) && t('скрыто карточек: {count}', { count: !carnival + !seasonCard }), profileLinks && t('Stratz и Dotabuff в профилях'), profileBg !== 'menu' && (profileBg === 'dim' ? t('профиль темнее') : t('без фона в профиле')), friendsClosed && t('друзья закрыты'), valveChanged(valve) && t('панели Valve настроены'),
       ...glassLines(glass)].filter(Boolean).join(', '),
-    meta: meta ? [meta.heroes && meta.pick ? t('в «Героях» и на выборе героя') : meta.heroes ? t('в «Героях»') : t('на выборе героя'), t(META_BRACKET_NAMES[meta.bracket]), meta.side === 'right' && t('справа')].filter(Boolean).join(' · ') : ''
+    meta: meta ? [t('в «Героях»'), t(META_BRACKET_NAMES[meta.bracket]), meta.side === 'right' && t('справа')].filter(Boolean).join(' · ') : ''
   };
   if (summary.buttons) summary.buttons = summary.buttons[0].toUpperCase() + summary.buttons.slice(1);
 
@@ -803,12 +803,12 @@ function NewsCard({ bg, id }) {
   const set = (patch) => bg.setValve((value) => ({ ...value, cards: { ...value.cards, [id]: { ...value.cards[id], ...patch } } }));
   return <div className="custom-card-set">
     <label className="custom-toggle"><input type="checkbox" role="switch" checked={on} onChange={(event) => setOn(event.target.checked)}/><span>
-      <b>{id === 'carnival' ? t('Карточка Dark Carnival на главной') : t('Карточка «Диковинки Квортеро» на главной')}</b><small>{t('Выключи, чтобы она не закрывала фон')}</small></span></label>
+      <b>{id === 'carnival' ? t('Карточка Dark Carnival на главной') : t('Карточка сокровищницы на главной')}</b><small>{t('Выключи, чтобы она не закрывала фон')}</small></span></label>
     {on && <>
       <Segmented label={t('Вид карточки')} value={card.icon ? 'icon' : 'card'} onChange={(view) => set({ icon: view === 'icon' })} options={[['card', t('Карточка')], ['icon', t('Маленький значок')]]}/>
       {card.icon ? <Range label={t('Сторона значка')} value={card.size} min={56} max={160} unit=" px" onChange={(size) => set({ size })}/>
         : <Range label={t('Размер карточки')} value={card.scale} min={40} max={100} unit="%" onChange={(scale) => set({ scale })}/>}
-      {(card.icon || card.scale < 100) && <p className="custom-hint">{card.icon ? (id === 'carnival' ? t('Квадратик с эмблемой Dark Carnival: нажатие открывает событие, как и карточка.') : t('Квадратик со щитом уровня Квортеро: нажатие открывает награды, как и карточка.')) : t('Карточка уменьшится к правому верхнему углу, следующая подтянется под неё.')} {t('Ещё не проверено в игре.')}</p>}
+      {(card.icon || card.scale < 100) && <p className="custom-hint">{card.icon ? (id === 'carnival' ? t('Квадратик с картинкой Dark Carnival: нажатие открывает его магазин, как и карточка.') : t('Квадратик с картинкой сокровищницы: нажатие открывает её, как и карточка.')) : t('Карточка уменьшится к правому верхнему углу, следующая подтянется под неё.')} {t('Ещё не проверено в игре.')}</p>}
     </>}
   </div>;
 }

@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { createHash } = require('node:crypto');
+// Valve's two layouts the menu video goes into (scripts/menu-background.mjs MENU_BACKGROUND).
+const backdrop = { manager: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_manager.xml', 'utf8'), lastMatch: require('node:fs').readFileSync('assets/dota-menu/dashboard_background_last_match.xml', 'utf8') };
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const md5 = (bytes) => new Uint8Array(createHash('md5').update(bytes).digest());
@@ -18,7 +20,7 @@ test('install packs: the site’s own background and font pass; anything else is
   const { buildVPK, panoramaResource } = await import('../scripts/vpk.mjs');
   const { buildZip } = await import('../scripts/zip.mjs');
   const { DOTA_FONT_FILES } = await import('../scripts/dota-font.mjs');
-  const pack = menuBackgroundPack({ video: webm(), dashboard: read('assets/dota-menu/dashboard.xml'), home: read('assets/dota-menu/dashboard_page_home.xml'),
+  const pack = menuBackgroundPack({ backdrop, video: webm(), dashboard: read('assets/dota-menu/dashboard.xml'), home: read('assets/dota-menu/dashboard_page_home.xml'),
     hero: { page: read('assets/dota-menu/dashboard_page_hero_new_v2.xml'), video: webm() }, grid: { page: read('assets/dota-menu/dashboard_page_heroes.xml'), dim: 0.5 },
     profile: { page: read('assets/dota-menu/dashboard_page_showcase.xml'), icons: { stratz: read('assets/dota-menu/icons/stratz.svg'), dotabuff: read('assets/dota-menu/icons/dotabuff.svg') } },
     event: JSON.parse(read('assets/dota-menu/event.json')), md5 });
@@ -59,7 +61,7 @@ test('install packs over HTTP: uploaded in parts, resumed, checked, downloaded b
   const base = `http://127.0.0.1:${server.address().port}/api/catalog`;
   const call = (p, { method = 'GET', body, raw } = {}) => fetch(base + p, { method, headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json', Origin: config.origin },
     ...(body ? { body: JSON.stringify(body) } : raw ? { body: raw } : {}) });
-  const bytes = new Uint8Array(await new Blob([menuBackgroundPack({ video: webm(PACK_LIMITS.part + 300_000), dashboard: read('assets/dota-menu/dashboard.xml'), md5 })]).arrayBuffer());
+  const bytes = new Uint8Array(await new Blob([menuBackgroundPack({ backdrop, video: webm(PACK_LIMITS.part + 300_000), dashboard: read('assets/dota-menu/dashboard.xml'), md5 })]).arrayBuffer());
   const hash = sha(bytes), id = `bg-${hash}`;
   let state = await (await call('/install/packs', { method: 'POST', body: { kind: 'bg', sha256: hash, size: bytes.length } })).json();
   assert.deepEqual(state, { id, received: 0, ready: false });
@@ -115,7 +117,7 @@ test('install packs: the menu theme\'s stylesheets pass with their mark, with th
     'battle_pass/x.css': '.Card\n{\n\tbackground-image: url("s2r://materials/portraits_card/x.vtex");\n\tcolor: #1e3a5f;\n}\n' };
   const theme = themeFiles(styles, '#ff6fa3', { version: 'abcdef1234' });
   // With the menu's video, alone (the one-page customization), with one news card hidden.
-  const whole = menuBackgroundPack({ video: webm(), dashboard: read('assets/dota-menu/dashboard.xml'), home: read('assets/dota-menu/dashboard_page_home.xml'), frontpage, news: { carnival: false, season: true }, theme, md5 });
+  const whole = menuBackgroundPack({ backdrop, video: webm(), dashboard: read('assets/dota-menu/dashboard.xml'), home: read('assets/dota-menu/dashboard_page_home.xml'), frontpage, news: { carnival: false, season: true }, theme, md5 });
   const bytes = new Uint8Array(await new Blob([whole]).arrayBuffer());
   assert.equal(packProblem('bg', bytes), '');
   const files = Object.fromEntries(readVPK(bytes).files.map((file) => [file.path, file.data]));

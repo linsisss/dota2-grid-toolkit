@@ -1,5 +1,7 @@
 // English for shared parts: catalog/Common.jsx, account, footers, the language switch, «Что нового»: 'Русский текст': 'English text' (scripts/i18n.mjs, docs/i18n.md).
 export default {
+  // The New Year lights' switch (src/season/SeasonSwitch.jsx).
+  'Погасить гирлянду': 'Turn the lights off', 'Зажечь гирлянду': 'Turn the lights on',
   // src/Spot.jsx
   'Реклама': 'Advertising',
   'Здесь может быть ваша реклама': 'Your ad could be here',

@@ -1,4 +1,4 @@
-// «Мета героев» (2026-11-03, scripts/meta-widget.mjs): a tab at the edge of the «Герои» page and of the pick screen,
+// «Мета героев» (2026-11-03, scripts/meta-widget.mjs): a tab at the edge of the «Герои» page (the pick screen's is off, META_PICK),
 // closed until pressed — each position's heroes by win rate or pick rate (STRATZ's week), and a hero's build: items,
 // the skill order, the talents. Where it shows, which ranks it counts, its accent, the side and height of its tab and
 // its language (switched in the widget too); it goes into the menu's pack.
@@ -13,14 +13,14 @@ const LANGS = () => [['ru', 'Русский'], ['en', 'English']];
 
 export function MetaFields({ bg }) {
   const meta = bg.meta || { ...META_WIDGET_DEFAULTS, heroes: false, pick: false, lang: lang === 'en' ? 'en' : 'ru' };
-  const on = meta.heroes || meta.pick;
+  const on = meta.heroes;
   const set = (patch) => bg.setMeta({ ...meta, ...patch });
   return <>
     <p className="custom-hint">{t('Вкладка «МЕТА» у края экрана, закрытая, пока её не нажмёшь: герои каждой позиции с винрейтом и пикрейтом за неделю — по любому из них по порядку, а по клику на героя — его сборка, прокачка скиллов, таланты и страница на STRATZ. Данные STRATZ, обновляются сами.')}</p>
     <div className="custom-switches">
       <label className="custom-toggle"><input type="checkbox" role="switch" checked={meta.heroes} onChange={(event) => set({ heroes: event.target.checked })}/><span><b>{t('На странице «Герои»')}</b><small>{t('В главном меню, рядом с сеткой героев.')}</small></span></label>
-      <label className="custom-toggle"><input type="checkbox" role="switch" checked={meta.pick} onChange={(event) => set({ pick: event.target.checked })}/><span><b>{t('На выборе героя в матче')}</b><small>{t('Пока идёт пик и время стратегии; с экраном выбора уходит и вкладка. В сам выбор она не вмешивается.')}</small></span></label>
     </div>
+    <p className="custom-hint">{t('На выборе героя вкладки сейчас нет: с ней у части пользователей матч оставался на чёрном экране. Если она у тебя стоит, собери файл заново и установи поверх старого.')}</p>
     {on && <>
       <Field label={t('Ранги')} aside={t(META_BRACKET_NAMES[meta.bracket])}>
         <select className="kz-select meta-ranks" aria-label={t('Чьи игры считать')} value={meta.bracket} onChange={(event) => set({ bracket: event.target.value })}>

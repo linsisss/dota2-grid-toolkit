@@ -10,7 +10,7 @@ import { StateChip } from '../customize/CustomizePage.jsx';
 import { LookBar } from '../customize/LookBar.jsx';
 import { catalog } from '../customize/d2pfx-pack.js';
 import { skinThumb } from '../customize/d2pfx-hud.js';
-import { creditLine } from '../customize/d2pfx-ui.jsx';
+import { creditLine, previewFallback } from '../customize/d2pfx-ui.jsx';
 import { lookPosterURL, syncLooks } from '../studio-looks.js';
 import { WidgetMini, freshWidget } from './WidgetView.jsx';
 import { WORKSHOP_SORTS, WorkshopRow } from './WorkshopShelf.jsx';
@@ -48,6 +48,7 @@ export const WIDGET_TEXTS = () => ({
 const READY_TYPES = WIDGET_TYPE_IDS.filter((type) => type !== 'custom' && type !== 'topLive');
 const modLabel = (mod) => mod.label || (mod.style ? `${mod.name} ${mod.style}` : mod.name);
 const sectionMods = (section) => Object.values(catalog.mods).filter((mod) => mod.section === section);
+const onMissing = previewFallback(catalog.commit);
 const modPicture = (mod) => ((mod.section === 'hudskin' || mod.section === 'hudparts') && skinThumb(mod.id)) || mod.preview || '';
 
 export function Dock({ shelf, onShelf }) {
@@ -93,7 +94,7 @@ function ModuleCard({ page, id, active, onModule }) {
   else if (id === 'hud' || id === 'chat') picture = <img src={page.hudThumb || matchThumb} alt=""/>;
   else if (module.d2pfx) {
     const chosen = d2.picksOf(id)[0], src = chosen ? modPicture(chosen) : modPicture(sectionMods(id).find((mod) => modPicture(mod)) || {});
-    picture = src ? <img src={src} alt="" loading="lazy" decoding="async"/> : <span className="kz-tile-face"><Icon name={module.icon} size={26}/></span>;
+    picture = src ? <img src={src} alt="" loading="lazy" decoding="async" onError={onMissing}/> : <span className="kz-tile-face"><Icon name={module.icon} size={26}/></span>;
   } else if (id === 'font') picture = <span className="kz-tile-face is-font" style={font.changed && font.previewFamily ? { fontFamily: `'${font.previewFamily}'` } : undefined}>{t('Аа Привет, Dota')}</span>;
   else picture = <span className="kz-tile-face"><Icon name={module.icon} size={26}/></span>;
   // Not a <button>: the menu's live picture (DotaMenu.jsx) has buttons of its own.
@@ -154,7 +155,7 @@ function Found({ page, query, onModule, onPick, onMod, open, mine }) {
     {mods.length > 0 && <><span className="kz-sub">{t('Моды d2pfx')}</span>{mods.map((mod) => {
       const chosen = page.d2.choice[mod.section]?.[mod.slot] === mod.id, src = modPicture(mod);
       return <button key={mod.id} type="button" className={`kz-tile${chosen ? ' is-on' : ''}`} onClick={() => onMod(mod)} title={modLabel(mod)}>
-        <span className="kz-tile-pv">{src ? <img src={src} alt="" loading="lazy" decoding="async"/> : <span className="kz-tile-face"><Icon name="zap" size={26}/></span>}</span>
+        <span className="kz-tile-pv">{src ? <img src={src} alt="" loading="lazy" decoding="async" onError={onMissing}/> : <span className="kz-tile-face"><Icon name="zap" size={26}/></span>}</span>
         <b>{modLabel(mod)}</b><small>{page.find(mod.section)?.title} · {creditLine(mod.credits)}</small></button>;
     })}</>}
   </>;

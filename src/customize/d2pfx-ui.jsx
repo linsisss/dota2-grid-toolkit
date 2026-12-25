@@ -1,8 +1,14 @@
 import { Icon, Modal } from '../catalog/Common.jsx';
 import { t } from '../../scripts/i18n.mjs';
-import { D2PFX, creditText } from '../../scripts/d2pfx.mjs';
+import { D2PFX, creditText, d2pfxPreviewFallback } from '../../scripts/d2pfx.mjs';
 import { d2pfxFixNotes } from '../../scripts/d2pfx-mods.mjs';
 import { rich } from './ui.jsx';
+
+// onError of d2pfx's picture or video: once from GitHub when jsDelivr does not answer (scripts/d2pfx.mjs).
+export const previewFallback = (commit) => (event) => {
+  const media = event.currentTarget, next = d2pfxPreviewFallback(media.src, commit);
+  if (next) media.src = next;
+};
 
 // Whose work a d2pfx mod is, wherever the page uses one (the cursor's packs, CursorSection.jsx; the HUD skins,
 // clicks, pings, denies, parts and the voice icon, D2pfxSections.jsx): the credit as d2pfx shows it, the

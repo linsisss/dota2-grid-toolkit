@@ -22,6 +22,15 @@ export const D2PFX = Object.freeze({
 export const D2PFX_INDEX = Object.freeze({ mods: `${D2PFX.raw}/assets/data/mods.json`, constants: `${D2PFX.raw}/assets/data/constants.json` });
 export const d2pfxPath = (value) => encodeURIComponent(value).replace(/%2F/g, '/');
 const path = d2pfxPath;
+// The pictures and videos of the mods (2026-12-25, «картиночки сдохли»): d2pfx no longer serves assets/previews from
+// its site (GitHub Pages answers 404) and shows them from jsDelivr, its repository's branch «mirror»; so do we. When
+// that does not answer, the same file from GitHub: at a commit (the mods' list has one, scripts/make-d2pfx-catalog.mjs),
+// which stays whatever d2pfx moves next, or from the same branch (the cursor packs, listed live).
+const PREVIEWS = 'https://cdn.jsdelivr.net/gh/h6rd/Dota2PornFxWeb@mirror/', OLD_PREVIEWS = `${D2PFX.site}assets/previews/`;
+export const d2pfxPreview = (file) => `${PREVIEWS}${file}`;
+export const d2pfxPreviewFallback = (url, commit = 'mirror') => (String(url).startsWith(PREVIEWS) ? `https://raw.githubusercontent.com/h6rd/Dota2PornFxWeb/${commit}/${url.slice(PREVIEWS.length)}` : '');
+// An address kept in a saved look before the move, at the new place; any other stays as it is.
+export const d2pfxPreviewNow = (url) => (typeof url === 'string' && url.startsWith(OLD_PREVIEWS) ? d2pfxPreview(url.slice(D2PFX.site.length)) : url);
 const linkOf = (value) => (/^https?:\/\//i.test(String(value || '')) ? String(value) : '');
 
 // A mod's credits as d2pfx renders its link buttons (script.js generateLinkButtonsHtml): an author or
@@ -47,7 +56,7 @@ export function d2pfxCursorPacks(mods, constants = {}) {
   if (!Array.isArray(list)) throw new Error('d2pfx: no cursors in mods.json');
   return list.filter((mod) => mod && typeof mod.name === 'string' && typeof mod.file === 'string' && /\.zip$/i.test(mod.file)).map((mod) => ({
     name: mod.name,
-    preview: mod.preview ? `${D2PFX.site}assets/previews/cursors/${path(mod.preview)}` : '',
+    preview: mod.preview ? d2pfxPreview(`assets/previews/cursors/${path(mod.preview)}`) : '',
     file: `${D2PFX.raw}/assets/files/cursors/${path(mod.file)}`,
     page: `${D2PFX.site}?category=cursors&mod=${encodeURIComponent(mod.name)}`,
     date: Number(mod.meta?.date) || 0,

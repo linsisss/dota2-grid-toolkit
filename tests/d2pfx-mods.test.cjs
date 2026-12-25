@@ -27,6 +27,7 @@ test('the list: every section and slot of the owner\'s list, pinned to one commi
   for (const mod of mods) {
     assert.ok(Object.keys(D2PFX_SECTIONS[mod.section].slots).includes(mod.slot), mod.id);
     assert.ok(mod.file.startsWith(`https://raw.githubusercontent.com/h6rd/Dota2PornFxWeb/${catalog.commit}/assets/files/`), `${mod.id}: fetched at the list's commit`);
+    for (const url of [mod.preview, mod.video].filter(Boolean)) assert.ok(url.startsWith('https://cdn.jsdelivr.net/gh/h6rd/Dota2PornFxWeb@mirror/assets/previews/'), `${mod.id}: d2pfx’s site has no previews since December 2026`);
     assert.ok(mod.page.startsWith('https://h6rd.github.io/Dota2PornFxWeb/?category='), mod.id);
     assert.ok(mod.credits.length && mod.credits.every((credit) => credit.name || credit.url), `${mod.id}: credited`);
     assert.ok(mod.bytes > 0 && mod.count > 0 && mod.shared.every((i) => catalog.shared[i]), mod.id);

@@ -135,7 +135,7 @@ test('cursor packs: Valve\'s leftover pictures are not the pack\'s', async () =>
 
 // d2pfx's index (assets/data/mods.json + constants.json) → the packs with their credits, as d2pfx shows them.
 test('d2pfx cursor packs: files and pictures from d2pfx, every pack credited', async () => {
-  const { d2pfxCursorPacks, creditText, D2PFX } = await import('../scripts/d2pfx.mjs');
+  const { d2pfxCursorPacks, creditText, d2pfxPreviewFallback, D2PFX } = await import('../scripts/d2pfx.mjs');
   const mods = { modsData: { heroes: [{ name: 'x', file: 'x.zip' }], cursors: [
     { name: 'TI8 Cursor', preview: 'TI8 Cursor.webp', file: 'TI8 Cursor.zip', meta: { date: 1765183943 } },
     { name: 'Simple Cursor', preview: 'Simple Cursor.webp', file: 'Simple Cursor.zip', links: [{ type: 'author', url: 'Slipersone' }] },
@@ -146,7 +146,9 @@ test('d2pfx cursor packs: files and pictures from d2pfx, every pack credited', a
   const packs = d2pfxCursorPacks(mods, { MOD_AUTHOR: { Slipersone: 'https://t.me/slipersone', kebabmaker: '' } });
   assert.deepEqual(packs.map((pack) => pack.name), ['TI8 Cursor', 'Simple Cursor', 'Azur Lane Cursor', 'Odd']);
   assert.equal(packs[0].file, 'https://raw.githubusercontent.com/h6rd/Dota2PornFxWeb/main/assets/files/cursors/TI8%20Cursor.zip');
-  assert.equal(packs[0].preview, 'https://h6rd.github.io/Dota2PornFxWeb/assets/previews/cursors/TI8%20Cursor.webp');
+  assert.equal(packs[0].preview, 'https://cdn.jsdelivr.net/gh/h6rd/Dota2PornFxWeb@mirror/assets/previews/cursors/TI8%20Cursor.webp');
+  assert.equal(d2pfxPreviewFallback(packs[0].preview), 'https://raw.githubusercontent.com/h6rd/Dota2PornFxWeb/mirror/assets/previews/cursors/TI8%20Cursor.webp');
+  assert.equal(d2pfxPreviewFallback(d2pfxPreviewFallback(packs[0].preview)), '', 'one fallback, no loop');
   assert.equal(packs[0].page, 'https://h6rd.github.io/Dota2PornFxWeb/?category=cursors&mod=TI8%20Cursor');
   assert.deepEqual(packs[0].credits, [{ kind: 'author', name: D2PFX.owner, url: D2PFX.repo, owner: true }], 'no listed author: h6rd / Dota2PornFx, as d2pfx asks');
   assert.deepEqual(packs[1].credits, [{ kind: 'author', name: 'Slipersone', url: 'https://t.me/slipersone' }]);

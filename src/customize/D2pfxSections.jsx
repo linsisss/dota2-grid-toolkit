@@ -5,7 +5,7 @@ import { lang, t } from '../../scripts/i18n.mjs';
 import { D2PFX_SECTIONS, D2PFX_SECTION_IDS, cleanChoice, d2pfxPlan } from '../../scripts/d2pfx-mods.mjs';
 import { catalog, d2pfxPack } from './d2pfx-pack.js';
 import { useMenuModsLook } from './d2pfx-menu-preview.js';
-import { D2pfxAbout, D2pfxNote, FixNote, PackCredits, creditLine, creditLines } from './d2pfx-ui.jsx';
+import { D2pfxAbout, D2pfxNote, FixNote, PackCredits, creditLine, creditLines, previewFallback } from './d2pfx-ui.jsx';
 import { Field, rich, sizeText } from './ui.jsx';
 import { skinRender, skinThumb } from './d2pfx-hud.js';
 import { track } from '../site-stats.js';
@@ -104,6 +104,7 @@ export function useD2pfx() {
   return { choice, set, reset, plan, states, summary, sizes, credits, files, conflictsOf, picksOf, clickKey, hudMods, menuLook, key: JSON.stringify(choice) };
 }
 
+const onMissing = previewFallback(catalog.commit);
 // One mod in a gallery: d2pfx's picture, the name, the credit.
 // The picture: our own render where we have one (a click: the simulation with the mod's particles; a HUD
 // skin: the captured HUD with its textures), d2pfx's picture only for what we cannot draw.
@@ -111,7 +112,7 @@ function Picture({ mod }) {
   if (mod.section === 'click') return <Suspense fallback={null}><ClickThumb id={mod.id}/></Suspense>;
   const hud = mod.section === 'hudskin' || mod.section === 'hudparts', own = hud && skinRender(mod.id) !== 'none' ? skinThumb(mod.id) : '';
   if (own) return <img src={own} alt="" loading="lazy" decoding="async"/>;
-  return <>{mod.preview && <img src={mod.preview} alt="" loading="lazy" decoding="async"/>}{mod.video && <span className="d2-video-mark" title={t('Есть видео')}><Icon name="play" size={12}/></span>}
+  return <>{mod.preview && <img src={mod.preview} alt="" loading="lazy" decoding="async" onError={onMissing}/>}{mod.video && <span className="d2-video-mark" title={t('Есть видео')}><Icon name="play" size={12}/></span>}
     {hud && <span className="d2-shot-mark">{t('картинка d2pfx')}</span>}</>;
 }
 function ModCard({ mod, chosen, onChoose }) {
@@ -142,7 +143,7 @@ function Zoom({ mod, onClose }) {
   }, [onClose]);
   // Into <body>: the side panel's animation makes it the containing block of anything fixed inside it.
   return createPortal(<div className="d2-zoom" role="dialog" aria-modal="true" aria-label={mod.label} onClick={onClose}>
-    {mod.video ? <video src={mod.video} poster={mod.preview || undefined} muted loop autoPlay playsInline controls onClick={(event) => event.stopPropagation()}/> : <img src={mod.preview} alt={mod.label} decoding="async"/>}
+    {mod.video ? <video src={mod.video} onError={onMissing} poster={mod.preview || undefined} muted loop autoPlay playsInline controls onClick={(event) => event.stopPropagation()}/> : <img src={mod.preview} alt={mod.label} decoding="async" onError={onMissing}/>}
     <button type="button" className="d2-zoom-close" aria-label={t('Закрыть')} onClick={onClose}><Icon name="close"/></button>
   </div>, document.body);
 }
@@ -154,7 +155,7 @@ function Chosen({ mod, d2, section }) {
   // A click plays in the scene above and in the match preview, a drawable HUD skin in the match preview:
   // no d2pfx picture for them. d2pfx's video or picture only for what we cannot draw.
   const hud = mod.section === 'hudskin' || mod.section === 'hudparts', drawn = mod.section === 'click' || (hud && skinRender(mod.id) !== 'none');
-  const media = drawn ? null : mod.video ? <video key={mod.video} src={mod.video} poster={mod.preview || undefined} muted loop autoPlay playsInline preload="metadata"/> : mod.preview ? <img src={mod.preview} alt="" decoding="async"/> : null;
+  const media = drawn ? null : mod.video ? <video key={mod.video} src={mod.video} onError={onMissing} poster={mod.preview || undefined} muted loop autoPlay playsInline preload="metadata"/> : mod.preview ? <img src={mod.preview} alt="" decoding="async" onError={onMissing}/> : null;
   const render = hud ? skinRender(mod.id) : '';
   const [zoom, setZoom] = useState(false);
   return <div className="d2-chosen">

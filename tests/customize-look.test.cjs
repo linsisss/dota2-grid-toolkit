@@ -60,6 +60,11 @@ test('the document: every section kept as it is, the rest as in Dota; broken one
   const { D2PFX } = await import('../scripts/d2pfx.mjs');
   const pack = { name: 'Pack', preview: '', file: `${D2PFX.raw}/assets/files/cursors/Pack.zip`, page: `${D2PFX.site}?category=cursors&mod=Pack`, date: 1, credits: [{ kind: 'author', name: 'h6rd', url: 'https://github.com/h6rd' }] };
   assert.deepEqual(look.lookDocument({ ...full(), cursor: { mode: 'd2pfx', pack, own: {}, packed: { cursor_move: { gone: true } } } }).cursor.pack, pack);
+  // Its picture kept before d2pfx moved the previews (December 2026) is taken at the new place; another address is not.
+  const shown = (preview) => look.lookDocument({ ...full(), cursor: { mode: 'd2pfx', pack: { ...pack, preview }, own: {}, packed: {} } }).cursor.pack.preview, now = 'https://cdn.jsdelivr.net/gh/h6rd/Dota2PornFxWeb@mirror/assets/previews/cursors/Pack.webp';
+  assert.equal(shown('https://h6rd.github.io/Dota2PornFxWeb/assets/previews/cursors/Pack.webp'), now);
+  assert.equal(shown(now), now);
+  assert.throws(() => shown('https://example.com/Pack.webp'));
 });
 
 test('size limits: a picture, all of them, the document', async () => {

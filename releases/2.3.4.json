@@ -1,0 +1,23 @@
+{
+  "version": "2.3.4",
+  "date": "2026-12-25",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.3.4",
+  "sections": [
+    {
+      "title": "Оформление Dota",
+      "changes": [
+        { "text": "Снова видны картинки и видео модов d2pfx и паков курсоров" }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Dota look",
+        "changes": [
+          { "text": "Pictures and videos of the d2pfx mods and cursor packs are back" }
+        ]
+      }
+    ]
+  }
+}

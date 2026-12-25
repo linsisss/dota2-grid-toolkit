@@ -6,7 +6,7 @@ import { STUDIO_CROSSFADES, STUDIO_FOLDERS, STUDIO_GRID_MODES, STUDIO_HERO_MODES
 import { CHAT_DEFAULTS, HUD_DEFAULTS, chatSettings, hudChanged, hudSettings } from './hud-style.mjs';
 import { TEXT_LIMITS } from './dota-texts.mjs';
 import { CURSOR_ROLES } from './dota-cursor.mjs';
-import { D2PFX } from './d2pfx.mjs';
+import { D2PFX, d2pfxPreview, d2pfxPreviewNow } from './d2pfx.mjs';
 import { D2PFX_SECTIONS } from './d2pfx-mods.mjs';
 import { portraitsState } from './hero-portraits.mjs';
 
@@ -137,7 +137,7 @@ function lookPack(input) {
     if (!['author', 'modded', 'sender', 'source'].includes(credit.kind)) broken();
     return { kind: credit.kind, name: text(credit.name ?? '', 100), url: credit.url === '' ? '' : link(credit.url, 'http'), ...(credit.owner === true ? { owner: true } : {}) };
   }) : broken();
-  return { name: text(value.name, 100), preview: link(value.preview ?? '', D2PFX.site), file: link(value.file, `${D2PFX.raw}/assets/files/cursors/`), page: link(value.page ?? '', D2PFX.site),
+  return { name: text(value.name, 100), preview: link(d2pfxPreviewNow(value.preview ?? ''), d2pfxPreview('assets/previews/')), file: link(value.file, `${D2PFX.raw}/assets/files/cursors/`), page: link(value.page ?? '', D2PFX.site),
     date: Number.isSafeInteger(value.date) ? value.date : 0, credits };
 }
 function lookCursor(input) {

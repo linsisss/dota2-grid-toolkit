@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { D2PFX, d2pfxCredits, d2pfxPath } from './d2pfx.mjs';
+import { D2PFX, d2pfxCredits, d2pfxPath, d2pfxPreview } from './d2pfx.mjs';
 import { D2PFX_FILE, D2PFX_SECTIONS, d2pfxFixed, d2pfxSlug } from './d2pfx-mods.mjs';
 import { crc32, readVPK } from './vpk.mjs';
 import { readZip } from './zip.mjs';
@@ -91,8 +91,8 @@ for (const [section, def] of Object.entries(D2PFX_SECTIONS)) {
       }
       mods[id] = {
         id, section, slot, name, style: mod.styles ? style || 'I' : '', category: def.category,
-        preview: variant.preview ? `${D2PFX.site}assets/previews/${def.category}/${d2pfxPath(variant.preview)}` : '',
-        video: /^assets\/previews\/.+\.(?:mp4|webm)$/i.test(video) ? `${D2PFX.site}${d2pfxPath(video)}` : '',
+        preview: variant.preview ? d2pfxPreview(`assets/previews/${def.category}/${d2pfxPath(variant.preview)}`) : '',
+        video: /^assets\/previews\/.+\.(?:mp4|webm)$/i.test(video) ? d2pfxPreview(d2pfxPath(video)) : '',
         youtube: /^https:\/\/(?:www\.)?(?:youtu\.be|youtube\.com)\//.test(video) ? video : '',
         page: `${D2PFX.site}?category=${def.category}&mod=${encodeURIComponent(name)}`,
         credits: d2pfxCredits(mod, constants), file: url, inner,

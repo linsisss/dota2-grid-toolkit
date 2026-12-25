@@ -126,7 +126,9 @@ async function readBytes(request, limit) {
 // Sends a file with Range support, so <video> can seek in a shared background. With `mtime` it has an
 // ETag and Last-Modified: without them Chrome keeps no part of a video it got in ranges (206) and
 // downloaded it again on every hover (2026-10-04); If-None-Match answers 304, If-Range a stale range whole.
-function sendFile(request, response, { path, size, mtime }, type, cache) {
+// `shared`: seconds nginx may keep the file for everyone (X-Accel-Expires, which it does not pass on); see docs/catalog.md.
+function sendFile(request, response, { path, size, mtime }, type, cache, shared = 0) {
+  if (shared) response.setHeader('X-Accel-Expires', String(shared));
   const tag = mtime ? `"${size.toString(36)}-${Math.floor(mtime).toString(36)}"` : null;
   const validators = tag ? { ETag: tag, 'Last-Modified': new Date(mtime).toUTCString() } : {};
   if (tag && request.headers['if-none-match'] === tag) { response.writeHead(304, { ...validators, 'Cache-Control': cache }); return response.end(); }
@@ -143,6 +145,8 @@ function sendFile(request, response, { path, size, mtime }, type, cache) {
   createReadStream(path, { start, end }).pipe(response);
 }
 // A shared background's files: the poster, the full video, the light copy for the card's hover.
+// nginx keeps public posters and hover copies and asks again after ten minutes, so a hidden background is gone by then.
+const MEDIA_SHARED = 600;
 const BACKGROUND_FILE = /^\/backgrounds\/([1-9]\d{0,12})\/(poster\.jpg|video\.webm|preview\.webm)$/;
 // The landing's picture sizes (server/editor-showcase.mjs SHOWCASE_WIDTHS), kept here so the API
 // module does not load the canvas renderer until a picture is asked for.
@@ -758,7 +762,8 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         const kind = { 'poster.jpg': 'poster', 'preview.webm': 'preview' }[backgroundFile[2]] || 'video';
         const file = gallery().media(Number(backgroundFile[1]), kind, canReview(user), user?.id || null);
         // A background's files never change; pending ones stay private to admins and moderators.
-        return sendFile(request, response, file, kind === 'poster' ? 'image/jpeg' : 'video/webm', file.public ? 'public, max-age=31536000, immutable' : 'private, no-store');
+        return sendFile(request, response, file, kind === 'poster' ? 'image/jpeg' : 'video/webm', file.public ? 'public, max-age=31536000, immutable' : 'private, no-store',
+          file.public && kind !== 'video' ? MEDIA_SHARED : 0);
       }
       // The landing page's random well-liked grid. Never cached, so every visit draws again. The
       // picture is rendered only for grids that may be on the landing, once per revision.
@@ -922,7 +927,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         }
         // A grid downloaded or installed by a command from the workshop (src/catalog/api.js countDownload).
         if (scope === 'works' && operation === 'downloaded' && method === 'POST') {
-          store.publicItem(id);
+          store.publicCard(id);
           store.rate(`download:${ipHash}`, 240, 3_600_000);
           store.countDownload('work', id, user ? `a:${user.id}` : `b:${identity.browser}`, store.get('SELECT account FROM works WHERE id=?', id)?.account);
           return send(200, { downloads: store.downloads('work', id) });
@@ -1091,7 +1096,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
   function creatorPage(key, viewer) {
     const row = store.profiles.byKey(key), account = row.account;
     const grids = store.all("SELECT id FROM works WHERE account=? AND state='active' AND public_revision IS NOT NULL ORDER BY created DESC LIMIT 60", account)
-      .map(({ id }) => { const item = store.publicItem(id, viewer); delete item.grid; return item; });
+      .map(({ id }) => store.publicCard(id, viewer));
     const backgrounds = gallery().byAccount(account, viewer), guideCards = guides().byAccount(account), stats = creatorStats(account);
     return { ...store.profiles.card(row), badges: store.profiles.badges(account, stats.likes), mine: viewer === account, stats, grids, backgrounds, guides: guideCards,
       followable: viewer !== account, subscribed: !!(viewer && store.get('SELECT 1 x FROM subscriptions WHERE account=? AND author=?', viewer, account)),

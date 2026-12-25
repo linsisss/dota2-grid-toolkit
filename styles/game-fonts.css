@@ -1,6 +1,6 @@
 @font-face {
   font-family: 'StudioRadiance';
-  src: url('../assets/fonts/radiance-semibold.otf') format('opentype');
+  src: url('../assets/fonts/web/radiance-semibold.woff2') format('woff2');
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -9,7 +9,7 @@
 /* Dota's Korean fallback; Radiance itself has no Hangul glyphs. */
 @font-face {
   font-family: 'StudioDotaKorean';
-  src: url('../assets/fonts/ydygo540.ttf') format('truetype');
+  src: url('../assets/fonts/web/ydygo540.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;

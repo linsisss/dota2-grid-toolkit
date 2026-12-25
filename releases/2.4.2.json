@@ -1,0 +1,27 @@
+{
+  "version": "2.4.2",
+  "date": "2026-12-25",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.4.2",
+  "sections": [
+    {
+      "title": "Сайт",
+      "changes": [
+        { "text": "Мастерская открывается быстрее" },
+        { "text": "Обложки и превью фонов грузятся быстрее и видны, даже пока сайт обновляется" },
+        { "text": "Шрифты Dota на сайте стали легче" }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Site",
+        "changes": [
+          { "text": "The workshop opens faster" },
+          { "text": "Background covers and previews load faster and stay visible while the site is being updated" },
+          { "text": "Dota fonts on the site are lighter" }
+        ]
+      }
+    ]
+  }
+}

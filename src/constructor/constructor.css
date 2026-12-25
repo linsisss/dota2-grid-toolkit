@@ -3,11 +3,11 @@
    window; glass panels float over it: the top bar, the layers, the inspector, the dock with its shelf, the
    build summary and the zoom. Two editor colours are added: --kz-guide (snapping lines) and --kz-zone
    (Valve's own panels). Everything is under .kz / .kz-app, so the page (CustomizePage.jsx) is untouched. */
-@font-face { font-family:'KzRadiance'; font-weight:300; font-display:swap; src:url('../../assets/fonts/radiance-light.otf') format('opentype'); }
-@font-face { font-family:'KzRadiance'; font-weight:400; font-display:swap; src:url('../../assets/fonts/radiance-regular.otf') format('opentype'); }
-@font-face { font-family:'KzRadiance'; font-weight:600; font-display:swap; src:url('../../assets/fonts/radiance-semibold.otf') format('opentype'); }
-@font-face { font-family:'KzRadiance'; font-weight:700 900; font-display:swap; src:url('../../assets/fonts/radiance-bold.otf') format('opentype'); }
-@font-face { font-family:'KzReaver'; font-weight:600; font-display:swap; src:url('../../assets/fonts/reaver-semibold.otf') format('opentype'); }
+@font-face { font-family:'KzRadiance'; font-weight:300; font-display:swap; src:url('../../assets/fonts/web/radiance-light.woff2') format('woff2'); }
+@font-face { font-family:'KzRadiance'; font-weight:400; font-display:swap; src:url('../../assets/fonts/web/radiance-regular.woff2') format('woff2'); }
+@font-face { font-family:'KzRadiance'; font-weight:600; font-display:swap; src:url('../../assets/fonts/web/radiance-semibold.woff2') format('woff2'); }
+@font-face { font-family:'KzRadiance'; font-weight:700 900; font-display:swap; src:url('../../assets/fonts/web/radiance-bold.woff2') format('woff2'); }
+@font-face { font-family:'KzReaver'; font-weight:600; font-display:swap; src:url('../../assets/fonts/web/reaver-semibold.woff2') format('woff2'); }
 
 .kz-app { display:block; height:100dvh; overflow:hidden; background:#0e0d12;
   --kz-guide:#ff7ac8; --kz-zone:#e8c77a; --kz-ink:var(--cat-ink); --kz-text:#d3cce0; --kz-muted:var(--cat-muted); --kz-subtle:#8d859c; --kz-line:#ffffff17; --kz-soft:#ffffff10;

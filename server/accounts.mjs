@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { digest, secret, equal, fail } from './catalog-store.mjs';
 import { catalogText, selectedCatalogGrid } from '../scripts/catalog-document.mjs';
 import C from '../scripts/core.mjs';
+import { DOCUMENT_BYTES, packDocument, packing, unpackDocument } from './workspace-packing.mjs';
 
 export const SESSION_AGE = 30 * 86400;
 // A page of this site to come back to after signing in: a path with its query, never another host, no
@@ -32,6 +33,8 @@ export class Accounts {
     // 1.6.1: the grids of a file (names and the open one), so «Студия» on another device lists
     // them without the document. Older rows get it on their next save.
     if (!store.all('PRAGMA table_info(workspaces)').some((column) => column.name === 'grids')) store.db.exec('ALTER TABLE workspaces ADD COLUMN grids TEXT');
+    // The bytes of a packed document as JSON (server/workspace-packing.mjs).
+    if (!store.all('PRAGMA table_info(workspaces)').some((column) => column.name === 'size')) store.db.exec('ALTER TABLE workspaces ADD COLUMN size INTEGER');
     // 2.0.3: the page a sign-in began on — the bot's «Вернуться на сайт» button leads back to it.
     if (!store.all('PRAGMA table_info(login_requests)').some((column) => column.name === 'back')) store.db.exec("ALTER TABLE login_requests ADD COLUMN back TEXT NOT NULL DEFAULT ''");
     this.thumbnails = new Map();
@@ -116,9 +119,7 @@ export class Accounts {
     });
   }
   publications(user) {
-    return this.store.all("SELECT * FROM works WHERE account=? AND state!='deleted' ORDER BY created DESC", user.id).map(w => {
-      const item = this.store.ownerView(w.id, '', user.id); delete item.grid; return item;
-    });
+    return this.store.all("SELECT id FROM works WHERE account=? AND state!='deleted' ORDER BY created DESC", user.id).map((w) => this.store.ownerView(w.id, '', user.id, false));
   }
   listSpaces(user, archived = false) {
     return this.store.all('SELECT id,name,revision,updated,preview,archived,grids FROM workspaces WHERE account=? AND archived=? ORDER BY updated DESC', user.id, archived ? 1 : 0)
@@ -130,7 +131,8 @@ export class Accounts {
   space(id, user) {
     const row = this.store.get('SELECT * FROM workspaces WHERE id=? AND account=?', id, user.id);
     if (!row) fail(404, 'Рабочее пространство не найдено в этом аккаунте.');
-    return { ...row, document: JSON.parse(row.document), preview: row.preview ? JSON.parse(row.preview) : null };
+    delete row.size;
+    return { ...row, document: JSON.parse(unpackDocument(row.document)), preview: row.preview ? JSON.parse(row.preview) : null };
   }
   saveSpace(id, user, input) {
     if (!/^[a-f0-9-]{36}$/.test(id) || input.account !== user.id || !Number.isSafeInteger(input.revision) || input.revision < 0) fail(409, 'Аккаунт или версия рабочего пространства изменились. Открой его заново.');
@@ -138,19 +140,20 @@ export class Accounts {
     let document;
     try { document = C.importProject(input.document); delete document._studioSave; } catch { fail(400, 'Не удалось прочитать файл GridStudio. Локальная копия сохранена.'); }
     const raw = JSON.stringify(document);
-    if (Buffer.byteLength(raw) > 20_000_000) fail(413, 'Файл больше 20 МБ. Скачай его для резервной копии или уменьши размер подложки.');
+    const bytes = Buffer.byteLength(raw);
+    if (bytes > 20_000_000) fail(413, 'Файл больше 20 МБ. Скачай его для резервной копии или уменьши размер подложки.');
     let preview = null; try { preview = JSON.stringify(selectedCatalogGrid(document)); if (preview.length > 150_000) preview = null; } catch { /* Large private documents still save. */ }
     const grids = JSON.stringify({ names: C.configurations(document).map((config) => config.name), configIndex: document.configIndex });
     return this.store.tx(() => {
-      const old = this.store.get('SELECT * FROM workspaces WHERE id=?', id);
+      const old = this.store.get(`SELECT *,${DOCUMENT_BYTES} bytes FROM workspaces WHERE id=?`, id);
       if (old && old.account !== user.id) fail(404, 'Рабочее пространство не найдено.');
-      if (old && old.document === raw && old.name === name && (!old.archived || input.archived === true)) return { id, revision: old.revision, updated: old.updated };
+      if (old && old.name === name && unpackDocument(old.document) === raw && (!old.archived || input.archived === true)) return { id, revision: old.revision, updated: old.updated };
       if (old && (old.revision !== input.revision || old.archived)) fail(409, 'Файл изменён на другом устройстве. Твои правки остались локально; сохрани их отдельной копией.');
       if (!old && input.revision !== 0) fail(409, 'Серверная копия не найдена. Локальные данные сохранены.');
-      const size = this.store.get('SELECT count(*) n,coalesce(sum(length(CAST(document AS BLOB))),0) bytes FROM workspaces WHERE account=?', user.id);
-      if ((!old && size.n >= 100) || size.bytes - (old ? Buffer.byteLength(old.document) : 0) + Buffer.byteLength(raw) > 200_000_000) fail(413, 'Лимит аккаунта: 100 файлов или 200 МБ. Сохрани резервную копию на устройство.');
-      const revision = (old?.revision || 0) + 1, updated = this.store.now();
-      this.store.run('INSERT INTO workspaces(id,account,name,document,revision,updated,preview,archived,grids) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,document=excluded.document,revision=excluded.revision,updated=excluded.updated,preview=excluded.preview,grids=excluded.grids', id, user.id, name, raw, revision, updated, preview, input.archived === true ? 1 : 0, grids);
+      const size = this.store.get(`SELECT count(*) n,coalesce(sum(${DOCUMENT_BYTES}),0) bytes FROM workspaces WHERE account=?`, user.id);
+      if ((!old && size.n >= 100) || size.bytes - (old?.bytes || 0) + bytes > 200_000_000) fail(413, 'Лимит аккаунта: 100 файлов или 200 МБ. Сохрани резервную копию на устройство.');
+      const revision = (old?.revision || 0) + 1, updated = this.store.now(), packed = packing(this.store);
+      this.store.run('INSERT INTO workspaces(id,account,name,document,size,revision,updated,preview,archived,grids) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,document=excluded.document,size=excluded.size,revision=excluded.revision,updated=excluded.updated,preview=excluded.preview,grids=excluded.grids', id, user.id, name, packed ? packDocument(raw) : raw, packed ? bytes : null, revision, updated, preview, input.archived === true ? 1 : 0, grids);
       return { id, revision, updated };
     });
   }
@@ -162,7 +165,7 @@ export class Accounts {
     const key = `${id}:${row.revision}:${index}`;
     if (!this.thumbnails.has(key)) {
       let document;
-      try { document = C.importProject(JSON.parse(row.document)); } catch { fail(422, 'Не удалось прочитать файл для превью.'); }
+      try { document = C.importProject(JSON.parse(unpackDocument(row.document))); } catch { fail(422, 'Не удалось прочитать файл для превью.'); }
       if (!Number.isInteger(index) || index < 0 || index >= document.source.configs.length) fail(404, 'Сетка не найдена.');
       const picture = render(document, index);
       this.thumbnails.set(key, picture);

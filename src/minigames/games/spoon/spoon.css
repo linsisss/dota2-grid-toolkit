@@ -2,7 +2,7 @@
    the GameBoardContainer is 1392×1052 (renderer 1360×892 under a 128 px header, 16 px padding), the
    popup frame round it; Fit scales the whole thing to the window. Valve's class names are kept where
    the game toggles them (Paused, HasKick, SelectedTab0, NewHighScoreEarned…). */
-@font-face { font-family: 'MGReaver'; src: url('../../../../assets/fonts/reaver-regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'MGReaver'; src: url('../../../../assets/fonts/web/reaver-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 .sp-layout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sp-fit { flex: 1; }
 .sp-popup { --gold1: #efd4ac; --gold2: #dcb25e; --gold3: #977628; position: relative; box-sizing: border-box; padding: 8px 16px; border-radius: 8px;

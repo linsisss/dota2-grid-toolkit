@@ -1,11 +1,11 @@
 /* «Мини-игры» (src/minigames/): Valve's games popup (popup_dashboard_games.css, «Как в Dota» on the hub) and
    the shell pieces every game shares (src/minigames/core/ui.jsx). Panorama colours: gold1–3, charcoal, greys.
    The hub itself: hub.css. */
-@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/radiance-regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/radiance-light.otf') format('opentype'); font-weight: 300; font-display: swap; }
-@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/radiance-semibold.otf') format('opentype'); font-weight: 600; font-display: swap; }
-@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/radiance-bold.otf') format('opentype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'MGReaver'; src: url('../../assets/fonts/reaver-bold.otf') format('opentype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/web/radiance-regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/web/radiance-light.woff2') format('woff2'); font-weight: 300; font-display: swap; }
+@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/web/radiance-semibold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'MGRadiance'; src: url('../../assets/fonts/web/radiance-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'MGReaver'; src: url('../../assets/fonts/web/reaver-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
 .mg-page { --gold1: #efd4ac; --gold2: #dcb25e; --gold3: #977628; --charcoal-light: #253242; --charcoal-dark: #0b111a;
   --lightest-grey: #dae2e5; --lighter-grey: #b0bcc2; --light-grey: #8b989e; min-height: 100vh; display: flex; flex-direction: column; }

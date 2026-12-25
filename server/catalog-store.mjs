@@ -84,6 +84,9 @@ export class CatalogStore {
     this.authors = new TrustedAuthors(this);
     // «Оригинал / по мотивам»: whose work a signed-in author's grid is based on (their own nickname is the author).
     if (!this.all('PRAGMA table_info(revisions)').some(c => c.name === 'credit')) this.run("ALTER TABLE revisions ADD COLUMN credit TEXT NOT NULL DEFAULT ''");
+    // The workshop's list sorts and filters every public grid. `created` and `stats` are stored after the grid itself, so
+    // reading them walked through all of it (150 ms a list, 2026-12-25); this index holds what list() needs.
+    this.db.exec('CREATE INDEX IF NOT EXISTS revisions_list ON revisions(id, created, title, author, tags, stats)');
     // Arts (server/catalog-arts.mjs): `rows` of an art from the editor (JSON, scripts/art-document.mjs artRows) and,
     // as for grids, `credit` — whose work a signed-in author's art is based on (2026-10-04).
     const artColumns = new Set(this.all('PRAGMA table_info(arts)').map(c => c.name));
@@ -165,6 +168,8 @@ export class CatalogStore {
     if (this.get("SELECT count(*) n FROM revisions WHERE status='pending'").n >= 5000) fail(503, 'Очередь проверки заполнена. Попробуй позже.');
   }
   revision(id) { return this.get('SELECT * FROM revisions WHERE id=?', id); }
+  // A revision for a card: everything but the grid (up to hundreds of kilobytes of JSON nobody would read).
+  cardRevision(id) { return this.get('SELECT id,work,title,author,credit,tags,stats,status,reason,created FROM revisions WHERE id=?', id); }
   // A signed-in author's work shows their profile (`creator`: key, nickname, avatar) and `credit`;
   // `author` is a guest's signature.
   view(work, revision, withGrid = true) {
@@ -180,9 +185,9 @@ export class CatalogStore {
     if (work.state === 'deleted') fail(410, 'Публикация удалена.');
     return work;
   }
-  ownerView(id, token, account = null) {
-    const work = this.owned(id, token, account);
-    return { ...this.view(work, this.revision(work.draft_revision || work.public_revision)),
+  ownerView(id, token, account = null, withGrid = true) {
+    const work = this.owned(id, token, account), revision = work.draft_revision || work.public_revision;
+    return { ...this.view(work, withGrid ? this.revision(revision) : this.cardRevision(revision), withGrid),
       blocked: work.state === 'blocked', published: !!work.public_revision, paused: this.paused(), linked: !!work.account, canEdit: !work.public_revision || !!(account && work.account === account) };
   }
   receipt(id, token, account = null) {
@@ -245,13 +250,15 @@ export class CatalogStore {
   // The published grids an account liked, the latest like first (its own «Понравилось», server/catalog-api.mjs).
   liked(account, limit = 200) {
     return this.all(`SELECT w.id FROM likes l JOIN works w ON w.id=l.work WHERE l.account=? AND w.state='active' AND w.public_revision IS NOT NULL
-      ORDER BY l.created DESC, w.id LIMIT ?`, account, limit).map(({ id }) => { const item = this.publicItem(id, account); delete item.grid; return item; });
+      ORDER BY l.created DESC, w.id LIMIT ?`, account, limit).map(({ id }) => this.publicCard(id, account));
   }
-  publicItem(id, account = null) {
+  // A card in a list: the public item without its grid.
+  publicCard(id, account = null) { return this.publicItem(id, account, false); }
+  publicItem(id, account = null, withGrid = true) {
     const work = this.get("SELECT * FROM works WHERE id=? AND state='active' AND public_revision IS NOT NULL", id);
     if (!work) fail(404, 'Сетка не найдена или ещё не опубликована.');
     // A signed-in author's old signature stays private: their profile is the author now.
-    return { ...this.view(work, this.revision(work.public_revision)), ...(work.account ? { author: '' } : {}), likes: this.get('SELECT count(*) n FROM likes WHERE work=?', id).n, downloads: this.downloads('work', id), comments: this.commentCount('work', id),
+    return { ...this.view(work, withGrid ? this.revision(work.public_revision) : this.cardRevision(work.public_revision), withGrid), ...(work.account ? { author: '' } : {}), likes: this.get('SELECT count(*) n FROM likes WHERE work=?', id).n, downloads: this.downloads('work', id), comments: this.commentCount('work', id),
       liked: !!(account && this.get('SELECT work FROM likes WHERE work=? AND account=?', id, account)), mine: !!(account && work.account === account),
       ...this.following(work, account) };
   }
@@ -309,7 +316,7 @@ export class CatalogStore {
       args.push(q, q, ...accounts);
     }
     if (tag) { clauses.push('EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value=?)'); args.push(tag); }
-    const from = `FROM works w JOIN revisions r ON r.id=w.public_revision WHERE ${clauses.join(' AND ')}`;
+    const from = `FROM works w JOIN revisions r INDEXED BY revisions_list ON r.id=w.public_revision WHERE ${clauses.join(' AND ')}`;
     const total = this.get(`SELECT count(*) n ${from}`, ...args).n;
     // `popular`: by likes; 'week' — by the likes of the last seven days first (asked for on 2026-10-03:
     // new works could not get to the top of all-time likes), then all-time likes. 'downloads', 'categories'
@@ -322,21 +329,21 @@ export class CatalogStore {
       categories: `${categories} DESC,`, 'categories-asc': `${categories} ASC,`
     }[popular] ?? (popular ? likes : '');
     const rows = this.all(`SELECT w.id ${from} ORDER BY ${order}r.created DESC,w.id LIMIT 12 OFFSET ?`, ...args, page * 12);
-    return { total, page, items: rows.map(({ id }) => { const item = this.publicItem(id, account); delete item.grid; return item; }) };
+    return { total, page, items: rows.map(({ id }) => this.publicCard(id, account)) };
   }
   like(id, account, liked) {
     if (!account) fail(401, 'Войди, чтобы поставить лайк.');
     return this.tx(() => {
       // A like on your own grid would only lift it in «Популярные» and onto the landing. Taking a
       // like back always works.
-      if (this.publicItem(id, account).mine && liked) fail(403, 'Свою работу лайкнуть нельзя.');
+      if (this.publicCard(id, account).mine && liked) fail(403, 'Свою работу лайкнуть нельзя.');
       if (liked) this.run('INSERT OR IGNORE INTO likes VALUES(?,?,?)', id, account, this.now());
       else this.run('DELETE FROM likes WHERE work=? AND account=?', id, account);
       return { likes: this.get('SELECT count(*) n FROM likes WHERE work=?', id).n, liked };
     });
   }
   report(id, identity, reason) {
-    this.publicItem(id);
+    this.publicCard(id);
     return this.tx(() => {
       this.rate(`report:${identity.browser}`, 5, 86_400_000); this.rate(`report-ip:${identity.ip}`, 100, 86_400_000);
       this.run('INSERT OR IGNORE INTO reports(work,browser,reason,created) VALUES(?,?,?,?)', id, identity.browser, reason, this.now());

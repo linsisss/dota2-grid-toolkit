@@ -1,7 +1,7 @@
 /* The home page (src/landing/Home.jsx), over landing.css's «Сцена» (the stage, the footer). */
-@font-face { font-family:'GS Playfair'; src:url('/assets/dota-fonts/playfair-display/playfair-display-400.ttf'); font-display:swap; }
-@font-face { font-family:'GS Monocraft'; src:url('/assets/dota-fonts/monocraft/monocraft-400.ttf'); font-display:swap; }
-@font-face { font-family:'GS Comic'; src:url('/assets/dota-fonts/comic-relief/comic-relief-700.ttf'); font-display:swap; }
+@font-face { font-family:'GS Playfair'; src:url('../../assets/fonts/web/playfair-display-400.woff2') format('woff2'); font-display:swap; }
+@font-face { font-family:'GS Monocraft'; src:url('../../assets/fonts/web/monocraft-400.woff2') format('woff2'); font-display:swap; }
+@font-face { font-family:'GS Comic'; src:url('../../assets/fonts/web/comic-relief-700.woff2') format('woff2'); font-display:swap; }
 /* The account button and the sign-in window come from the workshop (catalog.css). */
 .home-page { --cat-ground:#15141a; --cat-panel:#211e29; --cat-ink:#efeaf5; --cat-muted:#afa7bf; --cat-line:#ffffff1c; --cat-accent:#c4b5ed; --cat-field:#19171f; }
 

@@ -68,6 +68,17 @@ Dota JSON does not encode arbitrary fonts, colors, player cosmetics or individua
 
 Image settings live in scripts/image-settings.mjs and are shared by the React fields and engine. All processing controls are visible in the dialog, with synchronized range/number fields, a 1,000-symbol default budget and a 10,000 maximum. Sharpness applies an unsharp mask after Gaussian blur and before Sobel; shading uses the original alpha-composited grayscale with inversion. convertWithStats returns points and actual contour/shading counts. The charset + buttons open the shared modal above the image dialog and append individual glyphs from the curated categories. Settings (including sharpness and OnlyDots) round-trip through presets. Export entities retain fixed 30×30 dimensions.
 
+## Скорость сервера
+
+API однопоточный, а `node:sqlite` синхронный: пока идёт один запрос к базе, остальные ждут. Замеры 25.12.2026 и что из них вышло:
+
+- **Списки не читают сетки.** `created` и `stats` лежат в строке `revisions` после `grid`, поэтому сортировка мастерской проходила по всем сеткам (135–175 мс на список). Список берёт всё из индекса `revisions_list` (`INDEXED BY`), карточки — `publicCard()` без `grid`: 8–18 мс. Новому полю в сортировке или фильтре `list()` нужно место в этом индексе.
+- **Обложки и превью фонов хранит nginx** (`proxy_cache`, 40% запросов к API были ими). Срок задаёт API заголовком `X-Accel-Expires` (10 минут, `MEDIA_SHARED`) и только для одобренных фонов; потом nginx переспрашивает по ETag, так что скрытый фон пропадает не позже чем через 10 минут. Пока API перезапускается, отдаётся сохранённая копия. Полное видео идёт через API. Ответ с `Set-Cookie` nginx не хранит, поэтому эти файлы cookie не ставят.
+- **Файлы «Студии» сжаты** (`docs/accounts-workspaces.md`, «Сжатие файлов»).
+- **Шрифты сайта** в CSS — WOFF2 из `assets/fonts/web/` (`node scripts/make-web-fonts.mjs` делает их из исходных `.otf`/`.ttf`, которые остаются для паков и картинок). SF Pro Display по-прежнему грузится с `fonts.cdnfonts.com`: это шрифт Apple, свою копию сайт не раздаёт.
+
+Перед новым частым запросом смотри `EXPLAIN QUERY PLAN` и время на большой базе (открытой только на чтение).
+
 ## Drawing and row operations
 
 DrawingDialog owns a separate draft and history; applying it creates one artwork layer and one main-history entry. Both canvases share drawing.mjs for distance-based sampling, Shift constraints, seeded character order, dynamics, smart strokes and lasso geometry. Symbols remain independent editor entities. Native import expands legacy rowGlyphs without moving them. Only export-rows.mjs compacts eligible same-baseline symbols within each layer, when measured font advances reproduce their spacing; contextual scripts and unknown metadata remain separate. Export never mutates the editor. Cropping and erasing operate on individual glyphs; alignment moves the selection to the canvas edges or center.

@@ -24,7 +24,7 @@ export const CATEGORIES = () => [
   ['widgets', t('Виджеты'), 'groupPlus'], ['backgrounds', t('Фоны'), 'image'], ['d2pfx', 'd2pfx', 'zap'], ['hud', 'HUD', 'sliders'],
   ['cursor', t('Курсор'), 'cursor'], ['font', t('Шрифт'), 'font'], ['mine', t('Мои'), 'studio']
 ];
-export const CATEGORY_MODULES = { backgrounds: ['bg', 'grid', 'hero', 'loading', 'buttons'], d2pfx: ['menuparts', 'hudskin', 'hudparts', 'click', 'pings', 'deny', 'voice'], hud: ['hud', 'chat', 'portraits'], cursor: ['cursor'], font: ['font', 'texts'] };
+export const CATEGORY_MODULES = { backgrounds: ['bg', 'grid', 'hero', 'loading', 'buttons'], d2pfx: ['menuparts', 'hudskin', 'hudparts', 'items', 'ranks', 'click', 'pings', 'deny', 'voice'], hud: ['hud', 'chat', 'portraits'], cursor: ['cursor'], font: ['font', 'texts'] };
 const TITLES = () => ({ widgets: t('Виджеты'), backgrounds: t('Фоны'), d2pfx: t('Моды d2pfx'), hud: t('HUD и матч'), cursor: t('Курсор'), font: t('Шрифт и тексты'), mine: t('Мои оформления'), search: t('Вся библиотека') });
 const HINTS = () => ({
   widgets: t('Перетащи на экран или нажми — встанет в середину. Свой виджет собирается из блоков в редакторе.'),

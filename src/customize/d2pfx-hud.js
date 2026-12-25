@@ -17,7 +17,8 @@ const loads = new Map();
 export function skinLayers(id, layer, scale, decode, xl = false) {
   const key = `${id}|${layer}|${scale}|${xl}`;
   if (!loads.has(key)) {
-    const mod = manifest.mods[id], valve = manifest.layers[layer]?.[scale], own = (xl && mod?.layersXL ? mod.layersXL : mod?.layers)?.[layer]?.[scale];
+    // A mod's difference counts from Valve's layers it was made with (hud.json `base`, make-d2pfx-hud.mjs --only).
+    const mod = manifest.mods[id], valve = (manifest.bases?.[mod?.base] || manifest.layers)[layer]?.[scale], own = (xl && mod?.layersXL ? mod.layersXL : mod?.layers)?.[layer]?.[scale];
     loads.set(key, !valve || !own ? Promise.resolve(null) : Promise.all([decode(url(valve.file)), decode(url(own))])
       .then(([v, s]) => [{ rect: valve.rect, rgba: v.data }, { rect: valve.rect, rgba: s.data }])
       .catch((problem) => { loads.delete(key); throw problem; }));

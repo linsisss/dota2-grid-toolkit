@@ -214,10 +214,10 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
               // A panel Valve lets move (the chat, 2026-11-02): dragged by its shift (onSlotDrag(id, dx, dy, done)).
               if (!onSlotDrag?.(zone.id, 0, 0, false)) return;
               event.preventDefault();
-              const x0 = event.clientX, y0 = event.clientY, scaleNow = latest.current.scale;
-              const move = (e) => onSlotDrag(zone.id, (e.clientX - x0) / scaleNow, (e.clientY - y0) / scaleNow, false);
-              const up = (e) => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); onSlotDrag(zone.id, (e.clientX - x0) / scaleNow, (e.clientY - y0) / scaleNow, true); };
-              addEventListener('pointermove', move); addEventListener('pointerup', up);
+              // As with a widget: the settings are away until the panel is let go (2026-12-25: they chased it across the screen).
+              let at = [0, 0];
+              follow(event, (dx, dy) => { at = [dx, dy]; latest.current.live.set({ id: `slot:${zone.id}` }); onSlotDrag(zone.id, dx, dy, false); },
+                () => { onSlotDrag(zone.id, ...at, true); latest.current.live.set(null); });
             }}
             onPointerEnter={() => !dragging.current && setHover({ rect: zone, slot: true, id: `slot:${zone.id}` })} onPointerLeave={() => setHover(null)}/>)}
           {widgets.map((widget, i) => {

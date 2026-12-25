@@ -20,6 +20,9 @@ export const D2PFX = Object.freeze({
   owner: 'h6rd / Dota2PornFx'
 });
 export const D2PFX_INDEX = Object.freeze({ mods: `${D2PFX.raw}/assets/data/mods.json`, constants: `${D2PFX.raw}/assets/data/constants.json` });
+// d2pfx's second home for the mods' files (its «mirror»): every file under the same path as in the repository, and
+// since late November 2026 the new mods only there. Pinned like GitHub: <files><revision>/assets/files/…
+export const D2PFX_MIRROR = Object.freeze({ files: 'https://huggingface.co/datasets/hrdq/Dota2PornFx/resolve/', api: 'https://huggingface.co/api/datasets/hrdq/Dota2PornFx' });
 export const d2pfxPath = (value) => encodeURIComponent(value).replace(/%2F/g, '/');
 const path = d2pfxPath;
 // The pictures and videos of the mods (2026-12-25, «картиночки сдохли»): d2pfx no longer serves assets/previews from

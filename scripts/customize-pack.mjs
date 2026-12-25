@@ -23,7 +23,7 @@ export const RUSSIAN_FILE = /^(?:pak0[2-5]_dir\.vpk|resource\/cursor\/[a-z0-9_]+
 export const FONT_FILE = /^[a-z0-9._-]+\.otf$/;
 export const CUSTOMIZE_TEXTS = Object.freeze(['OFL.txt', 'ПРОЧТИ.txt', 'README.txt']);
 // The modules of the page, in its order; the statistics count which of them a file had.
-export const CUSTOMIZE_PARTS = Object.freeze(['bg', 'grid', 'hero', 'loading', 'buttons', 'menuparts', 'hud', 'hudskin', 'hudparts', 'chat', 'cursor', 'click', 'pings', 'deny', 'font', 'texts', 'voice', 'portraits']);
+export const CUSTOMIZE_PARTS = Object.freeze(['bg', 'grid', 'hero', 'loading', 'buttons', 'menuparts', 'hud', 'hudskin', 'hudparts', 'chat', 'cursor', 'click', 'pings', 'deny', 'items', 'font', 'texts', 'voice', 'ranks', 'portraits']);
 // GridStudio's mark (2026-12-24, the owner: «можем ли мы каждый впк как то маркировать и в команде на удаление
 // чтобы показывало что можно удалить по частям»): a small file, first in each of our packs, whose name says which
 // pack it is and what is inside — gridstudio/menu-bg-loading.gsmark. The remove command reads it from the pack's
@@ -32,7 +32,7 @@ export const CUSTOMIZE_PARTS = Object.freeze(['bg', 'grid', 'hero', 'loading', '
 export const PAK_PARTS = Object.freeze({
   menu: Object.freeze(['bg', 'grid', 'hero', 'loading', 'buttons', 'theme', 'widgets', 'meta']),
   match: Object.freeze(['hud', 'chat', 'texts']),
-  d2pfx: Object.freeze(['menuparts', 'hudskin', 'hudparts', 'click', 'pings', 'deny', 'voice']),
+  d2pfx: Object.freeze(['menuparts', 'hudskin', 'hudparts', 'click', 'pings', 'deny', 'voice', 'items', 'ranks']),
   portraits: Object.freeze(['portraits'])
 });
 const MARK_FILE = /^gridstudio\/([a-z0-9]+(?:-[a-z0-9]+)*)\.gsmark$/, MARK_TEXT = 'GridStudio - https://gridstudio.me';

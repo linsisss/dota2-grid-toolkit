@@ -51,8 +51,8 @@ export const LOOK_LIMITS = Object.freeze({
 // The parts of the page (CustomizePage.jsx MODULES), in its order, with their names for «Студия».
 export const LOOK_PARTS = Object.freeze([
   ['bg', 'Фон меню'], ['grid', 'Под сеткой героев'], ['hero', 'За героем'], ['loading', 'Экран загрузки'], ['buttons', 'Кнопки меню'], ['widgets', 'Виджеты'], ['meta', 'Мета героев'], ['menuparts', 'Детали меню'],
-  ['hud', 'Вид HUD'], ['hudskin', 'HUD-скин'], ['hudparts', 'Детали HUD'], ['chat', 'Чат'], ['cursor', 'Курсор'], ['click', 'Клик'], ['pings', 'Пинги'], ['deny', 'Денай'],
-  ['font', 'Шрифт'], ['texts', 'Тексты'], ['portraits', 'Портреты героев'], ['voice', 'Иконка голоса']
+  ['hud', 'Вид HUD'], ['hudskin', 'HUD-скин'], ['hudparts', 'Детали HUD'], ['chat', 'Чат'], ['cursor', 'Курсор'], ['click', 'Клик'], ['pings', 'Пинги'], ['deny', 'Денай'], ['items', 'Иконки предметов'],
+  ['font', 'Шрифт'], ['texts', 'Тексты'], ['portraits', 'Портреты героев'], ['voice', 'Иконка голоса'], ['ranks', 'Медали рангов']
 ].map((part) => Object.freeze(part)));
 export const LOOK_MEDIA_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime', 'font/ttf', 'font/otf', 'application/octet-stream']);
 

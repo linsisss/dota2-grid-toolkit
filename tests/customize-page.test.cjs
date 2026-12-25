@@ -36,7 +36,7 @@ test('the one file: its layout, and only what the site makes passes for the comm
   const { buildVPK } = await import('../scripts/vpk.mjs');
   const { buildZip } = await import('../scripts/zip.mjs');
   const { DOTA_FONT_FILES } = await import('../scripts/dota-font.mjs');
-  assert.equal(CUSTOMIZE_PARTS.length, 18);
+  assert.equal(CUSTOMIZE_PARTS.length, 20);
   assert.deepEqual(customizeEntry('game/dota_russian/pak04_dir.vpk'), { kind: 'russian', path: 'pak04_dir.vpk' }, 'the d2pfx mods');
   assert.deepEqual(customizeEntry('game/dota_russian/pak05_dir.vpk'), { kind: 'russian', path: 'pak05_dir.vpk' }, 'the heroes\' portraits');
   assert.equal(customizeEntry('game/dota_russian/pak06_dir.vpk'), null);

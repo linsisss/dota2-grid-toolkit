@@ -17,7 +17,8 @@ test('shared backgrounds: captcha, ffprobe-checked upload, moderation, gallery, 
   const media = mkdtempSync(join(tmpdir(), 'gridstudio-backgrounds-'));
   const store = new CatalogStore(':memory:', 'test-backgrounds');
   const config = { development: true, origin: 'http://127.0.0.1:4173', salt: 'test-backgrounds', admins: new Set(['1253427']), database: ':memory:', media };
-  const { server, accounts } = createCatalogAPI(config, { store }); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { server, accounts } = createCatalogAPI(config, { store }); server.keepAliveTimeout = 120_000; // webm() blocks this process: on a busy machine longer than Node's 5 s, and the kept connection died under the next request
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => { await new Promise(resolve => server.close(resolve)); store.close(); rmSync(media, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${server.address().port}/api/catalog`;
   let cookie = '';

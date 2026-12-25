@@ -7,35 +7,16 @@
 //   its own picture, borders, corners, shadow; the words' colour, size and shadow.
 import { useEffect, useState } from 'react';
 import { catalog, loadMod } from './d2pfx-pack.js';
-import { decodeDXT5, encodePNG, readVtex } from '../../scripts/dota-vtex.mjs';
+import { vtexPNG } from '../../scripts/vtex-png.mjs';
 import { panoramaSource } from '../../scripts/vpk.mjs';
-import { kv3Decode, readResource } from '../../scripts/panorama-laco.mjs';
 
 const TOPBAR = ['panorama/images/topbar/topbar_home_png.vtex_c', 'panorama/images/topbar/topbar_png.vtex_c', 'panorama/images/topbar/topbar_home_small_png.vtex_c'];
 const PLAY_STYLES = ['panorama/styles/play_button.vcss_c', 'panorama/styles/play.vcss_c'];
 
-// A texture of a mod as a picture's address: a PNG inside (PNG_RGBA8888, PNG_DXT5) as it is; DXT5 decoded, and from YCoCg
-// when the compiler converted it (its edit info says «… YCoCg Conversion»: the sky play button's clouds came out orange without it).
-// The edit info (RED2, KV3 that LZ4 may squeeze: the words are not all in the file as they are) names the conversion.
-function ycocg(bytes) {
-  try {
-    const red2 = readResource(bytes).blocks.find(([name]) => name === 'RED2')?.[1];
-    return !!red2 && JSON.stringify(kv3Decode(red2), (key, value) => (typeof value === 'bigint' ? String(value) : value)).includes('YCoCg Conversion');
-  } catch { return false; }
-}
+// A texture of a mod as a picture's address, or null for a format we do not read (scripts/vtex-png.mjs).
 async function textureURL(bytes) {
-  const v = readVtex(bytes);
-  if (v.format === 16 || v.format === 18) return URL.createObjectURL(new Blob([v.payload], { type: 'image/png' }));
-  if (v.format !== 2) return null;
-  const px = decodeDXT5(v.payload, v.width, v.height);
-  if (ycocg(bytes)) {
-    const c = (x) => Math.max(0, Math.min(255, Math.round(x * 255)));
-    for (let i = 0; i < px.length; i += 4) {
-      const scale = px[i + 2] / 8 + 1, co = (px[i] / 255 - 0.5) / scale, cg = (px[i + 1] / 255 - 0.5) / scale, y = px[i + 3] / 255;
-      px[i] = c(y + co - cg); px[i + 1] = c(y + cg); px[i + 2] = c(y - co - cg); px[i + 3] = 255;
-    }
-  }
-  return URL.createObjectURL(new Blob([await encodePNG(px, v.width, v.height)], { type: 'image/png' }));
+  const png = await vtexPNG(bytes);
+  return png && URL.createObjectURL(new Blob([png], { type: 'image/png' }));
 }
 
 // Panorama's values as CSS: gradient( linear, x1 y1, x2 y2, from( a ), to( b ) ) → linear-gradient; its shadows' «fill» and

@@ -19,19 +19,32 @@ export const SLOTS = () => ({
 });
 
 // The card: where it is (next to `rect` on the screen, else docked at the right), folded or not, away
-// while something is dragged.
+// while something is dragged. What is changed in the card itself (a slider, X and Y) moves the widget, not the
+// card: it would slip away from under the pointer.
 export function InspectorShell({ kind, rect, board, live, folded, onFold, wide, children, head, layoutKey }) {
   const card = useRef(null), dragging = useSyncExternalStore(live.subscribe, live.get);
+  // `held`: the last press or key was in the card; `at`: the layout it was placed for.
+  const held = useRef(false), at = useRef(null);
   const place = () => {
     const node = card.current;
     if (!node) return;
+    // Fades out where it is and comes back at the new place at once, without a flight across the screen.
+    if (dragging) { node.style.transition = 'opacity 200ms ease, transform 200ms ease'; node.classList.toggle('is-docked', !node.style.left); return; }
+    set(node);
+    if (node.style.transition) { void node.offsetWidth; node.style.transition = ''; }
+  };
+  const set = (node) => {
     // Above the shelf while it is open, above the dock otherwise.
     const shelf = document.querySelector('.kz-shelf:not(.is-closed)')?.getBoundingClientRect(), bottom0 = shelf ? shelf.top - 12 : innerHeight - 96, top0 = 68;
     node.style.maxHeight = `${Math.max(180, Math.min(680, bottom0 - top0))}px`;
     const page = rect && board.current?.toPage(rect);
     if (!page) { node.classList.add('is-docked'); node.style.left = ''; node.style.top = ''; return; }
+    const stay = held.current && at.current === layoutKey && !node.classList.contains('is-docked');
+    at.current = layoutKey;
     node.classList.remove('is-docked');
     const width = node.offsetWidth, height = node.offsetHeight, gap = 16;
+    // Kept where it is, only inside the screen as it grows.
+    if (stay) { node.style.top = `${Math.round(Math.max(top0, Math.min(bottom0 - height, parseFloat(node.style.top) || top0)))}px`; return; }
     let left = page.right + gap;
     if (left + width > innerWidth - 12) left = page.left - gap - width;
     if (left < 12) left = innerWidth - width - 16;
@@ -40,7 +53,11 @@ export function InspectorShell({ kind, rect, board, live, folded, onFold, wide, 
   };
   const latest = useRef(place); latest.current = place;
   useLayoutEffect(place);
-  useEffect(() => { const resize = () => latest.current(); addEventListener('resize', resize); return () => removeEventListener('resize', resize); }, []);
+  useEffect(() => {
+    const resize = () => { at.current = null; latest.current(); }, touch = (event) => { held.current = !!card.current?.contains(event.target); };
+    addEventListener('resize', resize); addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true);
+    return () => { removeEventListener('resize', resize); removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); };
+  }, []);
   useEffect(() => { place(); }, [layoutKey]);
   return <aside ref={card} className={`kz-glass kz-insp is-${kind}${wide ? ' is-wide' : ''}${folded ? ' is-folded' : ''}${dragging ? ' is-away' : ''}`} aria-label={t('Свойства')}>
     <header className="kz-insp-head">{head}

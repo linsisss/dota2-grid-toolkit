@@ -33,7 +33,7 @@ export async function screen(ids = [], input = {}, background = null) {
     const mod = m.mods[id];
     if (!mod) continue;
     const xl = ids.includes('larger-minimap') && mod.layersXL;
-    const pair = async (kind, scale) => { const own = (xl ? mod.layersXL : mod.layers)[kind]?.[scale]; return own ? [await layer(m, kind, scale, m.layers[kind][scale].file), await layer(m, kind, scale, own)] : null; };
+    const pair = async (kind, scale) => { const own = (xl ? mod.layersXL : mod.layers)[kind]?.[scale]; return own ? [await layer(m, kind, scale, (m.bases?.[mod.base] || m.layers)[kind][scale].file), await layer(m, kind, scale, own)] : null; };
     const replace = (xl ? mod.replaceXL : mod.replace)?.lower?.[s.lower] || false, replaceTop = mod.replace?.top?.[s.top] || false;
     const textLower = await layer(m, 'textLower', s.lower, m.layers.textLower?.[s.lower]?.file), textTop = await layer(m, 'textTop', s.top, m.layers.textTop?.[s.top]?.file);
     lower = reskinLower(lower, { C: await pair('lowerC', s.lower), F: await pair('lowerF', s.lower) }, { skip, replace, only: mod.section === 'hudparts' && !!mod.replace, text: textLower });

@@ -1,6 +1,6 @@
 // d2pfx HUD skins and HUD parts in our own match preview, as close to Dota as the emulator gets
 // (2026-10-17, the owner: «худы должны накладываться как в доте 1 в 1»):
-//   node scripts/make-d2pfx-hud.mjs --s2v <Source2Viewer-CLI> --playwright <path to the playwright package> [--fonts <dir with Valve's radiancem-*.otf>] [--cache <dir>] [--only id,id]
+//   node scripts/make-d2pfx-hud.mjs --s2v <Source2Viewer-CLI> --playwright <path to the playwright package> [--fonts <dir with Valve's radiancem-*.otf>] [--cache <dir>] [--only id,id] [--chromium <its executable, when Playwright's own is not installed>]
 // 1. Every HUD skin and HUD part of src/customize/d2pfx-mods.json is downloaded at the list's commit and taken
 //    apart: its textures (vtex_c → PNG by Source 2 Viewer), its stylesheets (vcss_c → the source text they
 //    carry) and layouts (vxml_c → XML by Source 2 Viewer).
@@ -27,12 +27,15 @@ import sharp from 'sharp';
 import { createServer } from 'vite';
 import { readVPK, buildVPK, panoramaSource } from './vpk.mjs';
 import { readZip } from './zip.mjs';
+import { vtexPNG } from './vtex-png.mjs';
 import { md5 } from './md5.mjs';
 import { hudRules, HUD_DEFAULTS } from './hud-style.mjs';
 import { d2pfxFixed } from './d2pfx-mods.mjs';
 import { atlasPlate, buildLower, encodeFast, lowerFromAtlas } from './hud-capture/compose.mjs';
 import { layerAt } from './hud-capture/reskin.mjs';
 
+// A small server's memory: no picture cache, one thread.
+sharp.cache(false); sharp.concurrency(1);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => { const at = process.argv.indexOf(name); return at > 0 ? process.argv[at + 1] : null; };
 const s2v = arg('--s2v'), playwrightPath = arg('--playwright'), only = arg('--only'), fontDir = arg('--fonts');
@@ -55,7 +58,9 @@ async function modFiles(mod) {
   const textures = {}, sources = {}, unread = [];
   const work = mkdtempSync(join(tmpdir(), 'd2pfx-hud-'));
   try {
-    const decompile = files.filter((f) => /\.(vtex_c|vxml_c)$/.test(f.path) || (/\.vcss_c$/.test(f.path) && !textOf(f.data)));
+    // Textures by our own reader (the same pixels; the CLI stops at files compiled since autumn 2026), the rest by the CLI.
+    for (const f of files) if (f.path.endsWith('.vtex_c')) { const png = await vtexPNG(f.data).catch(() => null); if (png) textures[f.path.replace(/\.vtex_c$/, '')] = Buffer.from(png); }
+    const decompile = files.filter((f) => (/\.vtex_c$/.test(f.path) && !textures[f.path.replace(/\.vtex_c$/, '')]) || /\.vxml_c$/.test(f.path) || (/\.vcss_c$/.test(f.path) && !textOf(f.data)));
     if (decompile.length) {
       writeFileSync(join(work, 'mod_dir.vpk'), buildVPK(decompile.map((f) => ({ path: f.path, data: f.data })), { md5 }));
       execFileSync(s2v, ['-i', join(work, 'mod_dir.vpk'), '-o', join(work, 'out'), '-d'], { stdio: 'ignore' });
@@ -63,6 +68,7 @@ async function modFiles(mod) {
     for (const f of files) {
       const base = f.path.replace(/_c$/, '').replace(/\.v(css|xml|tex)$/, '');
       if (f.path.endsWith('.vtex_c')) {
+        if (textures[base]) continue;
         const png = join(work, 'out', `${base}.png`);
         if (existsSync(png)) textures[base] = readFileSync(png); else unread.push(f.path);
       } else if (f.path.endsWith('.vcss_c')) {
@@ -102,7 +108,7 @@ async function cut(plate, [x, y, w, h]) {
 const server = await createServer({ root, configFile: join(root, 'vite.config.mjs'), logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false, watch: null } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browser = await chromium.launch();
+const browser = await chromium.launch(arg('--chromium') ? { executablePath: arg('--chromium') } : {});
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 let served = {};
 // Valve's RadianceM (the numbers' font: gold, timers, health) from the game's files, when given (--fonts <dir>
@@ -224,28 +230,51 @@ const rectOf = (layer, scale) => (layer === 'top' || layer === 'textTop' ? topRe
 // Valve's layers lossless; a mod's lossy in colour with its alpha exact (A 0 = «no change» must stay 0).
 const save = (rgba, [, , w, h], file, lossless = true) => sharp(rgba, { raw: { width: w, height: h, channels: 4 } }).webp(lossless ? { lossless: true, exact: true, effort: 6 } : { quality: 90, alphaQuality: 100, effort: 6 }).toFile(join(out, file));
 
+// A layer resampled through its shift map (Registration, below).
+const remap = (rgba, rect, map) => {
+  const [, , rw, rh] = rect, out = Buffer.alloc(rgba.length);
+  for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
+    const p = y * rw + x, sx = x - map[p * 2], sy = y - map[p * 2 + 1];
+    if (sx < 0 || sy < 0 || sx >= rw || sy >= rh) continue;
+    rgba.copy(out, p * 4, (sy * rw + sx) * 4, (sy * rw + sx) * 4 + 4);
+  }
+  return out;
+};
+// With --only, the other mods' layers stay, each with Valve's layers it was compared with (the emulator changes in
+// time, and a difference is only right against the same drawing): the new mods get a set of their own, `base` in
+// hud.json. That set takes minutes and is the same for every mod, so it is kept in the cache: a mod a run then fits
+// a small server's memory (--no-thumbs until the last one; delete the cache folder after changing the emulator).
+const known = only && existsSync(join(out, 'hud.json')) ? JSON.parse(readFileSync(join(out, 'hud.json'), 'utf8')) : null;
+const base0 = known ? `valve-${catalog.commit.slice(0, 8)}` : 'valve', keptDir = join(root, 'node_modules/.cache/d2pfx-hud', base0), keptFile = join(keptDir, 'base.json');
+const cached = known && existsSync(keptFile) && existsSync(join(out, base0)) ? JSON.parse(readFileSync(keptFile, 'utf8')) : null;
+let previews, valve, manifest;
+const shiftMaps = {};
+if (cached) {
+  previews = cached.previews; valve = { rects: cached.rects, layers: {} };
+  for (const key of cached.layers) valve.layers[key] = readFileSync(join(keptDir, `${key.replace('|', '-')}.rgba`));
+  for (const key of cached.shifts) { const data = readFileSync(join(keptDir, `${key.replace('|', '-')}.shift`)); shiftMaps[key] = new Int8Array(data.buffer, data.byteOffset, data.length); }
+  manifest = { ...known, commit: catalog.commit, made: new Date().toISOString().slice(0, 10) };
+} else {
 // Valve first, with the capture's own portrait, minimap and top bar hero (their rectangles from a first layout).
 await scene(null, {});
 const first = (await layout(rulesOf(100, 100))).rects;
 const boxOf = (selector) => page.evaluate((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && r.width ? [r.x, r.y, r.width, r.height] : null; }, selector);
 const [topHero, overInventory, innate] = await Promise.all(['#gs-host #RadiantPlayer0 #HeroImage', '#gs-host pa-dotainventory > img.pa-shot', '#gs-host pa-dotainnateicon img.pa-shot'].map(boxOf));
 // The portrait, the minimap, the icons over the inventory and the innate's icon: the capture's own pixels.
-const previews = { portrait: await cut(lower100.C, first.PortraitContainer), minimap: await cut(lower100.C, first.minimap_block),
+previews = { portrait: await cut(lower100.C, first.PortraitContainer), minimap: await cut(lower100.C, first.minimap_block),
   ...(topHero ? { topbarHero: await cut(top100, topHero) } : {}), ...(overInventory ? { overInventory: await cut(lower100.C, overInventory) } : {}), ...(innate ? { innate: await cut(lower100.C, innate) } : {}) };
-// With --only, the other mods' layers stay (their manifest entries too); without it, everything is made anew.
-const kept = only && existsSync(join(out, 'hud.json')) ? JSON.parse(readFileSync(join(out, 'hud.json'), 'utf8')).mods : {};
-if (only) rmSync(join(out, 'valve'), { recursive: true, force: true }); else rmSync(out, { recursive: true, force: true });
-mkdirSync(join(out, 'valve'), { recursive: true });
-const manifest = { source: catalog.source, commit: catalog.commit, made: new Date().toISOString().slice(0, 10), pairs: PAIRS, layers: {}, panels: {}, mods: { ...kept } };
-const valve = await renders(null, previews);
-manifest.panels = valve.rects;
+rmSync(known ? join(out, base0) : out, { recursive: true, force: true });
+mkdirSync(join(out, base0), { recursive: true });
+manifest = known ? { ...known, commit: catalog.commit, made: new Date().toISOString().slice(0, 10) } : { source: catalog.source, commit: catalog.commit, made: new Date().toISOString().slice(0, 10), pairs: PAIRS, layers: {}, panels: {}, mods: {} };
+valve = await renders(null, previews);
+if (!known) manifest.panels = valve.rects;
 // ---- Registration: the emulator places some panels a few pixels off Dota (its CSS layout is not Panorama's).
 // Each painted panel of E_valve gets the integer shift (±6 px) that fits the capture best (over black and over
 // white, blended in linear light as Dota does, F state); a pixel takes its smallest panel's shift. Valve's and every mod's layers are resampled
 // through that map, so a mod's difference lands where Dota draws the panel. → manifest.registration
 const { buildLower: build } = await import('./hud-capture/compose.mjs');
 const { plates } = await import('./d2pfx-hud-node.mjs');
-const shiftMaps = {}, registration = {};
+const registration = {};
 function fit(plate, rgba, rect, [x0, y0, w0, h0], dx, dy) {
   const [rx, ry, rw, rh] = rect;
   let sum = 0, n = 0;
@@ -278,15 +307,6 @@ function shiftMap(plate, rgba, rect, boxes) {
   }
   return { map, panels };
 }
-const remap = (rgba, rect, map) => {
-  const [, , rw, rh] = rect, out = Buffer.alloc(rgba.length);
-  for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
-    const p = y * rw + x, sx = x - map[p * 2], sy = y - map[p * 2 + 1];
-    if (sx < 0 || sy < 0 || sx >= rw || sy >= rh) continue;
-    rgba.copy(out, p * 4, (sy * rw + sx) * 4, (sy * rw + sx) * 4 + 4);
-  }
-  return out;
-};
 for (const [lower, top] of PAIRS) {
   const p = await plates(lower, top), { F } = build(p.set, {});
   const lowerMap = shiftMap(F, valve.layers[`lowerF|${lower}`], capture.lower[lower].base.rect, valve.boxes[lower]);
@@ -297,11 +317,12 @@ for (const [lower, top] of PAIRS) {
   const summary = (list) => ({ panels: list.length, moved: list.filter((x) => x.shift[0] || x.shift[1]).length, before: +(list.reduce((a, x) => a + x.before, 0) / list.length).toFixed(2), after: +(list.reduce((a, x) => a + x.after, 0) / list.length).toFixed(2) });
   registration[`lower ${lower}`] = summary(lowerMap.panels); registration[`top ${top}`] = summary(topMap.panels);
 }
-manifest.registration = registration;
+if (!known) manifest.registration = registration;
+const baseLayers = known ? ((manifest.bases ||= {})[base0] = {}) : manifest.layers;
 for (const key of Object.keys(valve.layers)) { const [layer, scale] = key.split('|'); valve.layers[key] = remap(valve.layers[key], rectOf(layer, scale), shiftMaps[key]); }
 console.log('registration', JSON.stringify(registration));
 for (const [key, rgba] of Object.entries(valve.layers)) {
-  const [layer, scale] = key.split('|'), file = `valve/${layer}-${scale}.webp`;
+  const [layer, scale] = key.split('|'), file = `${base0}/${layer}-${scale}.webp`;
   // A text layer is kept as a mask: A 255 on a glyph's pixels and one around them.
   if (layer.startsWith('text')) {
     const [, , w, h] = rectOf(layer, scale), on = new Uint8Array(w * h);
@@ -310,16 +331,24 @@ for (const [key, rgba] of Object.entries(valve.layers)) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on[y * w + x]) for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) rgba[(yy * w + xx) * 4 + 3] = 255;
   }
   await save(rgba, rectOf(layer, scale), file);
-  (manifest.layers[layer] ||= {})[scale] = { rect: rectOf(layer, scale), file };
+  (baseLayers[layer] ||= {})[scale] = { rect: rectOf(layer, scale), file };
+}
+if (known) {
+  mkdirSync(keptDir, { recursive: true });
+  for (const [key, rgba] of Object.entries(valve.layers)) writeFileSync(join(keptDir, `${key.replace('|', '-')}.rgba`), rgba);
+  for (const [key, map] of Object.entries(shiftMaps)) writeFileSync(join(keptDir, `${key.replace('|', '-')}.shift`), map);
+  writeFileSync(join(out, 'hud.json'), `${JSON.stringify(manifest)}\n`);
+  writeFileSync(keptFile, JSON.stringify({ previews, rects: valve.rects, layers: Object.keys(valve.layers), shifts: Object.keys(shiftMaps) }));
 }
 console.log('valve: rendered');
+}
 
 // Each mod: only the pixels it changes.
 const mods = Object.values(catalog.mods).filter((mod) => (mod.section === 'hudskin' || mod.section === 'hudparts') && (!only || only.split(',').includes(mod.id)));
 for (const mod of mods) {
   const files = await modFiles(mod);
   files.classes = MOD_CLASSES[mod.id] || [];
-  const entry = { section: mod.section, textures: Object.keys(files.textures).length, sources: Object.keys(files.sources), unread: files.unread, layers: {}, changed: 0 };
+  const entry = { ...(known ? { base: base0 } : {}), section: mod.section, textures: Object.keys(files.textures).length, sources: Object.keys(files.sources), unread: files.unread, layers: {}, changed: 0 };
   manifest.mods[mod.id] = entry;
   if (!entry.textures && !entry.sources.length) { console.log(`${mod.id}: nothing for Panorama`); continue; }
   mkdirSync(join(out, mod.id), { recursive: true });
@@ -373,4 +402,4 @@ writeFileSync(join(out, 'hud.json'), `${JSON.stringify(manifest)}\n`);
 await browser.close();
 await server.close();
 // 4. Thumbnails as the preview draws them (scripts/make-d2pfx-hud-thumbs.mjs).
-await import('./make-d2pfx-hud-thumbs.mjs');
+if (!process.argv.includes('--no-thumbs')) await import('./make-d2pfx-hud-thumbs.mjs');

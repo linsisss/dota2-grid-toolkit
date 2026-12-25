@@ -328,7 +328,7 @@ test('Windows installers: the menu background and the font by a command that dow
   assert.match(script, /\.Length -ne 1234 -or/);
   assert.match(script, new RegExp(`Get-FileHash -LiteralPath \\$file -Algorithm SHA256\\)\\.Hash -ne '${sha256.toUpperCase()}'`));
   assert.match(script, /if \(\$status -eq 404\) \{ throw 'Команда устарела/);
-  assert.match(script, /finally \{ if \(\$pack\) \{ Remove-Item -LiteralPath \$pack/, 'the downloaded file goes');
+  assert.match(script, /finally \{ if \(\$pack\) \{ try \{ \[IO\.File\]::Delete\(\$pack\) \} catch/, 'the downloaded file goes');
   assert.throws(() => backgroundScript({ sha256, size: 1234, url: "https://x/a' ; rm -r ~ ; '" }), 'the address is checked before it goes into the script');
   assert.match(script, /\$ProgressPreference = 'SilentlyContinue'/);
   assert.match(script, /'game\\dota_russian'/);
@@ -396,8 +396,8 @@ test('grid by a PowerShell command: a script in its own scope that downloads the
   assert.match(script, new RegExp(`Invoke-WebRequest -Uri '${url}' -OutFile \\$file -UseBasicParsing`));
   assert.match(script, /\.Length -ne 777 -or/);
   assert.match(script, new RegExp(`Hash -ne '${sha256.toUpperCase()}'`));
-  assert.match(script, /Copy-Item -LiteralPath \$file -Destination \$dest -Force/);
-  assert.match(script, /finally \{ Remove-Item -LiteralPath \$file/);
+  assert.match(script, /\[IO\.File\]::Copy\(\$file, \$dest, \$true\)/);
+  assert.match(script, /finally \{ try \{ \[IO\.File\]::Delete\(\$file\) \} catch/);
   assert.match(script, /remote\\cfg/);
   assert.match(script, /gridstudio-backup/);
   assert.match(script, /irm https:\/\/gridstudio\.me\/api\/catalog\/install\/restore \| iex/, 'it says how to go back');
@@ -504,4 +504,13 @@ test('news cards hide one by one; both hidden is the clean home page of before',
   assert.deepEqual(studioRecipe({ ...recipe, news: { carnival: false, season: true } }).news, { carnival: false, season: true });
   assert.equal('news' in studioRecipe(recipe), false);
   assert.throws(() => studioRecipe({ ...recipe, news: { carnival: 'no', season: true } }));
+});
+
+// A user name in Cyrillic makes %TEMP% a short path (C:\Users\C182~1\…): Windows PowerShell's Remove-Item stops on it even
+// with SilentlyContinue, and an install with fonts broke off half-way (2026-12-25).
+test('no install or removal script touches %TEMP% with PowerShell\'s own file commands', async () => {
+  const source = readFileSync('scripts/installer.mjs', 'utf8');
+  assert.doesNotMatch(source, /(?:Remove|Copy|Move|Get)-Item (?:-LiteralPath|-Path) \$(?:pack|file|cache)\b/);
+  assert.doesNotMatch(source, /(?:Remove|Copy|Move)-Item[^\n;]*env:TEMP/);
+  assert.equal(source.split("[IO.Directory]::Delete((Join-Path $env:TEMP 'fontconfig'), $true) } catch { }").length - 1, 2, 'the font cache, and a failure there stops nothing');
 });

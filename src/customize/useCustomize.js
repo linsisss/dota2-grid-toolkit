@@ -40,10 +40,12 @@ export const MODULES = () => [
   { id: 'click', group: 'match', icon: 'mouse', scene: 'match', title: t('Клик'), d2pfx: true, text: t('Цвет стрелок приказа «идти» — с d2pfx') },
   { id: 'pings', group: 'match', icon: 'flag', scene: 'match', title: t('Пинги'), d2pfx: true, text: t('Значок сигнала на карте — с d2pfx') },
   { id: 'deny', group: 'match', icon: 'swords', scene: 'match', title: t('Денай'), d2pfx: true, text: t('Знак над добитым своим крипом — с d2pfx') },
+  { id: 'items', group: 'match', icon: 'backpack', scene: 'match', title: t('Иконки предметов'), d2pfx: true, text: t('Картинки предметов в инвентаре и магазине — с d2pfx') },
   { id: 'font', group: 'all', icon: 'font', scene: 'font', title: t('Шрифт'), text: t('Любой шрифт с кириллицей в чате и меню') },
   { id: 'texts', group: 'all', icon: 'languages', scene: 'menu', title: t('Тексты'), text: t('Свои названия героев, вкладок и кнопок') },
   { id: 'portraits', group: 'all', icon: 'idCard', scene: 'grid', title: t('Портреты героев'), text: t('Своя картинка или видео вместо портрета героя') },
-  { id: 'voice', group: 'all', icon: 'volume', scene: 'match', title: t('Иконка голоса'), d2pfx: true, text: t('Значок говорящего в голосовом чате — с d2pfx') }
+  { id: 'voice', group: 'all', icon: 'volume', scene: 'match', title: t('Иконка голоса'), d2pfx: true, text: t('Значок говорящего в голосовом чате — с d2pfx') },
+  { id: 'ranks', group: 'all', icon: 'medal', scene: 'menu', title: t('Медали рангов'), d2pfx: true, text: t('Медаль рейтинга в профиле и в матче — с d2pfx') }
 ];
 export const STATE_LABELS = () => ({ changed: t('Своё'), follow: t('Как в меню'), default: t('Как в Dota') });
 // Old addresses open their section (CustomizeApp.jsx reads them): ?tab=font, ?tab=interface (the HUD),
@@ -174,7 +176,7 @@ export function useCustomize({ preset, studioItem, onRemove, replace, notice = n
   const reset = (id) => { if (id === 'menuparts') bg.setTheme(''); return id === 'portraits' ? pt.reset() : id === 'font' ? font.reset() : ['hud', 'chat', 'cursor', 'texts'].includes(id) ? ui.reset(id) : D2PFX_MODULES.includes(id) ? d2.reset(id) : bg.reset(id); };
   // The d2pfx mods the shown scene does not draw (the click plays in the match: DotaCursor.jsx; a HUD skin
   // and HUD parts the emulator can draw are in it: HudCanvas).
-  const unseen = d2.plan.picks.filter((mod) => (scene === 'menu' ? mod.section === 'menuparts' && !d2.menuLook.drawn.includes(mod.id) : scene === 'match' ? !['menuparts', 'click'].includes(mod.section) && !d2.hudMods.includes(mod.id) : false));
+  const unseen = d2.plan.picks.filter((mod) => (scene === 'menu' ? ['menuparts', 'ranks'].includes(mod.section) && !d2.menuLook.drawn.includes(mod.id) : scene === 'match' ? !['menuparts', 'click', 'ranks'].includes(mod.section) && !d2.hudMods.includes(mod.id) : false));
   const encoding = bg.progress !== null;
   return {
     MODS, find, query, open, setOpen, scene, setScene, menuPage, chooseScene, bg, ui, font, d2, pt, looks, undoLook, dropLook,

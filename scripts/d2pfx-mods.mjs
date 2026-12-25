@@ -14,7 +14,7 @@
 // The list is made once by scripts/make-d2pfx-catalog.mjs from d2pfx's index at one commit
 // (src/customize/d2pfx-mods.json: names, pictures, credits, sizes and which paths two choices share) and
 // the files' SHA-256 for the server (server/d2pfx-files.json): the page downloads each mod from GitHub at
-// that very commit, so what it builds is exactly what the server accepts for the PowerShell command.
+// that very commit (the newest ones from d2pfx's Hugging Face at one revision), so what it builds is exactly what the server accepts for the PowerShell command.
 //
 // Two choices may replace the same file (a HUD skin and «Большая миникарта» both bring hud_reborn.vcss_c;
 // a play-panel background and a play button both bring play.vcss_c). Only one file can be in the pack:
@@ -33,26 +33,37 @@ export const D2PFX_FILE = /^(?:panorama\/(?:images|styles|layout)|particles|mate
 // that touch the same files are one slot; slots that only sometimes do are kept apart and resolved by order.
 export const D2PFX_SECTIONS = Object.freeze({
   hudskin: { category: 'huds', slots: { skin: null } },
-  click: { category: 'other', slots: { click: ['Purple Click', 'Blue Click', 'White Click', 'Light Brown Click', 'Sapphire Click', 'Black Click'] } },
+  click: { category: 'other', slots: { click: ['Purple Click', 'Blue Click', 'White Click', 'Light Brown Click', 'Sapphire Click', 'Black Click', 'White Clicks', 'Milky Pink Click'] } },
   pings: { category: 'pings', slots: { ping: null } },
   deny: { category: 'creep-deny', group: 'deny', slots: { deny: ['Tidehunter Deny', 'Spectre Deny|I', 'Spectre Deny|II', 'Drow Ranger Deny|I', 'Drow Ranger Deny|II',
     'Queen of Pain Deny|I', 'Queen of Pain Deny|II', 'Razor Deny|I', 'Razor Deny|II', 'Deny Fall 2021', 'Deny Spring', 'Deny Fall 2022', 'Fuck Deny', 'Soul Deny', 'Huh Deny'] } },
-  hudparts: { category: 'parts', slots: { minimap: ['Grey Minimap', 'Purple Minimap'], minimapSize: ['Larger Minimap'], timer: ['Larger Timer'], scoreboard: ['Bluelock Scoreboard And Shop'] } },
+  hudparts: { category: 'parts', slots: { minimap: ['Grey Minimap', 'Purple Minimap', 'Dark Grey Minimap', 'Black Minimap', 'Winter Minimap', 'Black Realistic Minimap'], minimapSize: ['Larger Minimap'], timer: ['Larger Timer'], scoreboard: ['Bluelock Scoreboard And Shop'] } },
   // 2026-10-31 (the owner: «добавь новые элементы … Top Bar, Search bar, Play Button, а так же Material You
   // interface и Crystal interface»): d2pfx's newer top bars, search bars and play buttons, and its two whole
   // menu restyles in a slot of their own, last, so a chosen part keeps a file it shares with them.
   menuparts: { category: 'parts', slots: { topbar: ['Black Top Bar', 'Windows Xp Top Bar', 'Noir Rose Top Bar', 'Top Bar Pink', 'Red Top Bar', 'Light Blue Top Bar',
     'Orange Top Bar', 'White Top Bar', 'Black Top Bar 2', 'Green Top Bar', 'Purple Top Bar', 'Blue Top Bar', 'Yellow Top Bar'],
-    playbutton: ['Pink Play Button', 'Grey Play Button', 'Play Pinkv2', 'Play Black', 'Play White', 'Play Red', 'Purple Play Button', 'Cursed Play Button', 'Sky Play Button'],
+    playbutton: ['Pink Play Button', 'Grey Play Button', 'Play Pinkv2', 'Play Black', 'Play White', 'Play Red', 'Purple Play Button', 'Cursed Play Button', 'Sky Play Button', 'White Play Button', 'Milky Pink Play Button'],
     playbg: ['Grey Search Bar', 'Kaneki Search Bar', 'Scolopendra Search Bar', 'Sematary Search Bar', 'Hypergamy Search Bar', 'Gotic', 'Tcoaal Search Bar', 'Rose Overcast Search Bar',
       'Cupsize Search Bar', 'Anime Search Bar', 'Xvii Search Bar'],
+    // 2026-12-25: the «searching for a game» look and the «your game is ready» window.
+    finding: ['White Match Finding', 'Milky Pink Match Finding'],
+    accept: ['White Match Accept Popup', 'Crystal Game Accept', 'Milky Pink Match Accept Popup'],
     modes: ['Kaneki Mach', 'Kaneki Mach V1.2', 'Rose Lycoris Mode Cards'],
     theme: ['Material You Interface 0.1', 'Crystal Interface'] } },
-  voice: { category: 'other', slots: { voice: ['Rage Voice Icon'] } }
+  voice: { category: 'other', slots: { voice: ['Rage Voice Icon'] } },
+  // 2026-12-25 (the owner: «добавь медали рангов, добавь иконки предметов»). Item icons: the mods of one item each in a
+  // slot of its own, then the ones of a couple of dozen items, then the whole sets — the earlier slot keeps an
+  // icon two of them bring, so a set can be topped with single icons. `show`: the slots the page puts first.
+  ranks: { category: 'ranks', slots: { medals: null } },
+  items: { category: 'item-icons', show: ['set', 'some'], slots: {
+    radiance: ['Reflow Radiance'], bottle: ['Beer Bottle'], tranquils: ['Whatsapp Tranquill'], sabatons: ['Armlet Fix'], mkb: ['Monkey King Bart'], array: ['Specialists Array Model'],
+    some: ['Arcanas Items', 'Meme Media Items'],
+    set: ['Nyash Items', 'Nyash Items Revived', 'Allstars Items', 'Dark Items', 'Dark Items Updated', 'White Items', 'Purple Icons', 'Old Items'] } }
 });
 export const D2PFX_SECTION_IDS = Object.freeze(Object.keys(D2PFX_SECTIONS));
 // Who keeps a file two choices share: the first section here (then the slots in their order).
-export const D2PFX_PRIORITY = Object.freeze(['hudparts', 'menuparts', 'voice', 'click', 'pings', 'deny', 'hudskin']);
+export const D2PFX_PRIORITY = Object.freeze(['hudparts', 'menuparts', 'voice', 'click', 'pings', 'deny', 'items', 'ranks', 'hudskin']);
 export const d2pfxSlug = (name, style = '') => `${name} ${style}`.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // A choice kept by the page: { [section]: { [slot]: id } } with only ids of the catalog in their own slot.
@@ -97,7 +108,7 @@ export function d2pfxPlan(choice, catalog) {
 //   mod's colour on Valve's gradient: clear over the hero, the mod's #16171dec under the numbers.
 const PORTRAIT_FIX = '/* GridStudio fix: the hero portrait (#stats_container_bg lies over it) */'
   + '.Reborn #stats_container_bg{background-color: gradient( linear, 0% 0%, 100% 0%, from( #16171d00 ), color-stop( .4, #16171d00 ), color-stop( .6, #16171d88 ), color-stop( .7, #16171dc8 ), color-stop( .8, #16171de8 ), to( #16171dec ) );}';
-//   The play panel's stylesheet of six mods (2026-12-24): October's, so Valve's rules for the Dark Carnival event go after it.
+//   The play panel's stylesheet of seven mods (2026-12-24, «White Match Finding» 2026-12-25): October's, so Valve's rules for the Dark Carnival event go after it.
 //   October's own rule for the same section is more exact than Valve's new one and stacked its panels one under another: the
 //   curtain took the whole height and the difficulties went below the edge (the owner's test in Dota, 24 December 2026).
 const PLAY_EVENT_RESET = 'DOTAPlay.Season_Dark_Carnival.SectionVisible_CustomGames #CustomGamesSectionContent{flow-children: none; background-image: none; '
@@ -110,6 +121,7 @@ export const D2PFX_FIXES = Object.freeze({
   'play-black': playEvent(0x316ecc6d, '8553c8a242102fd591f3596298108f539245690e3f6e9c2833485dcec618cbbc'),
   'play-red': playEvent(0xdbe6969b, '4c7f01152c6f0a39c851a074e4ebf6f03fab707890841b13f4720881962322dc'),
   'grey-search-bar': playEvent(0x5ff4d818, '6a52c4b554e2743a954ee60192a129cc5fbf30a2199e5da36f7ad79df0536312'),
+  'white-match-finding': playEvent(0x7c421c45, '67858b9b7d74f4e6729d0a5e85dc48af88334c126c97c64b436518ea78ecf31a'),
   'crystal-interface': playEvent(0x73b99342, '50d90ea4f989c8ef324ea95bd5aed0a38f2cf17095c46f434671ebc6b0307037'),
   'fluttershy-hud': Object.freeze([Object.freeze({
     path: 'panorama/styles/hud/hud_reborn.vcss_c', crc: 0xe5202c05, note: 'портрет героя',

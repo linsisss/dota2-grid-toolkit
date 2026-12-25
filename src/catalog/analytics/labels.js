@@ -4,7 +4,7 @@ export const SOURCE_LABELS = { telegram: 'Telegram', tiktok: 'TikTok', youtube: 
   twitch: 'Twitch', steam: 'Steam', reddit: 'Reddit', bing: 'Bing', duckduckgo: 'DuckDuckGo', other: 'Другой сайт', direct: 'Прямой заход', unknown: 'Неизвестно' };
 export const DEVICE_LABELS = { desktop: 'Компьютер', phone: 'Телефон', tablet: 'Планшет', '': 'Неизвестно' };
 export const CUSTOMIZE_LABELS = { bg: 'Фон меню', grid: 'Под сеткой героев', hero: 'За героем', loading: 'Экран загрузки', buttons: 'Кнопки меню', menuparts: 'Детали меню',
-  hud: 'Вид HUD', hudskin: 'HUD-скин', hudparts: 'Детали HUD', chat: 'Чат', cursor: 'Курсор', click: 'Клик', pings: 'Пинги', deny: 'Денай', font: 'Шрифт', texts: 'Тексты', voice: 'Иконка голоса' };
+  hud: 'Вид HUD', hudskin: 'HUD-скин', hudparts: 'Детали HUD', chat: 'Чат', cursor: 'Курсор', click: 'Клик', pings: 'Пинги', deny: 'Денай', items: 'Иконки предметов', font: 'Шрифт', texts: 'Тексты', voice: 'Иконка голоса', ranks: 'Медали рангов' };
 export const SCENE_LABELS = { menu: 'Главное меню', grid: 'Сетка героев', hero: 'За героем', loading: 'Загрузка', match: 'Матч', font: 'Шрифт' };
 export const TOOL_LABELS = { select: 'Выделение', pencil: 'Кисть', eraser: 'Ластик', lasso: 'Лассо', text: 'Текст', rect: 'Прямоугольник', gradient: 'Градиент', eyedropper: 'Пипетка',
   hand: 'Рука', frame: 'Рамка', line: 'Линия', ellipse: 'Эллипс', fill: 'Заливка' };

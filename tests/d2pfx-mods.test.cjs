@@ -15,18 +15,23 @@ test('the list: every section and slot of the owner\'s list, pinned to one commi
   const catalog = json('src/customize/d2pfx-mods.json'), server = json('server/d2pfx-files.json');
   assert.match(catalog.commit, /^[0-9a-f]{40}$/);
   assert.equal(server.commit, catalog.commit, 'the page and the server know the same files');
+  assert.match(catalog.mirror, /^[0-9a-f]{40}$/, 'd2pfx’s Hugging Face at one revision too');
+  const homes = [`https://raw.githubusercontent.com/h6rd/Dota2PornFxWeb/${catalog.commit}/assets/files/`, `https://huggingface.co/datasets/hrdq/Dota2PornFx/resolve/${catalog.mirror}/assets/files/`];
   assert.deepEqual([...D2PFX_PRIORITY].sort(), Object.keys(D2PFX_SECTIONS).sort());
   const mods = Object.values(catalog.mods), of = (section) => mods.filter((mod) => mod.section === section);
-  assert.equal(of('hudskin').length, 22, 'all HUD skins');
-  assert.equal(of('click').length, 6);
-  assert.equal(of('pings').length, 4, 'all pings');
+  assert.equal(of('hudskin').length, 39, 'all HUD skins (Hud Fernando in two styles)');
+  assert.equal(of('click').length, 8);
+  assert.equal(of('pings').length, 6, 'all pings (Old Ping in two styles)');
+  assert.equal(of('ranks').length, 15, 'all rank medals');
+  assert.equal(of('items').length, 16, 'all item icons');
+  assert.deepEqual(D2PFX_SECTIONS.items.show, ['set', 'some'], 'the page starts with the whole sets, though a single item keeps its file');
   assert.equal(of('deny').length, 15, '11 denies (4Erep left out), four of them in two styles');
-  assert.equal(of('hudparts').length + of('menuparts').length, 42, 'all parts of the list (Material You left out: scripts of its own)');
+  assert.equal(of('hudparts').length + of('menuparts').length, 53, 'all parts of the list (Material You left out: scripts of its own)');
   assert.equal(catalog.mods['material-you-interface-0-1'], undefined);
   assert.deepEqual(of('voice').map((mod) => mod.name), ['Rage Voice Icon']);
   for (const mod of mods) {
     assert.ok(Object.keys(D2PFX_SECTIONS[mod.section].slots).includes(mod.slot), mod.id);
-    assert.ok(mod.file.startsWith(`https://raw.githubusercontent.com/h6rd/Dota2PornFxWeb/${catalog.commit}/assets/files/`), `${mod.id}: fetched at the list's commit`);
+    assert.ok(homes.some((home) => mod.file.startsWith(home)), `${mod.id}: fetched at the list's commit`);
     for (const url of [mod.preview, mod.video].filter(Boolean)) assert.ok(url.startsWith('https://cdn.jsdelivr.net/gh/h6rd/Dota2PornFxWeb@mirror/assets/previews/'), `${mod.id}: d2pfx’s site has no previews since December 2026`);
     assert.ok(mod.page.startsWith('https://h6rd.github.io/Dota2PornFxWeb/?category='), mod.id);
     assert.ok(mod.credits.length && mod.credits.every((credit) => credit.name || credit.url), `${mod.id}: credited`);
@@ -61,6 +66,15 @@ test('two choices with the same files: the higher section keeps them, both are t
   assert.deepEqual(merged.map((file) => [file.path, file.data[0]]), [['panorama/styles/play.vcss_c', 1], ['panorama/styles/dotastyles.vcss_c', 4]]);
   // A saved choice keeps only mods of the list, each in its own slot.
   assert.deepEqual(cleanChoice({ hudskin: { skin: 'black-hud', other: 'x' }, click: { click: 'black-hud' }, deny: { deny: 'gone-deny' }, evil: { a: 'b' } }, catalog), { hudskin: { skin: 'black-hud' } });
+});
+
+test('item icons: a single item over a small set over a whole one', async () => {
+  const { d2pfxPlan } = await import('../scripts/d2pfx-mods.mjs');
+  const catalog = json('src/customize/d2pfx-mods.json');
+  const { picks, conflicts } = d2pfxPlan({ items: { set: 'nyash-items', some: 'arcanas-items', radiance: 'reflow-radiance' }, ranks: { medals: 'winter-medals' } }, catalog);
+  assert.deepEqual(picks.map((mod) => mod.id), ['reflow-radiance', 'arcanas-items', 'nyash-items', 'winter-medals']);
+  assert.deepEqual(conflicts.filter((c) => c.winner.id === 'reflow-radiance').map((c) => c.loser.id).sort(), ['arcanas-items', 'nyash-items']);
+  assert.ok(conflicts.every((c) => c.paths.every((file) => file.startsWith('panorama/images/items/'))), 'medals touch no item');
 });
 
 test('pak04 in the one file: only d2pfx\'s own files, byte for byte, pass for the command', async () => {
@@ -146,11 +160,11 @@ test('Fluttershy Hud: the portrait fix is ASCII, credited on the page, and the s
   const { D2PFX_FIXES, D2PFX_FILE, d2pfxFixNotes } = await import('../scripts/d2pfx-mods.mjs');
   const catalog = json('src/customize/d2pfx-mods.json'), server = json('server/d2pfx-files.json'), en = fs.readFileSync(path.join(root, 'src/i18n/en/customize.js'), 'utf8');
   // Every mod with a whole play.vcss_c of its own gets the Dark Carnival event's rules (2026-12-24).
-  assert.deepEqual(Object.keys(D2PFX_FIXES), ['play-pinkv2', 'play-white', 'play-black', 'play-red', 'grey-search-bar', 'crystal-interface', 'fluttershy-hud']);
-  assert.equal(server.files['panorama/styles/play.vcss_c'].length, 12, 'six mods\' files and the six fixed ones');
+  assert.deepEqual(Object.keys(D2PFX_FIXES), ['play-pinkv2', 'play-white', 'play-black', 'play-red', 'grey-search-bar', 'white-match-finding', 'crystal-interface', 'fluttershy-hud']);
+  assert.equal(server.files['panorama/styles/play.vcss_c'].length, 15, 'eight mods\' files and the seven fixed ones');
   assert.match(D2PFX_FIXES['play-red'][0].append, /\.Season_Dark_Carnival #CustomGamesSectionContent \.DarkCarnivalPlayContents\{/);
   // October's more exact rule for the section stacked its panels: the difficulties went below the edge (the owner's test in Dota).
-  for (const id of ['play-pinkv2', 'play-white', 'play-black', 'play-red', 'grey-search-bar', 'crystal-interface']) {
+  for (const id of ['play-pinkv2', 'play-white', 'play-black', 'play-red', 'grey-search-bar', 'white-match-finding', 'crystal-interface']) {
     assert.match(D2PFX_FIXES[id][0].append, /DOTAPlay\.Season_Dark_Carnival\.SectionVisible_CustomGames #CustomGamesSectionContent\{flow-children: none; background-image: none;[^}]*\}$/);
   }
   for (const [id, fixes] of Object.entries(D2PFX_FIXES)) {

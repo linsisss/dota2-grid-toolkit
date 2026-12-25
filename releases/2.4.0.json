@@ -1,0 +1,33 @@
+{
+  "version": "2.4.0",
+  "date": "2026-12-25",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.4.0",
+  "sections": [
+    {
+      "title": "Оформление Dota",
+      "changes": [
+        { "text": "Новый раздел «Медали рангов»: 15 наборов" },
+        { "text": "Новый раздел «Иконки предметов»: 10 наборов и отдельные предметы" },
+        { "text": "17 HUD-скинов, 4 миникарты, 2 клика и 2 набора пингов" },
+        { "text": "Поиск игры, окно «Игра готова» и ещё две кнопки «Играть»" },
+        { "text": "Установка больше не обрывается, если имя пользователя в Windows на русском" },
+        { "text": "Окно настроек не прыгает, когда двигаешь чат, друзей или новости" }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Dota look",
+        "changes": [
+          { "text": "New section “Rank medals”: 15 sets" },
+          { "text": "New section “Item icons”: 10 sets and single items" },
+          { "text": "17 HUD skins, 4 minimaps, 2 clicks and 2 ping sets" },
+          { "text": "Match search, the “Your game is ready” window and two more Play buttons" },
+          { "text": "The install no longer stops when the Windows user name is in Cyrillic" },
+          { "text": "The settings window no longer jumps while you move the chat, friends or news" }
+        ]
+      }
+    ]
+  }
+}

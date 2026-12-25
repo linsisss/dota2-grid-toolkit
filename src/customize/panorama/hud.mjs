@@ -71,6 +71,9 @@ export function hudScene({ sources, asset, t = (s) => s, chat = [], fonts = '', 
   function fill(el, node, api) {
     const id = el.id;
     if (HIDDEN.has(id)) el.classList.add('Hidden');
+    // The bars take their width from the panel, never from what is inside: some d2pfx skins put a 1200-px moving ribbon in
+    // them (Emerald, Christmas Winter), which Dota cuts at the bar and which stretched the whole panel here.
+    if (id === 'HealthContainer' || id === 'ManaContainer') el.style.contain = 'inline-size';
     for (const key of [node.type, id]) if (STATES[key]) el.classList.add(...STATES[key].split(' ').filter((name) => !capture || name !== 'AltPressed'));
     // Attribute points taken: none at level 1 (C++ opens the ring's slice per point).
     if (id === 'AttributePips') el.style.clipPath = 'inset(50%)';

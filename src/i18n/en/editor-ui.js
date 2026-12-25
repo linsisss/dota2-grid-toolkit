@@ -647,7 +647,7 @@ export default {
   'Не удалось сохранить оформление в браузере.': 'Couldn’t save the customization in the browser.',
   'Фон меню': 'Menu background', 'Под сеткой героев': 'Under the hero grid', 'За героем': 'Behind the hero', 'Экран загрузки': 'Loading screen', 'Кнопки меню': 'Menu buttons',
   'Детали меню': 'Menu details', 'Вид HUD': 'HUD look', 'HUD-скин': 'HUD skin', 'Детали HUD': 'HUD details', 'Чат': 'Chat', 'Курсор': 'Cursor', 'Клик': 'Click',
-  'Пинги': 'Pings', 'Денай': 'Deny', 'Шрифт': 'Font', 'Тексты': 'Texts', 'Иконка голоса': 'Voice icon', 'Портреты героев': 'Hero portraits',
+  'Пинги': 'Pings', 'Денай': 'Deny', 'Иконки предметов': 'Item icons', 'Медали рангов': 'Rank medals', 'Шрифт': 'Font', 'Тексты': 'Texts', 'Иконка голоса': 'Voice icon', 'Портреты героев': 'Hero portraits',
   // «Мои герои» (src/MyHeroesDialog.jsx): a grid from a Steam profile.
   'Мои герои': 'My heroes',
   'Из профиля Steam · STRATZ': 'From a Steam profile · STRATZ',

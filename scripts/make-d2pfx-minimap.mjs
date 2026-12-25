@@ -5,46 +5,41 @@
 // The captured minimap cannot be refitted either: the capture is a hero-demo session, whose minimap is that map's
 // own picture with its fog — Valve's overview of the main map does not match it (checked: per-channel fit of
 // dota_tga_d8178876 to the capture leaves a median error of 0.19 in linear light — it is another picture).
+// Since 2026-12-25 two mods («Winter Minimap», «Black Realistic Minimap») replace the NORMAL minimap's picture instead
+// (dota_tga_*.vtex_c): theirs is drawn the same way, and `simplified` is not set.
 // So the preview shows what the mod changes: the simplified minimap of the main map, Valve's picture replaced by the
 // mod's, drawn over #minimap_block (the minimap's own box at each scale), without the demo's icons.
-//   node scripts/make-d2pfx-minimap.mjs --s2v <Source2Viewer-CLI> [--cache <dir>]
+//   node scripts/make-d2pfx-minimap.mjs [--cache <dir>]
 // → assets/d2pfx-hud/<mod>/lowerF|lowerC-<scale>.webp in the layers' format (reskin.mjs), hud.json updated.
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { readVPK, buildVPK } from './vpk.mjs';
+import { readVPK } from './vpk.mjs';
+import { vtexPNG } from './vtex-png.mjs';
 import { readZip } from './zip.mjs';
-import { md5 } from './md5.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name) => { const at = process.argv.indexOf(name); return at > 0 ? process.argv[at + 1] : null; };
-const s2v = arg('--s2v'), cache = arg('--cache') || join(root, 'node_modules/.cache/d2pfx');
-if (!s2v) throw new Error('--s2v <Source2Viewer-CLI>');
+const cache = arg('--cache') || join(root, 'node_modules/.cache/d2pfx');
 const out = join(root, 'assets/d2pfx-hud'), manifestFile = join(out, 'hud.json');
 const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')), catalog = JSON.parse(readFileSync(join(root, 'src/customize/d2pfx-mods.json'), 'utf8'));
 
-// The mod's simplified overview as PNG bytes.
-async function simplified(mod) {
+// The mod's overview as PNG bytes, and whether it is the simplified one.
+const OVERVIEW = /^materials\/overviews\/dota_(minimal_psd|tga)_[0-9a-f]+\.vtex_c$/;
+async function overview(mod) {
   const file = join(cache, catalog.commit, createHash('sha1').update(mod.file).digest('hex'));
   let bytes = existsSync(file) ? new Uint8Array(readFileSync(file)) : new Uint8Array(await (await fetch(mod.file)).arrayBuffer());
   if (mod.inner) bytes = (await readZip(bytes, { want: (name) => name === mod.inner, limit: 300_000_000 })).find((entry) => entry.name === mod.inner).data;
-  const f = readVPK(bytes).files.find((x) => /^materials\/overviews\/dota_minimal_psd_[0-9a-f]+\.vtex_c$/.test(x.path));
-  const work = mkdtempSync(join(tmpdir(), 'd2pfx-mm-'));
-  try {
-    writeFileSync(join(work, 'm_dir.vpk'), buildVPK([{ path: f.path, data: f.data }], { md5 }));
-    execFileSync(s2v, ['-i', join(work, 'm_dir.vpk'), '-o', join(work, 'out'), '-d'], { stdio: 'ignore' });
-    return readFileSync(join(work, 'out', f.path.replace(/\.vtex_c$/, '.png')));
-  } finally { rmSync(work, { recursive: true, force: true }); }
+  const f = readVPK(bytes).files.find((x) => OVERVIEW.test(x.path));
+  return { png: Buffer.from(await vtexPNG(f.data)), simplified: OVERVIEW.exec(f.path)[1] !== 'tga' };
 }
 
-const mods = Object.values(catalog.mods).filter((mod) => /^(grey|purple)-minimap$/.test(mod.id));
+const mods = Object.values(catalog.mods).filter((mod) => mod.section === 'hudparts' && mod.slot === 'minimap');
 for (const mod of mods) {
-  const png = await simplified(mod), entry = manifest.mods[mod.id] ||= { section: mod.section, textures: 1, sources: [], unread: [] };
-  entry.layers = {}; entry.changed = 0; entry.simplified = true; delete entry.replace; delete entry.moves;
+  const { png, simplified } = await overview(mod), entry = manifest.mods[mod.id] ||= { section: mod.section, textures: 1, sources: [], unread: [] };
+  entry.layers = {}; entry.changed = 0; entry.simplified = simplified; delete entry.replace; delete entry.moves;
   rmSync(join(out, mod.id), { recursive: true, force: true }); mkdirSync(join(out, mod.id), { recursive: true });
   // Two boxes per scale: the normal minimap and the extra-large one (with «Larger Minimap»: 400 px at 100 %, at the
   // bottom-left like the normal one; the page takes the «xl» layers when both mods are chosen).

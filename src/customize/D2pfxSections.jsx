@@ -21,8 +21,11 @@ const ClickThumb = lazy(() => import('./D2pfxClick.jsx').then((module) => ({ def
 export const D2PFX_MODULES = D2PFX_SECTION_IDS;
 const SLOT_TITLES = () => ({ skin: t('Скин'), click: t('Цвет клика'), ping: t('Пинг'), deny: t('Денай'), voice: t('Иконка'),
   minimap: t('Миникарта: цвет'), minimapSize: t('Миникарта: размер'), timer: t('Таймер'), scoreboard: t('Таблица счёта и магазин'),
-  topbar: t('Верхняя панель'), playbutton: t('Кнопка «Играть»'), playbg: t('Фон панели поиска игры'), modes: t('Карточки режимов'), theme: t('Всё меню целиком') });
-export const SECTION_TITLES = () => ({ hudskin: t('HUD-скин'), hudparts: t('Детали HUD'), click: t('Клик'), pings: t('Пинги'), deny: t('Денай'), menuparts: t('Детали меню'), voice: t('Иконка голоса') });
+  topbar: t('Верхняя панель'), playbutton: t('Кнопка «Играть»'), playbg: t('Фон панели поиска игры'), modes: t('Карточки режимов'), theme: t('Всё меню целиком'),
+  finding: t('Поиск игры'), accept: t('Окно «Игра готова»'), medals: t('Медали'), set: t('Все предметы'), some: t('Часть предметов'),
+  // The items' own names, as Dota writes them in every language.
+  radiance: 'Radiance', bottle: 'Bottle', tranquils: 'Tranquil Boots', sabatons: 'Sabatons of Mordiggian', mkb: 'Monkey King Bar', array: 'Specialist’s Array' });
+export const SECTION_TITLES = () => ({ hudskin: t('HUD-скин'), hudparts: t('Детали HUD'), click: t('Клик'), pings: t('Пинги'), deny: t('Денай'), menuparts: t('Детали меню'), voice: t('Иконка голоса'), ranks: t('Медали рангов'), items: t('Иконки предметов') });
 const NOTES = () => ({
   hudskin: t('HUD-скины взяты с {site}. Все работы принадлежат их авторам — автор указан у каждого скина.'),
   hudparts: t('Детали HUD взяты с {site}. Все работы принадлежат их авторам — автор указан у каждой.'),
@@ -30,16 +33,20 @@ const NOTES = () => ({
   click: t('Клики взяты с {site}. Все работы принадлежат их авторам — автор указан у каждого.'),
   pings: t('Пинги взяты с {site}. Все работы принадлежат их авторам — автор указан у каждого.'),
   deny: t('Денаи взяты с {site}. Все работы принадлежат их авторам — автор указан у каждого.'),
-  voice: t('Иконка взята с {site}. Все работы принадлежат их авторам.')
+  voice: t('Иконка взята с {site}. Все работы принадлежат их авторам.'),
+  ranks: t('Медали взяты с {site}. Все работы принадлежат их авторам — автор указан у каждой.'),
+  items: t('Иконки взяты с {site}. Все работы принадлежат их авторам — автор указан у каждой.')
 });
 const HINTS = () => ({
   hudskin: t('Скин рисуется прямо в превью матча: эмулятор Panorama раскладывает HUD с файлами Valve и с файлами скина, и разница ложится на снятый HUD Dota — портрет, иконки и цифры остаются игровыми. «Вид HUD» (подложки, оттенок, размер) работает и поверх скина.'),
   hudparts: t('Миникарта, таймер, таблица счёта и магазин — по отдельности, поверх HUD-скина или без него.'),
-  menuparts: t('Верхняя панель, фон панели поиска игры, кнопка «Играть» и карточки режимов в главном меню.'),
+  menuparts: t('Верхняя панель, кнопка «Играть», поиск игры, окно «Игра готова» и карточки режимов в главном меню.'),
   click: t('Правый клик по земле в превью матча — тот же клик: частицы мода разобраны из его файлов и играют здесь так, как их считает Dota.'),
   pings: t('Значок и вспышка, когда отмечаешь место на карте (Alt + клик).'),
   deny: t('Знак над своим крипом, когда добиваешь его (денай).'),
-  voice: t('Значок у того, кто говорит в голосовом чате.')
+  voice: t('Значок у того, кто говорит в голосовом чате.'),
+  ranks: t('Медаль рейтинга: в профиле, на карточках и на экране загрузки матча. Меняется только у тебя, другие видят обычную.'),
+  items: t('Выбери набор и, если хочется, добавь к нему отдельные предметы: они лягут поверх набора. Остальные предметы останутся как в Dota.')
 });
 const quote = (text) => (lang === 'en' ? `“${text}”` : `«${text}»`);
 const labelOf = (mod) => (mod.style ? `${mod.name} ${mod.style}` : mod.name);
@@ -166,7 +173,8 @@ function Chosen({ mod, d2, section }) {
       <small>{t('Файлов: {count}', { count: mod.count })} · {sizeText(mod.bytes)} · <a href={mod.page} target="_blank" rel="noopener noreferrer">{t('мод на d2pfx')}</a>{mod.youtube && <> · <a href={mod.youtube} target="_blank" rel="noopener noreferrer">{t('видео')}</a></>}</small>
       {render === 'drawn' && <small className="d2-ok"><Icon name="check" size={13}/>{t('В превью матча слева: его текстуры, стили и разметку раскладывает эмулятор Panorama, а на снятый HUD Dota переносится только то, что мод меняет.')} <button type="button" className="d2-link" onClick={() => setZoom(true)}>{mod.video ? t('видео d2pfx') : t('картинка d2pfx')}</button></small>}
       {render === 'none' && <small className="d2-warn">{mod.section === 'hudparts' && /minimap/.test(mod.id) ? t('Цвет миникарты рисует сам движок Dota, не интерфейс — в превью его нет, поэтому здесь картинка d2pfx.') : mod.section === 'hudparts' ? t('Таблица счёта и магазин в превью закрыты — поэтому здесь картинка d2pfx.') : t('Этот мод в превью не нарисовать — поэтому здесь картинка d2pfx.')}</small>}
-      {/^(grey|purple)-minimap$/.test(mod.id) && <small className="d2-warn">{t('Меняет упрощённую миникарту: работает с настройкой Dota «Упрощённая миникарта». Превью показывает её картинку на основной карте, без значков (миникарта в снятом HUD — карта демо-режима).')}</small>}
+      {/^(grey|purple|dark-grey|black)-minimap$/.test(mod.id) && <small className="d2-warn">{t('Меняет упрощённую миникарту: работает с настройкой Dota «Упрощённая миникарта». Превью показывает её картинку на основной карте, без значков (миникарта в снятом HUD — карта демо-режима).')}</small>}
+      {/^(winter|black-realistic)-minimap$/.test(mod.id) && <small className="d2-warn">{t('Меняет обычную миникарту, не упрощённую. Превью показывает её картинку на основной карте, без значков.')}</small>}
       {mod.id === 'larger-minimap' && <small className="d2-warn">{t('Работает только с настройкой Dota «Очень большая миникарта» — превью показывает её включённой.')}</small>}
       {(mod.restyle || mod.layout) && <small className="d2-warn">{mod.layout ? t('Заменяет разметку и стили HUD Dota целиком.') : t('Заменяет стили Dota целиком.')} {t('После крупного обновления Dota вид может съехать — тогда сбрось или собери файл заново, когда мод обновят на d2pfx.')}</small>}
       {lost.map((c) => <small key={c.winner.id} className="d2-clash" role="note"><Icon name="alert" size={13}/><span>{rich(t('Файлов, общих с {them}: {count}. Из двух файлов в игре может быть только один — в сборку идут файлы {them}, остальное от «{name}» остаётся.'), { them: <b>{quote(c.winner.label)}{where(c.winner)}</b>, count: c.paths.length, name: mod.label })}</span></small>)}
@@ -213,7 +221,7 @@ function ThemeChosen({ theme, d2 }) {
 }
 
 export function D2pfxFields({ d2, section, theme = null }) {
-  const [about, setAbout] = useState(false), def = D2PFX_SECTIONS[section], slots = Object.keys(def.slots), many = slots.length > 1;
+  const [about, setAbout] = useState(false), def = D2PFX_SECTIONS[section], slots = [...new Set([...(def.show || []), ...Object.keys(def.slots)])], many = slots.length > 1;
   return <>
     <D2pfxNote text={NOTES()[section]} href={`https://h6rd.github.io/Dota2PornFxWeb/?category=${def.category}`} onMore={() => setAbout(true)}/>
     {section === 'click' && <div className="d2-click"><Suspense fallback={<span className="d2-click-scene"/>}><D2pfxClick skin={d2.clickKey}/></Suspense>

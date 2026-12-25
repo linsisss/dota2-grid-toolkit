@@ -73,7 +73,7 @@ const TEXTS = {
       fontsByHand: 'Если менял шрифт руками: Steam -> Dota 2 -> «Свойства» -> «Установленные файлы» -> «Проверить целостность файлов игры».',
       paks: { menu: 'Меню', match: 'Матч и тексты', d2pfx: 'Моды d2pfx', portraits: 'Портреты героев', cursor: 'Курсор', font: 'Шрифт' },
       parts: { bg: 'фон меню', grid: 'фон под сеткой героев', hero: 'фон за героем', loading: 'экран загрузки', buttons: 'кнопки меню', theme: 'тема меню', widgets: 'виджеты', meta: 'мета героев',
-        hud: 'вид HUD', chat: 'чат', texts: 'тексты', menuparts: 'детали меню', hudskin: 'HUD-скин', hudparts: 'детали HUD', click: 'клик', pings: 'пинги', deny: 'денай', voice: 'иконка голоса' },
+        hud: 'вид HUD', chat: 'чат', texts: 'тексты', menuparts: 'детали меню', hudskin: 'HUD-скин', hudparts: 'детали HUD', click: 'клик', pings: 'пинги', deny: 'денай', voice: 'иконка голоса', items: 'иконки предметов', ranks: 'медали рангов' },
       foreign: 'В dota_russian есть ещё моды не от GridStudio: ',
       foreignHow: 'Dota смешивает их с этой сборкой: если HUD выглядит сломанным или меню тормозит, убери эти файлы (например, pak10 от Dota2PornFX) или выбери такие моды на сайте GridStudio.'
     }
@@ -136,7 +136,7 @@ const TEXTS = {
       fontsByHand: 'If you changed the font by hand: Steam -> Dota 2 -> Properties -> Installed Files -> Verify integrity of game files.',
       paks: { menu: 'Menu', match: 'Match and texts', d2pfx: 'd2pfx mods', portraits: 'Hero portraits', cursor: 'Cursor', font: 'Font' },
       parts: { bg: 'menu background', grid: 'background under the hero grid', hero: 'background behind the hero', loading: 'loading screen', buttons: 'menu buttons', theme: 'menu theme', widgets: 'widgets', meta: 'hero meta',
-        hud: 'HUD look', chat: 'chat', texts: 'texts', menuparts: 'menu details', hudskin: 'HUD skin', hudparts: 'HUD details', click: 'click', pings: 'pings', deny: 'deny', voice: 'voice icon' },
+        hud: 'HUD look', chat: 'chat', texts: 'texts', menuparts: 'menu details', hudskin: 'HUD skin', hudparts: 'HUD details', click: 'click', pings: 'pings', deny: 'deny', voice: 'voice icon', items: 'item icons', ranks: 'rank medals' },
       foreign: 'There are other mods in dota_russian, not from GridStudio: ',
       foreignHow: 'Dota mixes them with this build: if the HUD looks broken or the menu lags, take these files away (for example pak10 from Dota2PornFX) or pick such mods on the GridStudio site.'
     }
@@ -315,12 +315,12 @@ Start-Grid {
       Copy-Item -LiteralPath $dest -Destination $copy -Force
       Write-Host (${quote(g.kept)} + $copy)
     }
-    Copy-Item -LiteralPath $file -Destination $dest -Force
+    [IO.File]::Copy($file, $dest, $true)
     Write-Host (${quote(g.done)} + $dest) -ForegroundColor Green
     Send-Report 'ok'
     Write-Host ''
     Write-Host ${quote(g.after)}
-${restore ? `    Write-Host (${quote(g.back)} + ${quote(installCommand(restore))})\n` : ''}  } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+${restore ? `    Write-Host (${quote(g.back)} + ${quote(installCommand(restore))})\n` : ''}  } finally { try { [IO.File]::Delete($file) } catch { } }
 }`);
 }
 // Puts the newest copy back (and drops it: the next run goes one copy further back).
@@ -356,19 +356,22 @@ export const PACK_NAME = (sha256) => `gridstudio-background-${sha256.slice(0, 8)
 // The pack the page uploaded with the command, downloaded into %TEMP%; it counts only with the size and
 // SHA-256 the address carries. A gone one (404) means an out-of-date command. Defines Get-Pack, which
 // returns the file's path.
+// Everything in %TEMP% is done with .NET, not with Remove-Item or Copy-Item: a user name in Cyrillic makes it a short
+// path (C:\Users\C182~1\…), and Windows PowerShell's Remove-Item stops on one («Объект по указанному пути … не
+// существует») even with SilentlyContinue: the install broke off half-way (2026-12-25).
 const DOWNLOAD = ({ sha256, size, url, ext }, x) => String.raw`function Get-Pack {
   $file = Join-Path ([IO.Path]::GetTempPath()) ('gridstudio-' + [guid]::NewGuid().ToString('N') + '.${ext}')
   Write-Host ${quote(x.downloading)}
   try { Invoke-WebRequest -Uri '${url}' -OutFile $file -UseBasicParsing }
   catch {
-    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    try { [IO.File]::Delete($file) } catch { }
     $status = 0
     if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
     if ($status -eq 404) { throw ${quote(x.expired)} }
     throw ${quote(x.offline)}
   }
-  if ((Get-Item -LiteralPath $file).Length -ne ${size} -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '${sha256.toUpperCase()}') {
-    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+  if ((New-Object IO.FileInfo $file).Length -ne ${size} -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne '${sha256.toUpperCase()}') {
+    try { [IO.File]::Delete($file) } catch { }
     throw ${quote(x.broken)}
   }
   return $file
@@ -408,7 +411,7 @@ ${AUDIO(b)}
   $backup = $dest + '.gridstudio-backup'
   New-Item -ItemType Directory -Force -Path $target | Out-Null
   if ((Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $dest -Destination $backup -Force; Write-Host (${quote(b.kept[0])} + 'pak02_dir.vpk' + ${quote(b.kept[1])}) }
-  Copy-Item -LiteralPath $pack -Destination $dest -Force
+  [IO.File]::Copy($pack, $dest, $true)
   Write-Host (${quote(b.done)} + $dest) -ForegroundColor Green
   Send-Report 'ok'
   Set-RussianAudio
@@ -419,7 +422,7 @@ ${remove ? `  Write-Host (${quote(b.back)} + ${quote(installCommand(remove))})\n
   Send-Report 'fail' $step
   Write-Host ''
   Write-Host (${quote(m.error)} + $_.Exception.Message) -ForegroundColor Red
-} finally { if ($pack) { Remove-Item -LiteralPath $pack -Force -ErrorAction SilentlyContinue } }`);
+} finally { if ($pack) { try { [IO.File]::Delete($pack) } catch { } } }`);
 }
 // Takes the background away: the file goes, the one it replaced and the audio language come back.
 export function backgroundRemoveScript(language = lang, report = null) {
@@ -455,7 +458,7 @@ ${AUDIO(b)}
 // panorama/fonts/gridstudio-backup once (a second install keeps the first backup). Then fontconfig's
 // cache in %TEMP% goes, or it would keep the old fonts (the game rebuilds it).
 export const FONT_NAME = (sha256) => `gridstudio-font-${sha256.slice(0, 8)}.zip`;
-const FONT_CACHE = String.raw`  if ($env:TEMP) { $cache = Join-Path $env:TEMP 'fontconfig'; if (Test-Path -LiteralPath $cache) { Remove-Item -LiteralPath $cache -Recurse -Force -ErrorAction SilentlyContinue } }`;
+const FONT_CACHE = String.raw`  if ($env:TEMP) { try { [IO.Directory]::Delete((Join-Path $env:TEMP 'fontconfig'), $true) } catch { } }`;
 // `url`: where the uploaded archive is (…/api/catalog/install/file/font-<sha256>).
 export function fontScript({ sha256, size, url }, { remove = '', language = lang, report = null } = {}) {
   if (!validDownload(sha256, size, url)) throw new Error('Unknown font archive.');
@@ -496,7 +499,7 @@ ${remove ? `  Write-Host (${quote(f.back)} + ${quote(installCommand(remove))})\n
   Send-Report 'fail' $step
   Write-Host ''
   Write-Host (${quote(m.error)} + $_.Exception.Message) -ForegroundColor Red
-} finally { if ($pack) { Remove-Item -LiteralPath $pack -Force -ErrorAction SilentlyContinue } }`);
+} finally { if ($pack) { try { [IO.File]::Delete($pack) } catch { } } }`);
 }
 // Puts the game's fonts back from the backup and drops it.
 export function fontRemoveScript(language = lang, report = null) {
@@ -565,7 +568,7 @@ const CUSTOMIZE_COMMON = (a) => String.raw`
   function Restore-Fonts([string[]]$keep) {
     if (-not (Test-Path -LiteralPath $fontBackup)) { return }
     Get-ChildItem -LiteralPath $fontBackup -File | Where-Object { $keep -notcontains $_.Name } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $fonts $_.Name) -Force }
-    if ($env:TEMP) { $cache = Join-Path $env:TEMP 'fontconfig'; if (Test-Path -LiteralPath $cache) { Remove-Item -LiteralPath $cache -Recurse -Force -ErrorAction SilentlyContinue } }
+    if ($env:TEMP) { try { [IO.Directory]::Delete((Join-Path $env:TEMP 'fontconfig'), $true) } catch { } }
   }`;
 // Other mods in dota_russian (2026-10-22, «худ Флаттершай … в доте багнутый худ»): Dota reads every pakNN_dir.vpk
 // there, and a pack of another site (Dota2PornFX's VPKMerge pak10, Dota 2 Mod Manager) mixes its files with ours —
@@ -645,7 +648,7 @@ ${remove ? `  Write-Host (${quote(a.back)} + ${quote(installCommand(remove))})\n
   Send-Report 'fail' $step
   Write-Host ''
   Write-Host (${quote(m.error)} + $_.Exception.Message) -ForegroundColor Red
-} finally { if ($pack) { Remove-Item -LiteralPath $pack -Force -ErrorAction SilentlyContinue } }`);
+} finally { if ($pack) { try { [IO.File]::Delete($pack) } catch { } } }`);
 }
 // Takes the build away, whole or by parts (2026-12-24, the owner: «показывало что можно удалить (по частям), например
 // курсор отдельно»): what lies in Dota from GridStudio is listed with numbers — each pack with what its mark says is

@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://gridstudio.me"><img src="https://img.shields.io/badge/%D0%A1%D0%B0%D0%B9%D1%82-gridstudio.me-8b5cf6?style=flat&logo=googlechrome&logoColor=white" alt="Сайт: gridstudio.me" /></a>
-  <a href="https://t.me/+VcbLXeqh4EhiMWJi"><img src="https://img.shields.io/badge/Telegram-%D0%A7%D0%B0%D1%82-26a5e4?style=flat&logo=telegram&logoColor=white" alt="Telegram: чат пользователей" /></a>
+  <a href="https://t.me/+6sfB-EczB8xhM2Vi"><img src="https://img.shields.io/badge/Telegram-%D0%A7%D0%B0%D1%82-26a5e4?style=flat&logo=telegram&logoColor=white" alt="Telegram: чат пользователей" /></a>
   <a href="https://t.me/linsissya"><img src="https://img.shields.io/badge/Telegram-%D0%9D%D0%BE%D0%B2%D0%BE%D1%81%D1%82%D0%B8-26a5e4?style=flat&logo=telegram&logoColor=white" alt="Telegram: новости" /></a>
   <a href="https://www.donationalerts.com/r/linsiss"><img src="https://img.shields.io/badge/%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C-%D0%94%D0%BE%D0%BD%D0%B0%D1%82-f78fb3?style=flat&logo=githubsponsors&logoColor=white" alt="Поддержать разработку" /></a>
 </p>
@@ -37,7 +37,7 @@
 - **Профиль автора.** Ник, аватарка, описание и значки, все работы и сколько лайков они собрали. На автора можно подписаться — бот пришлёт его новые сетки. «Понравилось» собирает всё с твоим лайком в одном месте.
 - **Читай и пиши гайды.** [Гайды](https://gridstudio.me/guides) — как оформить профиль, минипрофиль и не только, с картинками, видео и файлами. Писать можно после входа через Telegram, каждый гайд проверяет модератор; под гайдами — лайки и комментарии.
 - **Разберёшься за минуту.** При первом открытии редактор показывает, где что; пройти обучение ещё раз — «Помощь» → «Обучение». Сайт есть на русском и английском.
-- **Нашёл баг или есть идея?** Пиши в [чат пользователей](https://t.me/+VcbLXeqh4EhiMWJi), новости — в [канале](https://t.me/linsissya). На сайте это «Чат и новости» в шапке; «Сообщить о баге» сразу копирует справку для разработчиков (версия, браузер, страница, последние сбои).
+- **Нашёл баг или есть идея?** Пиши в [чат пользователей](https://t.me/+6sfB-EczB8xhM2Vi), новости — в [канале](https://t.me/linsissya). На сайте это «Чат и новости» в шапке; «Сообщить о баге» сразу копирует справку для разработчиков (версия, браузер, страница, последние сбои).
 
 <table>
   <tr>

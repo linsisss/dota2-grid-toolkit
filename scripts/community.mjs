@@ -7,7 +7,7 @@ import { APP_VERSION } from './version.mjs';
 import { lang, t } from './i18n.mjs';
 
 export const COMMUNITY = Object.freeze({
-  chat: 'https://t.me/+VcbLXeqh4EhiMWJi',
+  chat: 'https://t.me/+6sfB-EczB8xhM2Vi',
   channel: 'https://t.me/linsissya'
 });
 // The editor (scripts/app.mjs, plain DOM) asks the page's React side to open the window; `detail`

@@ -62,7 +62,9 @@ export class SiteStats {
     this.minutes.push({ at: now, online: this.online(now) });
     if (this.minutes.length > 60) this.minutes.shift();
   }
-  online(now = this.store.now()) { return this.store.get('SELECT count(DISTINCT visitor) n FROM visits WHERE last>=?', now - 5 * 60_000).n; }
+  // `+visitor`: without it SQLite walks the whole visits_visitor index (a million rows, 2.5 s and up to a minute on a busy disk)
+  // for the DISTINCT instead of the last five minutes by visits_last, and the API answers nobody meanwhile (2026-12-25).
+  online(now = this.store.now()) { return this.store.get('SELECT count(DISTINCT +visitor) n FROM visits WHERE last>=?', now - 5 * 60_000).n; }
   // A new account's first sign-in: where it came from (src/site-stats.js signupSource: the first visit's
   // site, utm_* marks, first page and when, and the page it signed in on). Without the page's note, the
   // first visit of its browser on record. Kept once.
@@ -102,7 +104,7 @@ export class SiteStats {
     const count = (table, column, where = '1=1') => (this.has(table) ? store.get(`SELECT count(*) n FROM ${table} WHERE ${column} >= ? AND ${column} < ? AND ${where}`, since(start), since(end)).n : 0);
     const events = (name) => store.get('SELECT coalesce(sum(count),0) n FROM stat_events WHERE name=? AND day>=? AND day<?', name, start, end).n;
     return {
-      visitors: store.get('SELECT count(DISTINCT visitor) n FROM visits WHERE day>=? AND day<?', start, end).n,
+      visitors: store.get('SELECT count(DISTINCT +visitor) n FROM visits WHERE day>=? AND day<?', start, end).n,
       views: store.get('SELECT coalesce(sum(views),0) n FROM visits WHERE day>=? AND day<?', start, end).n,
       registrations: count('profiles', 'created'),
       downloads: (this.has('downloads') ? store.get('SELECT count(*) n FROM downloads WHERE day>=? AND day<?', start, end).n : 0) + events('grid-export') + events('background-pack') + events('font-pack') + events('interface-pack') + events('customize-pack'),

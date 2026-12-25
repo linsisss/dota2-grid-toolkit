@@ -9,9 +9,12 @@ import { withMetrika } from './scripts/metrika.mjs';
 // Each page's link preview tags (scripts/og-pages.mjs) by its HTML file.
 const OG_ENTRIES = new Map(Object.entries(OG_PAGES).filter(([, page]) => page.entry).map(([key, page]) => [page.entry, key]));
 
+// The build's version, in the pages and in version.json.
+const APP_VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version + (process.env.GRIDSTUDIO_BUILD_LABEL ? `-${process.env.GRIDSTUDIO_BUILD_LABEL}` : '');
+
 export default defineConfig({
   // GRIDSTUDIO_BUILD_LABEL marks staging builds (e.g. "dev.c8dfc03") so they are never mistaken for a release.
-  define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version + (process.env.GRIDSTUDIO_BUILD_LABEL ? `-${process.env.GRIDSTUDIO_BUILD_LABEL}` : '')) },
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   base: './',
   build: {
     rollupOptions: { input: { home: 'index.html', studio: 'editor.html', catalog: 'catalog.html', customize: 'customize.html', guides: 'guides.html', dotadle: 'dotadle.html', design: 'design.html', landing: 'landing.html', minigames: 'minigames.html' } }
@@ -39,6 +42,11 @@ export default defineConfig({
       // Yandex Metrika in every page of a production build (scripts/metrika.mjs); staging builds are labelled.
       name: 'studio-metrika', apply: 'build',
       transformIndexHtml(html) { return withMetrika(html, !process.env.GRIDSTUDIO_BUILD_LABEL); }
+    },
+    {
+      // What the site has now, for the pages opened before it (src/update-notice.js).
+      name: 'studio-version', apply: 'build',
+      generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: APP_VERSION }) }); }
     },
     {
       name: 'studio-static-assets',

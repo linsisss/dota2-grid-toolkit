@@ -1,5 +1,8 @@
 // English for shared parts: catalog/Common.jsx, account, footers, the language switch, «Что нового»: 'Русский текст': 'English text' (scripts/i18n.mjs, docs/i18n.md).
 export default {
+  // The site was updated while the page is open (src/update-notice.js).
+  'Вышла новая версия GridStudio': 'A new version of GridStudio is out', 'Обнови страницу, чтобы не было ошибок.': 'Reload the page to avoid errors.',
+  'Обновить': 'Reload', 'Позже': 'Later',
   // The New Year lights' switch (src/season/SeasonSwitch.jsx).
   'Погасить гирлянду': 'Turn the lights off', 'Зажечь гирлянду': 'Turn the lights on',
   // src/Spot.jsx

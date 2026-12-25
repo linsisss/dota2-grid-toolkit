@@ -2,6 +2,7 @@ import { lang, t, translateMessage } from '../../scripts/i18n.mjs';
 import { installCommand } from '../../scripts/installer.mjs';
 import { GRID_NOTE, withGridNote } from '../../scripts/grid-note.mjs';
 import { trackApiFailure } from '../site-stats.js';
+import { checkForUpdate } from '../update-notice.js';
 // The workshop lives at /workshop; nginx sends the former /catalog links there with their query and #hash.
 export const CATALOG_PATH = `./${import.meta.env.VITE_EDITOR_ENTRY ? 'catalog.html' : 'workshop'}`;
 export const RULES_PATH = `${CATALOG_PATH}?rules`;
@@ -17,16 +18,33 @@ export const STUDIO_PATH = `${EDITOR_PATH}?files=1`;
 // «Гайды» (src/guides/), guides.html on static hosting.
 export const GUIDES_PATH = `./${import.meta.env.VITE_EDITOR_ENTRY ? 'guides.html' : 'guides'}`;
 const TOO_LARGE = 'Файл больше 20 МБ и не помещается в аккаунт. Изменения сохранены на этом устройстве — скачай резервную копию.';
+const RETRY = Object.freeze({ restart: [1000, 2000, 4000, 6000], lost: [1500] });
+// nginx's own page instead of the API's JSON.
+const restarting = (response) => [502, 503, 504].includes(response.status) && !/json/.test(response.headers.get('content-type') || '');
+const pause = (ms, signal) => new Promise((resolve, reject) => {
+  const stop = () => { clearTimeout(timer); reject(signal.reason); }, timer = setTimeout(() => { signal?.removeEventListener('abort', stop); resolve(); }, ms);
+  signal?.addEventListener('abort', stop, { once: true });
+});
 // `raw`: a file sent as it is (application/octet-stream), e.g. a profile picture.
 // `maxBytes`: a body larger than that fails here (status 413) instead of being uploaded to be refused.
 export async function catalogAPI(path, { method = 'GET', body, raw, token, signal, maxBytes } = {}) {
   const json = body ? JSON.stringify(body) : null;
   if (maxBytes && json && new Blob([json]).size > maxBytes) throw Object.assign(new Error(t(TOO_LARGE)), { status: 413 });
-  let response;
-  try { response = await fetch(`/api/catalog${path}`, { method, credentials: 'same-origin', referrerPolicy: 'no-referrer',
+  const ask = () => fetch(`/api/catalog${path}`, { method, credentials: 'same-origin', referrerPolicy: 'no-referrer',
     headers: { ...(body ? { 'Content-Type': 'application/json' } : raw ? { 'Content-Type': 'application/octet-stream' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    ...(json ? { body: json } : raw ? { body: raw } : {}), signal: signal || AbortSignal.timeout(raw ? 60000 : 15000) }); }
-  catch (error) { if (signal?.aborted) throw error; trackApiFailure(path, 0); throw new Error(t('Нет связи с мастерской. Проверь подключение и попробуй ещё раз.')); }
+    ...(json ? { body: json } : raw ? { body: raw } : {}), signal: signal || AbortSignal.timeout(raw ? 60000 : 15000) });
+  let response;
+  for (let tries = 0; ; tries += 1) {
+    let problem = null;
+    try { response = await ask(); } catch (error) { if (signal?.aborted) throw error; problem = error; }
+    // A reading asked again: while the API restarts after an update nginx answers for it for a few seconds, and a phone loses
+    // its connection for a moment. Never a change: it may have been made.
+    const wait = method === 'GET' && (problem ? problem.name === 'TypeError' && RETRY.lost[tries] : restarting(response) && RETRY.restart[tries]);
+    if (wait) { await pause(wait, signal); continue; }
+    if (problem) { trackApiFailure(path, 0); checkForUpdate(); throw new Error(t('Нет связи с мастерской. Проверь подключение и попробуй ещё раз.')); }
+    break;
+  }
+  if (restarting(response)) checkForUpdate();
   // Failed calls go to the analytics' «Ошибки» (src/site-stats.js); «not signed in» and «not allowed» are answers, not failures.
   if (!response.ok && response.status !== 401 && response.status !== 403) trackApiFailure(path, response.status);
   let value;

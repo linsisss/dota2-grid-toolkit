@@ -1,0 +1,22 @@
+/* «Вышла новая версия GridStudio» (src/update-notice.js): a small card at the bottom of any page. */
+.update-notice { position:fixed; z-index:1000; left:50%; bottom:max(20px, env(safe-area-inset-bottom)); display:flex; align-items:center; gap:18px; box-sizing:border-box; width:max-content; max-width:calc(100vw - 24px);
+  padding:12px 12px 12px 18px; border:1px solid #c4b5ed47; border-radius:16px; background:#1b1821; box-shadow:0 18px 50px #0009; color:#f3eff9; font-size:14px; line-height:1.4; text-align:left;
+  translate:-50% 0; animation:update-notice 320ms cubic-bezier(.2,.8,.2,1) both; }
+.update-notice > div:first-child { display:grid; gap:2px; min-width:0; }
+.update-notice b { font-size:14.5px; font-weight:600; }
+.update-notice span { color:#b9b0c8; font-size:13px; }
+.update-notice > div:last-child { display:flex; flex:none; gap:6px; }
+.update-notice button { min-height:38px; padding:0 14px; border:0; border-radius:11px; background:transparent; color:#cfc6dd; font:inherit; font-weight:500; cursor:pointer; transition:background-color .2s, color .2s; }
+.update-notice .is-later:hover { background:#ffffff12; color:#fff; }
+.update-notice .is-now { background:#c4b5ed; color:#17131d; font-weight:600; }
+.update-notice .is-now:hover { background:#d5c9f5; }
+.update-notice button:focus-visible { outline:2px solid #c4b5ed; outline-offset:2px; }
+/* The constructor and the widget editor have their dock at the bottom. */
+body:has(.kz-scenes) .update-notice { top:76px; bottom:auto; }
+@keyframes update-notice { from { opacity:0; transform:translateY(16px); } }
+@media (max-width:560px) {
+  .update-notice { left:12px; right:12px; width:auto; display:grid; gap:10px; padding:14px; translate:none; }
+  .update-notice > div:last-child { display:grid; grid-template-columns:1fr 1fr; }
+  .update-notice .is-later { background:#ffffff0d; }
+}
+@media (prefers-reduced-motion:reduce) { .update-notice { animation:none; } }

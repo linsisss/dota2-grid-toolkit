@@ -1118,5 +1118,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Valve's menu stylesheets for «Тема меню» the same way (server/dota-styles.mjs).
   const styles = () => dotaStyle().refresh().then((changed) => changed && console.log('Стили Dota обновлены'), (problem) => console.error(`Стили Dota: ${problem.message}`));
   setTimeout(styles, 40_000).unref(); setInterval(styles, 3_600_000).unref();
-  for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => server.close(() => { store.close(); process.exit(0); }));
+  // An update restarts the API: what is being answered has three seconds, so the new one starts soon.
+  for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => {
+    server.close(() => { store.close(); process.exit(0); });
+    setTimeout(() => server.closeAllConnections(), 3000).unref();
+  });
 }

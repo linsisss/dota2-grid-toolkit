@@ -10,6 +10,7 @@ import { SITE_SLIDES, autoSlides } from '../../scripts/slide-indicator.mjs';
 import '../season/season.css';
 import { startSeason } from '../../scripts/season.mjs';
 import { watchErrors } from '../../scripts/community.mjs';
+import { watchUpdates } from '../update-notice.js';
 import { countVisit } from '../site-stats.js';
 import { gameById } from './games/index.js';
 
@@ -26,5 +27,7 @@ languageReady(() => import('../i18n/en/common.js'), () => import('../i18n/en/ser
 autoSlides(document.body, SITE_SLIDES);
 // Errors nothing caught go into the note «Сообщить о баге» copies (scripts/community.mjs).
 watchErrors();
+// «Вышла новая версия GridStudio», if the site was updated while the page is open.
+watchUpdates();
 // The New Year lights (scripts/season.mjs), December 1 – January 14.
 startSeason();

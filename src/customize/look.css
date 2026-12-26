@@ -1,0 +1,77 @@
+/* «Оформление Dota» outside the constructor — a phone, a tablet, a narrow window, ?app=a — in the site's frame
+   (src/shell/): the screen on the left stays in view, the sections go down the page. Over customize.css. */
+html:has(#catalog-root .cz-page main:not([data-next]) .custom-app), body:has(#catalog-root .cz-page main:not([data-next]) .custom-app) { overflow:visible; }
+:root .cz-page {
+  --cz-out:cubic-bezier(.2,.8,.2,1);
+  .cz-title { margin:0; font-size:20px; font-weight:600; letter-spacing:0; }
+  .custom-app { display:block; height:auto; min-height:0; }
+  .cz-work { display:grid; grid-template-columns:minmax(0,1fr) clamp(340px, 30vw, 420px); gap:28px; align-items:start; }
+  .cz-stage, .cz-work.is-over .cz-stage { padding:0; background:none; }
+  .cz-area { min-height:0; }
+  .custom-screen { border-radius:10px; box-shadow:0 0 0 1px #33333e; }
+  .cz-scenes { gap:4px; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
+  .cz-scenes-pill { top:0; bottom:0; border-radius:8px; background:#32323d; box-shadow:none; }
+  .cz-scenes button { height:40px; padding:0 13px; border-radius:8px; font-size:15px; font-weight:600; }
+  .cz-thumb { display:none; }
+  .cz-scenes button { position:relative; }
+  .cz-meta > span { display:none; }
+  .cz-chipbtn { height:40px; border:0; border-radius:8px; background:#26262e; font-size:14px; font-weight:600; }
+  .cz-chipbtn:hover { background:#32323d; }
+  .cz-panel { display:block; border:0; background:none; }
+  .cz-panel-body { overflow:visible; padding:0; }
+  .cz-look { margin:0; }
+  .cz-look-save { min-height:44px; border-radius:8px; }
+  .cz-look-actions .catalog-icon { width:44px; height:44px; border:0; border-radius:8px; background:#32323d; }
+  .cz-look-line { margin:10px 0 0; color:#a3a1b0; font-size:14px; line-height:1.45; }
+  .custom-label { color:#f3f2f7; font-size:16px; font-weight:600; letter-spacing:0; text-transform:none; }
+  .cz-mod-fields .custom-label { font-size:14.5px; }
+  .custom-aside, .custom-hint, .custom-caption { font-size:13.5px; }
+  .cz-group { margin-top:24px; }
+  .cz-group > .custom-label-row { margin-bottom:10px; padding:0; }
+  .cz-mods { gap:8px; }
+  .cz-mod, .cz-mod:hover, .cz-mod.is-scene, .cz-mod.is-open { border:0; border-radius:10px; background:#26262e; }
+  .cz-mod:not(.is-open):hover { background:#2b2b34; }
+  .cz-mod-head { min-height:62px; padding:10px 14px 10px 12px; border-radius:10px; }
+  .cz-mod-icon, .cz-mod[data-state=changed] .cz-mod-icon, .cz-mod.is-open .cz-mod-icon { border-radius:8px; background:#32323d; box-shadow:none; }
+  .cz-mod[data-state=changed] .cz-mod-icon { background:#3a315f; }
+  .cz-mod-text b { font-size:15px; }
+  .cz-mod-text small { font-size:13.5px; }
+  .cz-mod-foot { border-color:#33333e; font-size:13.5px; }
+  .cz-state { height:auto; padding:0; background:none!important; box-shadow:none!important; font-size:13.5px; }
+  .cz-state.is-default { display:none; }
+  .cz-state::before { box-shadow:none!important; }
+  .cz-mod-fields .catalog-tags button:not([aria-pressed=true]) { background:#32323d; }
+  .cz-mod-fields .catalog-tags button:not([aria-pressed=true]):hover { background:#3b3b47; }
+  .custom-seg { border:0; border-radius:10px; }
+  .custom-seg button { min-height:38px; border-radius:8px; font-size:14px; font-weight:600; }
+  .custom-seg-thumb, .custom-seg.is-multi button[aria-pressed=true] { border-radius:8px; background:#32323d; box-shadow:none; }
+  .custom-file-empty { min-height:46px; border:0; border-radius:8px; background:#32323d; font-weight:600; }
+  .custom-file-empty:hover { background:#3b3b47; }
+  .custom-file-card, .grid-choice, .cur-note { border:0; border-radius:10px; background:#1e1e24; }
+  .custom-fonts button { border-color:transparent; }
+  .cur-packs, .d2-gallery { max-height:none; overflow:visible; }
+  .cz-build { margin-top:24px; padding:16px; border:0; border-radius:12px; background:#26262e; }
+  .cz-build-head b { font-size:17px; }
+  .cz-line { font-size:14px; }
+  .cz-download { min-height:46px; border-radius:8px; }
+  .cz-os-note { font-size:14px; }
+  .send-pc { margin:0 0 12px; border:0; border-radius:10px; background:#26262e; }
+}
+@media (min-width:901px) {
+  :root .cz-page .cz-stage { position:sticky; top:84px; height:calc(100dvh - 124px); }
+}
+@media (max-width:900px) {
+  :root .cz-page .cz-work { display:block; }
+  :root .cz-page .cz-stage { top:0; margin:0 -16px; padding:10px 16px 12px; background:linear-gradient(180deg,#1e1e24 88%,#1e1e2400); }
+  :root .cz-page .custom-app .custom-drop-pick { padding:0 26% 0 24%; }
+  :root .cz-page .custom-app .custom-drop-pick strong { font-size:13px; line-height:1.3; }
+  :root .cz-page .custom-app .custom-drop-pick span, :root .cz-page .custom-app .custom-drop-sources { display:none; }
+  :root .cz-page .cz-scenes button { height:38px; padding:0 11px; font-size:14px; }
+  :root .cz-page .cz-panel-body { padding-top:10px; }
+  :root .cz-page .custom-seg button { padding-inline:6px; }
+  :root .cz-page .custom-effects:not(.is-one) { grid-template-columns:repeat(2, minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root .cz-page .cz-mod { transition:background-color .2s; }
+  :root .cz-page .cz-mod-icon { transition:background-color .2s, color .2s; }
+}

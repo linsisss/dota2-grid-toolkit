@@ -1,11 +1,16 @@
 import EditorTour from './EditorTour.jsx';
+import GridLesson from './intro/GridLesson.jsx';
+import EditorHelp from './EditorHelp.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StudioLayout } from './StudioLayout.jsx';
 import { StudioControls } from './StudioControls.jsx';
 import { createStudio } from '../scripts/app.mjs';
 import { interfaceFontsReady, gameFontsReady } from './typography.js';
-import { openWorkspaceRegistry, openWorkspace, registerActiveWorkspace, rememberWorkspace, enterWorkspace } from '../scripts/workspaces.mjs';
-import Workspaces from './Workspaces.jsx';
+import { openWorkspaceRegistry, openWorkspace, registerActiveWorkspace, workspaceRemembered, rememberWorkspace, enterWorkspace } from '../scripts/workspaces.mjs';
+import { takeShareFlag } from './publish-flag.js';
+import Workspaces, { StudioHold } from './Workspaces.jsx';
+import { LoadError } from './StateBlock.jsx';
+import { Icon } from './Icon.jsx';
 import { AccountProvider, useAccount } from './catalog/Account.jsx';
 import { catalogAPI } from './catalog/api.js';
 import { countVisit, track } from './site-stats.js';
@@ -26,7 +31,7 @@ function WorkspaceApp() {
   useLanguage();
   const [registry, setRegistry] = useState(null), [selected, setSelected] = useState(null), [error, setError] = useState('');
   const [resumed, setResumed] = useState(false);
-  const entry = useRef(null);
+  const entry = useRef(null), ahead = useRef(workspaceRemembered());
   const auth = useAccount();
   useEffect(() => { let active = true; openWorkspaceRegistry().then(value => { if (active) setRegistry(value); else value.database?.close(); }).catch(e => setError(translateMessage(e.message))); return () => { active = false; }; }, []);
   useEffect(() => {
@@ -51,10 +56,12 @@ function WorkspaceApp() {
   useEffect(() => { if (shown) countVisit(shown); }, [shown]);
   function open(meta) { rememberWorkspace({ id: meta.id, configIndex: meta.openConfigIndex }); setSelected(meta); }
   function back() { rememberWorkspace(null); setSelected(null); }
-  if (error) return <div className="workspace-loading" role="alert"><p>{error}</p><button className="catalog-button" onClick={() => location.reload()}>{t('Попробовать снова')}</button></div>;
-  if (!registry || !resumed) return <div className="workspace-loading" role="status">{t('Открываем файлы…')}</div>;
+  if (error) return <main className="catalog-page page-guard"><LoadError error={error} level="h1" onRetry={() => location.reload()}><a className="catalog-button" href="./">{t('На главную')}</a></LoadError></main>;
+  // The list of files keeps its menu while it loads; a file takes the whole window.
+  if (!registry || !resumed) return ahead.current ? <div className="workspace-loading" role="status"><Icon name="loader" size={26}/>{t('Открываем редактор…')}</div> : <StudioHold/>;
   return selected ? <StudioFile key={selected.id} meta={selected} registry={registry} user={auth.user} onBack={back}/> : <Workspaces registry={registry} onOpen={open}/>;
 }
+const takeExportFlag = (id) => { try { const asked = sessionStorage.getItem('gridstudio.openExport') === id; sessionStorage.removeItem('gridstudio.openExport'); return asked; } catch { return false; } };
 function StudioFile({ meta, registry, user, onBack }) {
   const lang = useLanguage();
   // { instance, lang, view }: the editor and the language it was made in. Much of its interface is
@@ -127,12 +134,26 @@ function StudioFile({ meta, registry, user, onBack }) {
     url.searchParams.delete('grid'); history.replaceState(history.state, '', url);
     studio.openMeta(wanted === 'mine' ? 'mine' : null);
   }, [studio]);
+  // «Скачать для Dota» on a file in the Studio: the editor's download window opens with the file, once.
+  // «Скачать для Dota» in the list of files, the list being another document (src/site/StudioPage.jsx).
+  const wantsExport = useRef(!!meta.openExport || takeExportFlag(meta.id));
+  useEffect(() => { if (studio && wantsExport.current) { wantsExport.current = false; document.getElementById('exportButton')?.click(); } }, [studio]);
+  // «Опубликовать» in «Мои публикации» (src/catalog/FirstPublication.jsx): the publishing window; a file of several grids
+  // stops at the download window, where the grid is chosen.
+  const wantsShare = useRef(takeShareFlag(meta.id));
+  useEffect(() => {
+    if (!studio || !wantsShare.current) return;
+    wantsShare.current = false; document.getElementById('exportButton')?.click();
+    if ((meta.gridNames?.length || meta.grids || 1) === 1) document.getElementById('shareCatalogGrid')?.click();
+  }, [studio]);
   return (
     <>
-      <StudioLayout key={lang} onBack={async () => { try { if (studio) await studio.flush(); onBack(); } catch (error) { setSyncStatus(error.message); } }} />
+      <StudioLayout key={lang} name={meta.name} onBack={async () => { try { if (studio) await studio.flush(); onBack(); } catch (error) { setSyncStatus(error.message); } }} />
       {!editor && <div className="studio-loading" role="status">{loadingError || t('Открываем проект…')}{loadingError && <button onClick={onBack}>{t('Вернуться в студию')}</button>}</div>}
       {studio && <StudioControls editor={studio} panel={editor.view?.panel} />}
-      {studio && <EditorTour editor={studio}/>}
+      {studio && <EditorTour/>}
+      {studio && <GridLesson editor={studio}/>}
+      {studio && <EditorHelp editor={studio}/>}
     </>
   );
 }

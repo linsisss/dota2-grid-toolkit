@@ -177,7 +177,8 @@ export function normalizeGuideDoc(input) {
 
 // The first lines of the text, for cards and link previews.
 export function guideExcerpt(text, limit = 200) {
-  const flat = String(text || '').replace(/\s+/g, ' ').trim();
+  // A heading or a list's line ends without a full stop: in one line of text it needs one.
+  const flat = String(text || '').trim().replace(/([\p{L}\p{N}»")\]])\s*\n\s*/gu, '$1. ').replace(/\s+/g, ' ').trim();
   if (flat.length <= limit) return flat;
   const cut = flat.slice(0, limit), space = cut.lastIndexOf(' ');
   return `${(space > limit * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:!?—–-]+$/, '')}…`;

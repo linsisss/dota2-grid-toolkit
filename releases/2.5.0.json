@@ -1,0 +1,217 @@
+{
+  "version": "2.5.0",
+  "date": "2026-12-26",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.5.0",
+  "sections": [
+    {
+      "title": "Сайт",
+      "changes": [
+        {
+          "text": "Новый вид всего сайта",
+          "children": [
+            "Меню слева со всеми разделами, его можно свернуть"
+          ]
+        },
+        {
+          "text": "Главная проще: случайная сетка из мастерской, её автор и популярное за неделю"
+        },
+        {
+          "text": "Разделы открываются без перезагрузки страницы"
+        },
+        {
+          "text": "Сайт удобен на телефоне",
+          "children": [
+            "Там работают и редактор сеток, и «Оформление Dota»"
+          ]
+        },
+        {
+          "text": "Новые «Настройки»: профиль, сообщения бота, язык и новогодние огни"
+        }
+      ]
+    },
+    {
+      "title": "Мастерская",
+      "changes": [
+        {
+          "text": "У каждого фона своя страница",
+          "children": [
+            "Видео крупно, комментарии и похожие фоны"
+          ]
+        },
+        {
+          "text": "Сетка и кнопки помещаются на один экран"
+        },
+        {
+          "text": "«Как поменять героев» под сеткой показывает всё по шагам"
+        },
+        {
+          "text": "«Понравилось» и «Подписки» теперь отдельные страницы"
+        },
+        {
+          "text": "Копии чужих сеток и фонов сразу отклоняются",
+          "children": [
+            "Если совпадение 90% и больше"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Профиль",
+      "changes": [
+        {
+          "text": "За шапкой профиля стоит фон из мастерской, его можно выбрать и кадрировать"
+        },
+        {
+          "text": "В профиле видны все работы, а не последние 60"
+        },
+        {
+          "text": "Значки стали словами",
+          "children": [
+            "Их можно переставить или скрыть"
+          ]
+        },
+        {
+          "text": "Аватарки чёткие, свою можно кадрировать"
+        },
+        {
+          "text": "«О себе» меняется прямо в профиле"
+        }
+      ]
+    },
+    {
+      "title": "Студия и редактор",
+      "changes": [
+        {
+          "text": "Обучение в редакторе сеток и в «Оформлении Dota»"
+        },
+        {
+          "text": "Пустой холст предлагает, с чего начать"
+        },
+        {
+          "text": "«Экспортировать» теперь называется «Скачать»"
+        },
+        {
+          "text": "Новая «Работа с холстом» с живыми примерами"
+        }
+      ]
+    },
+    {
+      "title": "Игры",
+      "changes": [
+        {
+          "text": "Dotadle: блок «Что уже известно» складывает подсказки всех попыток"
+        },
+        {
+          "text": "Мини-игры: крупная карточка с управлением и рекордом, кнопка «Случайная»"
+        }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Site",
+        "changes": [
+          {
+            "text": "A new look for the whole site",
+            "children": [
+              "All sections are in the menu on the left, and it can be collapsed"
+            ]
+          },
+          {
+            "text": "A simpler home page: a random grid from the workshop, its author and what is popular this week"
+          },
+          {
+            "text": "Sections open without reloading the page"
+          },
+          {
+            "text": "The site is comfortable on a phone",
+            "children": [
+              "The grid editor and Dota customization work there too"
+            ]
+          },
+          {
+            "text": "New settings: profile, bot messages, language and New Year lights"
+          }
+        ]
+      },
+      {
+        "title": "Workshop",
+        "changes": [
+          {
+            "text": "Every background has its own page",
+            "children": [
+              "A large video, comments and similar backgrounds"
+            ]
+          },
+          {
+            "text": "A grid and its buttons fit on one screen"
+          },
+          {
+            "text": "“How to change the heroes” under a grid shows it step by step"
+          },
+          {
+            "text": "Liked works and follows are pages of their own"
+          },
+          {
+            "text": "Copies of other people’s grids and backgrounds are refused at once",
+            "children": [
+              "When they match by 90% or more"
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Profile",
+        "changes": [
+          {
+            "text": "A background from the workshop stands behind the profile header, you can choose and crop it"
+          },
+          {
+            "text": "A profile shows all works, not only the last 60"
+          },
+          {
+            "text": "Badges are words now",
+            "children": [
+              "You can reorder or hide them"
+            ]
+          },
+          {
+            "text": "Avatars are sharp, and you can crop your own"
+          },
+          {
+            "text": "The bio is edited right on the profile"
+          }
+        ]
+      },
+      {
+        "title": "Studio and editor",
+        "changes": [
+          {
+            "text": "Lessons in the grid editor and in Dota customization"
+          },
+          {
+            "text": "An empty canvas suggests where to start"
+          },
+          {
+            "text": "“Export” is now called “Download”"
+          },
+          {
+            "text": "A new canvas guide with live examples"
+          }
+        ]
+      },
+      {
+        "title": "Games",
+        "changes": [
+          {
+            "text": "Dotadle: a summary adds up the hints of all your tries"
+          },
+          {
+            "text": "Minigames: a large card with controls and your record, and a “Random” button"
+          }
+        ]
+      }
+    ]
+  }
+}

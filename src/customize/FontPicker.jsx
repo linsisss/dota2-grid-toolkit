@@ -155,7 +155,7 @@ export function useFont() {
     return () => { gone = true; clearTimeout(timer); };
   }, [changed, selected, own, roles.Radiance, roles.Reaver, roles.RadianceM, keepGrid]);
   const name = own ? own.name : chosen?.family || '';
-  const summary = changed ? `${name} · ${ROLES().filter(([role]) => roles[role]).map(([, label]) => label.toLowerCase()).join(', ')}` : '';
+  const summary = changed ? `${name}, ${ROLES().filter(([role]) => roles[role]).map(([, label]) => label.toLowerCase()).join(', ')}` : '';
   const choose = (id) => { setOwn(null); setOwnSaved(null); setOwnBack(true); setSelected(id); };
   const reset = () => { setOwn(null); setOwnSaved(null); setOwnBack(true); setSelected(null); };
   // For an «Оформление» (look-state.js): what is kept, one's own font by its files' hashes.

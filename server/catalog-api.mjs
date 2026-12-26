@@ -25,7 +25,7 @@ import { STAT_ROBOT, SiteStats } from './site-stats.mjs';
 import { Analytics } from './analytics.mjs';
 import { periodOf, dayISO } from './analytics-math.mjs';
 import { Metrika } from './metrika.mjs';
-import { adminUsers } from './admin-users.mjs';
+import { adminUsers, userStory } from './admin-users.mjs';
 import { InstallPacks, PACK_LIMITS } from './install-packs.mjs';
 import { PREVIEW_TEXT, authorOf, backgroundPreviewImage, dotadlePreviewImage, gridPreviewImage, guidePreviewImage, previewTitle, profilePreviewImage, sitePage, withPreview } from './link-preview.mjs';
 import { badgeOf } from '../scripts/profile-badges.mjs';
@@ -38,16 +38,17 @@ import { GRID_INSTALL_BYTES, GridInstalls } from './grid-installs.mjs';
 import { withGridNote } from '../scripts/grid-note.mjs';
 import { CatalogGuides } from './guides.mjs';
 import { guideAdminRoutes, guideRoutes } from './guides-api.mjs';
-import { adminJournal } from './admin-journal.mjs';
+import { adminJournal, journalAct, journalEntry, restrict } from './admin-journal.mjs';
 import { authorStats } from './author-stats.mjs';
 import { WorkBatches } from './work-batches.mjs';
 import { MyHeroes } from './my-heroes.mjs';
 import { MODERATOR_ACTIONS, Moderators, moderatorAllows } from './moderators.mjs';
 import { SiteSpot, SPOT_LIMITS } from './site-spot.mjs';
 import { ItemComments } from './item-comments.mjs';
-import { NICK_LIMITS } from './profiles.mjs';
+import { NICK_LIMITS, pictureType } from './profiles.mjs';
 import { pcPage } from '../scripts/pc-link.mjs';
-import { robotsText, seoPage, sitemapXML } from './seo-pages.mjs';
+import { missingPage, robotsText, seoPage, sitemapXML } from './seo-pages.mjs';
+import { rudeText } from './home-words.mjs';
 import { seoGuide, seoGuidePaths } from './seo-guides.mjs';
 import { Dotadle } from './dotadle.mjs';
 import { MinigameBoards } from './minigames.mjs';
@@ -55,12 +56,22 @@ import { MinigameBoards } from './minigames.mjs';
 const cookies = (request) => Object.fromEntries((request.headers.cookie || '').split(';').map(pair => {
   const at = pair.indexOf('='); return at < 0 ? ['', ''] : [pair.slice(0, at).trim(), pair.slice(at + 1)];
 }));
+// A creator's published works for their profile (creatorWorks): light rows with `value`, what they are ordered by.
+const WORK_KINDS = ['grids', 'backgrounds', 'guides'], WORKS_PART = 24;
+const LIKES = { grids: 'likes WHERE work=w.id', backgrounds: 'background_likes WHERE background=w.id', guides: 'guide_likes WHERE guide=w.id' };
+const DOWNLOADS = { grids: "downloads WHERE kind='work' AND item=w.id", backgrounds: "downloads WHERE kind='background' AND item=CAST(w.id AS TEXT)" };
+const workValue = (kind, sort) => { const from = { likes: LIKES, downloads: DOWNLOADS }[sort]?.[kind]; return from ? `(SELECT count(*) FROM ${from})` : '0'; };
+const WORK_ROWS = {
+  grids: (sort) => `SELECT w.id, w.created made, ${workValue('grids', sort)} value FROM works w WHERE w.account=? AND w.state='active' AND w.public_revision IS NOT NULL`,
+  backgrounds: (sort) => `SELECT w.id, w.created made, ${workValue('backgrounds', sort)} value FROM backgrounds w WHERE w.account=? AND w.status='approved'`,
+  guides: (sort) => `SELECT w.id, w.published made, ${workValue('guides', sort)} value FROM guides w WHERE w.account=? AND w.status='approved'`
+};
 const local = (host) => ['localhost', '127.0.0.1', '[::1]'].includes(host);
 // ?sort=popular → all-time likes, ?sort=week → the week's likes first, ?sort=downloads → all-time
 // downloads, ?sort=categories / categories-asc → the most / fewest categories (grids only), anything else → newest.
 const SORTS = { popular: true, week: 'week', downloads: 'downloads', categories: 'categories', 'categories-asc': 'categories-asc' };
 const sortOf = (url) => SORTS[url.searchParams.get('sort')] || false;
-// The authors credited on the home page (src/landing/LandingGallery.jsx Authors), by Telegram username.
+// The authors credited on the home page (src/landing/Home.jsx), by Telegram username.
 const TEAM = ['linsissya', 'dissonance'];
 export function catalogConfig(env = process.env) {
   const development = env.CATALOG_DEV === '1';
@@ -147,7 +158,7 @@ function sendFile(request, response, { path, size, mtime }, type, cache, shared 
 // A shared background's files: the poster, the full video, the light copy for the card's hover.
 // nginx keeps public posters and hover copies and asks again after ten minutes, so a hidden background is gone by then.
 const MEDIA_SHARED = 600;
-const BACKGROUND_FILE = /^\/backgrounds\/([1-9]\d{0,12})\/(poster\.jpg|video\.webm|preview\.webm)$/;
+const BACKGROUND_FILE = /^\/backgrounds\/([1-9]\d{0,12})\/(poster\.jpg|video\.webm|preview\.webm|cover\.webm|cover\.jpg)$/;
 // The landing's picture sizes (server/editor-showcase.mjs SHOWCASE_WIDTHS), kept here so the API
 // module does not load the canvas renderer until a picture is asked for.
 const LANDING_WIDTHS = [1440, 2160, 2880];
@@ -155,7 +166,9 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
   const accounts = new Accounts(store), boards = new MinigameBoards(store), arts = new CatalogArts(store), stats = new SiteStats(store), analytics = new Analytics(store, stats, { timers: !config.development || config.analyticsTimers === true }), moderators = new Moderators(store), spot = new SiteSpot(store), packs = new InstallPacks(store, { dir: config.packs || join(tmpdir(), 'gridstudio-install-packs') });
   // Shared menu backgrounds keep files next to the database (config.media).
   let galleries = backgrounds;
-  const gallery = () => (galleries ||= new CatalogBackgrounds(store, { dir: config.media || mkdtempSync(join(tmpdir(), 'gridstudio-backgrounds-')) }));
+  let menuCounts = null; // GET /counts, five minutes
+  analytics.spot = spot; // Views and clicks of the banners, kept for good (server/site-spot.mjs).
+  const gallery = () => (galleries ||= new CatalogBackgrounds(store, { dir: config.media || mkdtempSync(join(tmpdir(), 'gridstudio-backgrounds-')), origin: config.origin }));
   // Dota's texts for the interface builder's «Тексты» (server/dota-texts.mjs), beside the backgrounds.
   const texts = { ...(dotaTexts ? { russian: dotaTexts } : {}) }, textsDir = () => join(dirname(config.media || mkdtempSync(join(tmpdir(), 'gridstudio-texts-'))), 'dota-texts');
   const dotaText = (language = 'russian') => (texts[language] ||= new DotaTexts({ dir: textsDir(), language }));
@@ -205,7 +218,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
     const works = store.all(`SELECT w.id, r.created updated FROM works w JOIN revisions r ON r.id=w.public_revision WHERE w.state='active' AND ${adult('r.tags')} ORDER BY r.created DESC`)
       .map((row) => ({ path: `/workshop?id=${row.id}`, updated: row.updated }));
     const backgrounds = has('backgrounds') ? store.all(`SELECT id, updated FROM backgrounds WHERE status='approved' AND ${adult('tags')} ORDER BY updated DESC`)
-      .map((row) => ({ path: `/customize?background=${row.id}`, updated: row.updated })) : [];
+      .map((row) => ({ path: `/workshop?backgrounds&id=${row.id}`, updated: row.updated })) : [];
     const guides = has('guides') ? store.all("SELECT id, updated FROM guides WHERE status='approved' AND public_revision IS NOT NULL ORDER BY updated DESC")
       .map((row) => ({ path: `/guides?id=${row.id}`, updated: row.updated })) : [];
     return [...backgrounds, ...works, ...guides];
@@ -241,7 +254,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       // The analytics' beacons (sendBeacon may come without an Origin) and the installers' reports (PowerShell
       // sends none) are counted, not trusted: a foreign Origin or a cross-site request is still refused, and their
       // limits live in memory (server/analytics.mjs).
-      const counted = method === 'POST' && (path === '/collect' || path === '/install/report');
+      const counted = method === 'POST' && (path === '/collect' || path === '/install/report' || path === '/spot/count');
       if (counted) {
         if ((request.headers.origin && request.headers.origin !== config.origin) || request.headers['sec-fetch-site'] === 'cross-site') fail(403, 'Отправка разрешена только с сайта GridStudio.');
         store.burst(`${path}:${ipHash}`, path === '/collect' ? 240 : 30, 60_000);
@@ -302,6 +315,12 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
           analytics.collect(body, { who: store.identity('visitor', body.v), account: user?.id || null, agent, country: String(request.headers['cf-ipcountry'] || '').toUpperCase() });
         response.writeHead(204); return response.end();
       }
+      // The menu's advertising line on the pages for search (server/seo-shell.mjs), which load no analytics.
+      if (path === '/spot/count') {
+        const body = await readJSON(request, 1_000), agent = String(request.headers['user-agent'] || '');
+        if (agent && !STAT_ROBOT.test(agent) && Number.isSafeInteger(body.item)) spot.count(body.click === true ? 'spot.click' : 'spot.view', { place: 'menu', item: body.item }, body.phone === true ? 'phone' : 'desktop');
+        response.writeHead(204); return response.end();
+      }
       // What a PowerShell installer reports at its end (scripts/installer.mjs REPORT): the pack and ok/fail/removed.
       if (path === '/install/report') {
         const body = await readJSON(request, 1_000);
@@ -354,7 +373,11 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       if (path === '/profile' && method === 'PATCH') {
         const member = requireUser(), body = await readJSON(request, 20_000);
         store.rate(`profile:${member.id}`, 60, 3_600_000);
-        return send(200, store.profiles.update(member.id, { nickname: body.nickname, bio: body.bio, telegram: typeof body.telegram === 'boolean' ? body.telegram : undefined, notifications: body.notifications }));
+        gallery();  // the backgrounds' table, for `cover`
+        const own = store.profiles.update(member.id, { nickname: body.nickname, bio: body.bio, telegram: typeof body.telegram === 'boolean' ? body.telegram : undefined, notifications: body.notifications, cover: body.cover, coverFrame: body.coverFrame, badges: body.badges, hiddenBadges: body.hiddenBadges });
+        if (body.cover === undefined && body.coverFrame === undefined) return send(200, own);
+        if (body.cover) await gallery().cover(body.cover);
+        return send(200, { ...own, cover: gallery().profileCover(store.profiles.ensure(member.id)) });
       }
       // The site's authors on the home page show their profile avatars (asked for on 2026-10-03): by their
       // Telegram usernames; one who has not signed in keeps the picture in the page.
@@ -380,6 +403,16 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         response.setHeader('Cache-Control', 'no-store');
         return send(200, { grids: store.liked(member.id), backgrounds: gallery().liked(member.id), guides: guides().liked(member.id) });
       }
+      // The authors one follows («Подписки»): only for oneself, the latest first.
+      if (path === '/profile/follows' && method === 'GET') {
+        const member = requireUser();
+        response.setHeader('Cache-Control', 'no-store');
+        // Each with their background and three newest works; on top the newest works of all of them.
+        const newest = (authors, limit) => [...store.newestOf(authors, limit), ...gallery().newestOf(authors, limit)].sort((a, b) => b.created - a.created).slice(0, limit);
+        const authors = [], items = store.follows(member.id, { more: (author) => { authors.push(author); return { cover: gallery().coverPicture(store.profiles.ensure(author)), works: newest([author], 3) }; } });
+        const latest = newest(authors, 4).map(({ kind, id, created }) => ({ ...(kind === 'grids' ? store.publicCard(id, member.id) : gallery().card(id, member.id)), kind, created }));
+        return send(200, { items, latest });
+      }
       if (path === '/profile/avatar' && (method === 'PUT' || method === 'POST')) {
         const member = requireUser();
         store.rate(`profile-avatar:${member.id}`, 30, 3_600_000);
@@ -397,23 +430,29 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       const profileMatch = /^\/profiles\/([A-Za-z0-9_-]{12})(\/avatar)?$/.exec(path);
       if (profileMatch && method === 'GET') {
         if (profileMatch[2]) {
-          const image = store.profiles.avatar(profileMatch[1]);
+          const image = store.profiles.avatar(profileMatch[1], url.searchParams.has('large'));
           response.writeHead(200, { 'Content-Type': image.type, 'Content-Length': image.body.length, 'Cache-Control': url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
             'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'X-Content-Type-Options': 'nosniff' });
           return response.end(image.body);
         }
-        return send(200, creatorPage(profileMatch[1], user?.id || null));
+        return send(200, creatorPage(profileMatch[1], user?.id || null, isAdmin(user)));
+      }
+      const worksMatch = /^\/profiles\/([A-Za-z0-9_-]{12})\/works$/.exec(path);
+      if (worksMatch && method === 'GET') {
+        const { kind = 'all', sort = 'new', offset = '0' } = Object.fromEntries(url.searchParams);
+        if (!(kind === 'all' || WORK_KINDS.includes(kind)) || !['new', 'likes', 'downloads'].includes(sort) || !/^\d{1,6}$/.test(offset)) fail(400, 'Неверный список работ.');
+        return send(200, creatorWorks(store.profiles.byKey(worksMatch[1]).account, user?.id || null, { kind, sort, offset: Number(offset) }));
       }
       if (path === '/auth/avatar' && method === 'GET') {
         const photo = accounts.avatar(requireUser());
         if (!photo) fail(404, 'Фото профиля недоступно.');
-        response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': photo.length });
+        response.writeHead(200, { 'Content-Type': pictureType(photo), 'Content-Length': photo.length });
         return response.end(photo);
       }
       if (path === '/auth/start' && method === 'POST') {
         // `back`: the page the window was opened on — the bot's «Вернуться на сайт» leads there (2026-10-19).
         const body = await readJSON(request, 2_000).catch(() => ({}));
-        const login = accounts.begin(ipHash, identity.browser, body.back);
+        const login = accounts.begin(ipHash, identity.browser, body.back, request.headers['user-agent']);
         analytics.loginBegin(login.id, body.from, String(request.headers['user-agent'] || ''));
         setCookie(cookie('gs_login', `${login.id}.${login.verifier}`, 300));
         return send(201, { id: login.id, expires: login.expires, url: `https://t.me/${config.botUsername || 'grid_studio_bot'}?start=login_${login.id}` });
@@ -542,13 +581,13 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       }
       // Pages for search engines, robots.txt and sitemap.xml (server/seo-pages.mjs; nginx sends /backgrounds,
       // /grids, /robots.txt and /sitemap.xml here). Kept ten minutes: the lists change slowly.
-      const seo = /^\/seo\/(?:(backgrounds|grids)(?:\/([a-z0-9-]{1,40}))?|(robots\.txt|sitemap\.xml)|guide\/([a-z0-9-]{1,60}))$/.exec(path);
+      const seo = /^\/seo\/(?:(backgrounds|grids)(?:\/([a-z0-9-]{1,40}))?|(robots\.txt|sitemap\.xml)|guide\/([a-z0-9-]{1,60})|missing)$/.exec(path);
       if (seo && ['GET', 'HEAD'].includes(method)) {
-        const key = seo[3] || (seo[4] ? `guide/${seo[4]}` : `${seo[1]}/${seo[2] || ''}`);
-        let cached = seoCache.get(key);
+        const key = path === '/seo/missing' ? '' : seo[3] || (seo[4] ? `guide/${seo[4]}` : `${seo[1]}/${seo[2] || ''}`);
+        const seoList = (section, tag, page) => section === 'guides' ? { items: [], total: guides().counts().approved } : section === 'grids' ? store.list({ tag, popular: true, page }) : gallery().list({ tag, popular: true, page });
+        let cached = key ? seoCache.get(key) : { at: Date.now(), body: null };
         if (!cached || cached.at < Date.now() - 600_000) {
           let body = null, type = 'text/html; charset=utf-8';
-          const seoList = (section, tag, page) => section === 'grids' ? store.list({ tag, popular: true, page }) : gallery().list({ tag, popular: true, page });
           if (seo[3] === 'robots.txt') { body = robotsText(config.origin); type = 'text/plain; charset=utf-8'; }
           else if (seo[3] === 'sitemap.xml') { body = sitemapXML(config.origin, [...seoGuidePaths().map((path) => ({ path })), ...seoEntries()]); type = 'application/xml; charset=utf-8'; }
           else if (seo[4]) body = seoGuide(seo[4], { origin: config.origin, list: seoList });
@@ -559,7 +598,11 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         }
         if (!cached.body) {
           response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-          return response.end(method === 'HEAD' ? undefined : '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Страница не найдена — GridStudio</title><body style="background:#15141a;color:#efeaf5;font:16px/1.5 sans-serif;padding:40px 20px"><h1>Страница не найдена</h1><p><a style="color:#c4b5ed" href="/backgrounds">Фоны для Dota 2</a> · <a style="color:#c4b5ed" href="/grids">Сетки героев</a> · <a style="color:#c4b5ed" href="/">GridStudio</a></p></body></html>');
+          // Kept like the pages above: whoever scans for addresses the site never had must not cost a page each time.
+          const lang = !/\b(?:ru|uk|be|kk)\b/i.test(request.headers['accept-language'] || 'ru') ? 'en' : 'ru', name = `missing/${lang}`;
+          let kept = seoCache.get(name);
+          if (!kept || kept.at < Date.now() - 600_000) seoCache.set(name, kept = { at: Date.now(), body: missingPage(lang, { origin: config.origin, list: seoList }) });
+          return response.end(method === 'HEAD' ? undefined : kept.body);
         }
         response.writeHead(200, { 'Content-Type': cached.type, 'Cache-Control': 'public, max-age=600' });
         return response.end(method === 'HEAD' ? undefined : cached.body);
@@ -656,9 +699,26 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       }
       if (path === '/config' && method === 'GET') return send(200, { captcha: captcha.kind, ...(captcha.endpoint ? { captchaEndpoint: captcha.endpoint } : {}), development: config.development, paused: store.paused(), tags: CATALOG_TAGS, limits: CATALOG_LIMITS,
         artCategories: ART_CATEGORIES, artLimits: ART_LIMITS, backgroundTags: BACKGROUND_TAGS, backgroundLimits: BACKGROUND_LIMITS, moderationUrl: config.moderationUrl });
+      // The side menu's numbers (src/shell/SiteShell.jsx): published grids, backgrounds and guides, by tag too.
+      if (path === '/counts' && method === 'GET') {
+        const now = Date.now();
+        if (!menuCounts || now - menuCounts.at > 300_000) {
+          const tags = (rows) => Object.fromEntries(rows.map((row) => [row.tag, row.n]));
+          const shown = "FROM works w JOIN revisions r INDEXED BY revisions_list ON r.id=w.public_revision";
+          gallery(); guides();
+          menuCounts = { at: now, value: {
+            grids: store.get(`SELECT count(*) n ${shown} WHERE w.state='active'`).n,
+            backgrounds: store.get("SELECT count(*) n FROM backgrounds WHERE status='approved'").n,
+            guides: store.get("SELECT count(*) n FROM guides WHERE status='approved'").n,
+            gridTags: tags(store.all(`SELECT j.value tag, count(*) n ${shown}, json_each(r.tags) j WHERE w.state='active' GROUP BY j.value`)),
+            backgroundTags: tags(store.all("SELECT j.value tag, count(*) n FROM backgrounds b, json_each(b.tags) j WHERE b.status='approved' GROUP BY j.value")) } };
+        }
+        response.setHeader('Cache-Control', 'public, max-age=300');
+        return send(200, menuCounts.value);
+      }
       // The workshop's «Реклама» page: the site's numbers for advertisers (server/site-stats.mjs audience).
       if (path === '/audience' && method === 'GET') { response.setHeader('Cache-Control', 'public, max-age=600'); return send(200, stats.audience()); }
-      // The advertising place (server/site-spot.mjs): what the pages draw, and its banner.
+      // The advertising places (server/site-spot.mjs): the banners that run today, and their pictures.
       if (path === '/spot' && method === 'GET') {
         const { tag, body } = spot.public(), etag = `"spot-${tag}"`;
         response.setHeader('Cache-Control', 'no-cache'); response.setHeader('ETag', etag);
@@ -703,7 +763,9 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         const tag = url.searchParams.get('tag') || '', aspect = url.searchParams.get('aspect') || '', query = (url.searchParams.get('q') || '').trim().slice(0, 80);
         if (tag && !BACKGROUND_TAGS.includes(tag)) fail(400, 'Неизвестный тег.');
         if (aspect && !Object.hasOwn(MENU_SIZES, aspect)) fail(400, 'Неизвестный формат экрана.');
-        return send(200, gallery().list({ query, tag, aspect, popular: sortOf(url), account: user?.id || null, page: Math.min(1000, Math.max(0, Number(url.searchParams.get('page')) || 0)) | 0 }));
+        const found = gallery().list({ query, tag, aspect, popular: sortOf(url), account: user?.id || null, page: Math.min(1000, Math.max(0, Number(url.searchParams.get('page')) || 0)) | 0 });
+        // ?home: the tiles of the home page (server/home-words.mjs).
+        return send(200, url.searchParams.has('home') ? { ...found, items: found.items.filter((item) => !rudeText(item.title)) } : found);
       }
       if (path === '/backgrounds' && method === 'POST') {
         const upload = unpackBackgroundUpload(await readBytes(request, BACKGROUND_LIMITS.video + BACKGROUND_LIMITS.poster + 8_000));
@@ -717,7 +779,8 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       const backgroundItem = /^\/backgrounds\/([1-9]\d{0,12})$/.exec(path);
       if (backgroundItem && method === 'GET') return send(200, gallery().item(Number(backgroundItem[1]), user?.id || null));
       // Likes (Telegram accounts) and reports (anyone, with the captcha) as for grids.
-      const backgroundAction = /^\/backgrounds\/([1-9]\d{0,12})\/(like|report|downloaded|comments)$/.exec(path);
+      const backgroundAction = /^\/backgrounds\/([1-9]\d{0,12})\/(like|report|downloaded|comments|around)$/.exec(path);
+      if (backgroundAction?.[2] === 'around' && method === 'GET') return send(200, gallery().around(Number(backgroundAction[1]), user?.id || null));
       if (backgroundAction && backgroundAction[2] === 'like' && method === 'PUT') {
         const member = requireUser(), body = await readJSON(request);
         if (typeof body.liked !== 'boolean') fail(400, 'Неверное значение лайка.');
@@ -759,10 +822,10 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       if (backgroundStatus && method === 'GET') { response.setHeader('Cache-Control', 'no-store'); return send(200, gallery().status(Number(backgroundStatus[1]), url.searchParams.get('token') || '')); }
       const backgroundFile = BACKGROUND_FILE.exec(path);
       if (backgroundFile && ['GET', 'HEAD'].includes(method)) {
-        const kind = { 'poster.jpg': 'poster', 'preview.webm': 'preview' }[backgroundFile[2]] || 'video';
+        const kind = { 'poster.jpg': 'poster', 'preview.webm': 'preview', 'cover.webm': 'cover', 'cover.jpg': 'still' }[backgroundFile[2]] || 'video';
         const file = gallery().media(Number(backgroundFile[1]), kind, canReview(user), user?.id || null);
         // A background's files never change; pending ones stay private to admins and moderators.
-        return sendFile(request, response, file, kind === 'poster' ? 'image/jpeg' : 'video/webm', file.public ? 'public, max-age=31536000, immutable' : 'private, no-store',
+        return sendFile(request, response, file, kind === 'poster' || kind === 'still' ? 'image/jpeg' : 'video/webm', file.public ? 'public, max-age=31536000, immutable' : 'private, no-store',
           file.public && kind !== 'video' ? MEDIA_SHARED : 0);
       }
       // The landing page's random well-liked grid. Never cached, so every visit draws again. The
@@ -802,10 +865,11 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
               : { title: 'Dotadle — угадай героя дня', description: 'Угадай героя Dota 2 по портрету из символов. Новый герой каждый день, 6 попыток: с каждой ошибкой картинка чётче.',
                 url: `${config.origin}/dotadle`, image: `${config.origin}/api/catalog/preview/dotadle.jpg`, alt: 'Dotadle — угадай героя Dota 2' };
           }
-          const backgroundId = url.searchParams.get('background') || '';
-          if (page[1] === 'customize' && /^[1-9]\d{0,12}$/.test(backgroundId)) {
+          // A background's page, and the builder with it: the page is the address search engines keep.
+          const backgroundId = (page[1] === 'customize' ? url.searchParams.get('background') : page[1] === 'workshop' && url.searchParams.has('backgrounds') ? url.searchParams.get('id') : '') || '';
+          if ( /^[1-9]\d{0,12}$/.test(backgroundId)) {
             const row = gallery().get(Number(backgroundId));
-            if (row?.status === 'approved') meta = { title: previewTitle(row, backgroundAuthor(row)), description: PREVIEW_TEXT.background, url: `${config.origin}/customize?background=${row.id}`,
+            if (row?.status === 'approved') meta = { title: previewTitle(row, backgroundAuthor(row)), description: PREVIEW_TEXT.background, url: `${config.origin}/workshop?backgrounds&id=${row.id}`,
               image: `${config.origin}/api/catalog/preview/background/${row.id}.jpg?updated=${row.updated}`, alt: `Фон «${row.title}»` };
           }
         } catch (error) { if (!(error instanceof CatalogError)) throw error; }
@@ -857,13 +921,13 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
           'Cache-Control': url.searchParams.get('revision') === String(item.revision) ? 'public, max-age=86400' : 'no-cache' });
         return response.end(image);
       }
-      if (path === '/works' && method === 'GET') return send(200, store.list({ query: (url.searchParams.get('q') || '').slice(0, 80), tag: url.searchParams.get('tag') || '', popular: sortOf(url), account: user?.id, page: Math.min(1000, Math.max(0, Number(url.searchParams.get('page')) || 0)) | 0 }));
+      if (path === '/works' && method === 'GET') return send(200, store.list({ query: (url.searchParams.get('q') || '').slice(0, 80), tag: url.searchParams.get('tag') || '', popular: sortOf(url), account: user?.id, home: url.searchParams.has('home'), page: Math.min(1000, Math.max(0, Number(url.searchParams.get('page')) || 0)) | 0 }));
       // Before sending: the published works a grid or a background looks like (server/similarity.mjs).
       if (path === '/works/similar' && method === 'POST') {
         const body = await readJSON(request);
         store.rate(`similar:${ipHash}`, 30, 60_000);
         const grid = normalizeCatalogGrid(body.grid).grid;
-        return send(200, { similar: store.similarity.similarToGrid(grid, { work: typeof body.work === 'string' ? body.work : '', account: user?.id || null }) });
+        return send(200, { similar: store.similarity.similarToGrid(grid, { work: typeof body.work === 'string' ? body.work : '', account: user?.id || null, browser: identity.browser }) });
       }
       if (path === '/backgrounds/similar' && method === 'POST') {
         store.rate(`similar-bg:${ipHash}`, 10, 60_000);
@@ -872,7 +936,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         const frames = [];
         for (let at = 0; at < raw.length; at += size) frames.push(backgroundFrame(raw.subarray(at, at + size)));
         gallery();  // its tables
-        return send(200, { similar: await store.similarity.similarToBackground(backgroundFingerprint(frames), { account: user?.id || null }) });
+        return send(200, { similar: await store.similarity.similarToBackground(backgroundFingerprint(frames), { account: user?.id || null, browser: identity.browser }) });
       }
       // «Загрузить пачкой»: what the account may still send today, and a ticket for that many grids.
       if (path === '/works/batch' && method === 'GET') return send(200, batches.allowance(requireUser().id));
@@ -891,7 +955,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         if (concurrentReceipt) return send(200, concurrentReceipt);
         return send(201, store.save(body, identity, null, null, null, user?.id));
       }
-      const match = /^\/(works|manage)\/([0-9a-f-]{36})(?:\/(download|downloaded|report|like|claim|grid|subscribe|comments))?$/.exec(path);
+      const match = /^\/(works|manage)\/([0-9a-f-]{36})(?:\/(download|downloaded|report|like|claim|grid|subscribe|comments|around))?$/.exec(path);
       if (match) {
         const [, scope, id, operation] = match;
         if (scope === 'works' && operation === 'grid' && method === 'GET') {
@@ -919,6 +983,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
             response.setHeader('Content-Disposition', 'attachment; filename="hero_grid_config.json"'); return send(200, withGridNote(pickSafeGrid(item.grid)));
           }
           if (!operation) return send(200, item);
+          if (operation === 'around') return send(200, store.around(id, user?.id));
         }
         if (scope === 'manage' && operation === 'claim' && method === 'POST') return send(200, accounts.claim(id, token(request), requireUser()));
         if (scope === 'works' && operation === 'comments') {
@@ -997,7 +1062,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
           if (typeof body.on !== 'boolean') fail(400, 'Неверный запрос.');
           const { account, changed } = store.profiles.setBadge(badgeMatch[1], body.badge, body.on);
           if (changed) store.audit(`profile:${badgeMatch[1]}`, `badge-${body.on ? 'on' : 'off'}:${body.badge}`, actor);
-          return send(200, { badges: store.profiles.badges(account, creatorStats(account).likes) });
+          return send(200, store.profiles.badgeLists(account, creatorStats(account).likes));
         }
         // A row of a minigame's table that cannot be real: the account goes off the game's tables (all
         // boards and periods), with `ban` it stays off (server/minigames.mjs remove); recorded in «Журнал».
@@ -1012,9 +1077,32 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         // «Реклама» (server/site-spot.mjs): admins only — a moderator's requests stop at moderatorAllows.
         if (path === '/admin/spot' && method === 'GET') return send(200, spot.admin());
         if (path === '/admin/spot' && method === 'PATCH') return send(200, spot.update(await readJSON(request), actor));
-        if (path === '/admin/spot/banner' && method === 'PUT') return send(200, await spot.setBanner(await readBytes(request, SPOT_LIMITS.bytes + 1024), actor));
+        if (path === '/admin/spot/stats' && method === 'GET') return send(200, spot.stats(periodOf(Object.fromEntries(url.searchParams), store.now()), { item: Number(url.searchParams.get('item')) || 0 }));
+        if (path === '/admin/spot/items' && method === 'POST') return send(201, await spot.addItem(await readBytes(request, SPOT_LIMITS.bytes + 1024), url.searchParams.get('name'), actor));
+        if (path === '/admin/spot/menu' && method === 'POST') return send(201, spot.addMenu(await readJSON(request), actor));
+        const spotItem = /^\/admin\/spot\/items\/([1-9]\d{0,8})(\/picture)?$/.exec(path);
+        if (spotItem && !spotItem[2] && method === 'PATCH') return send(200, spot.updateItem(Number(spotItem[1]), await readJSON(request), actor));
+        if (spotItem?.[2] && method === 'PUT') return send(200, await spot.setPicture(Number(spotItem[1]), await readBytes(request, SPOT_LIMITS.bytes + 1024), actor));
         // Who decided what lately, on the site and in Telegram (server/admin-journal.mjs).
-        if (path === '/admin/journal' && method === 'GET') return send(200, adminJournal(store, { before: Number(url.searchParams.get('before')) || 0 }));
+        if (path === '/admin/journal' && method === 'GET') return send(200, adminJournal(store, { before: Number(url.searchParams.get('before')) || 0,
+          show: url.searchParams.get('show') || '', who: url.searchParams.get('who') || '', q: url.searchParams.get('q') || '' }));
+        const journalMatch = /^\/admin\/journal\/([1-9]\d{0,12})$/.exec(path);
+        if (journalMatch && method === 'GET') return send(200, journalEntry(store, Number(journalMatch[1])));
+        if (journalMatch && method === 'POST') {
+          const body = await readJSON(request);
+          if (!['recheck', 'hide', 'restore', 'reject'].includes(body.action)) fail(400, 'Неизвестное действие.');
+          return send(200, journalAct(store, Number(journalMatch[1]), { action: body.action, reason: catalogText(body.reason ?? '', 500, 'Причина') },
+            { actor, sections: { backgrounds: gallery, arts: () => arts, guides, widgets } }));
+        }
+        // A grid of any state for the journal's and a person's pictures; a stored version never changes.
+        const workGrid = /^\/admin\/works\/([0-9a-f-]{36})\/grid$/.exec(path);
+        if (workGrid && method === 'GET') {
+          const row = store.get('SELECT grid FROM revisions WHERE work=? AND id=?', workGrid[1], Number(url.searchParams.get('revision')) || 0);
+          if (!row) fail(404, 'Этой версии сетки уже нет.');
+          response.setHeader('Cache-Control', 'private, max-age=86400');
+          response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          return response.end(row.grid);
+        }
         // «Статистика» (server/site-stats.mjs): visits, sign-ups, downloads and activity for 7, 30, 90 or 365 days.
         if (path === '/admin/stats' && method === 'GET') return send(200, stats.report(Number(url.searchParams.get('days')) || 30));
         if (path === '/admin/stats/live' && method === 'GET') return send(200, stats.live());
@@ -1035,7 +1123,20 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         if (path === '/admin/dotadle/misses' && method === 'GET') return send(200, { items: dotadle.misses(7) });
         // «Пользователи» (server/admin-users.mjs): everyone who signed in with Telegram, their profile and Telegram.
         if (path === '/admin/users' && method === 'GET') return send(200, adminUsers(store, stats, { q: url.searchParams.get('q') || '', sort: url.searchParams.get('sort') || 'new',
-          offset: Number(url.searchParams.get('offset')) || 0, source: url.searchParams.get('source') || '', admins: config.admins || new Set() }));
+          offset: Number(url.searchParams.get('offset')) || 0, source: url.searchParams.get('source') || '', group: url.searchParams.get('group') || '', admins: config.admins || new Set() }));
+        // A person's page there: the latest works, the likes on all of them, what happened to the account.
+        const userMatch = /^\/admin\/users\/([1-9]\d{0,15})(\/restrict)?$/.exec(path);
+        if (userMatch && !userMatch[2] && method === 'GET') {
+          const account = userMatch[1];
+          if (!store.get('SELECT 1 x FROM accounts WHERE id=?', account)) fail(404, 'Такого пользователя нет.');
+          const { total, items } = creatorWorks(account, user.id);
+          return send(200, { id: account, likes: store.profiles.likes(account, true), total, works: items.slice(0, 8), story: userStory(store, stats, account) });
+        }
+        if (userMatch?.[2] && method === 'POST') {
+          const body = await readJSON(request);
+          if (isAdmin({ id: userMatch[1] })) fail(409, 'Администратора ограничить нельзя.');
+          return send(200, { blocked: restrict(store, userMatch[1], body.days, actor) });
+        }
         const search = (url.searchParams.get('q') || '').trim().slice(0, 80);
         if (path.startsWith('/admin/guides') && await guideAdminRoutes({ request, url, path, method, send, guides, readJSON, actor, search, limit })) return;
         if (path === '/admin/works' && method === 'GET') return send(200, { ...store.moderation(url.searchParams.get('filter'), Math.max(0, Math.min(1000, Number(url.searchParams.get('page')) || 0)) | 0, search),
@@ -1066,8 +1167,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       send(status, { error: status === 500 ? 'Не удалось сохранить данные. Попробуй ещё раз.' : error.message, ...(error.extra || {}) });
     }
   };
-  // A creator's page: the profile, their published grids, backgrounds and guides, and the likes they got
-  // on all of them.
+  // A creator's page: the profile, the first part of what they published, and the likes they got on all of it.
   // What a creator published and how many likes it got (their profile page, the like badges).
   function creatorStats(account) {
     const count = (sql) => store.get(sql, account).n;
@@ -1090,15 +1190,24 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
     const counts = [[stats.likes, ['лайк', 'лайка', 'лайков']], [stats.grids, ['сетка', 'сетки', 'сеток']], [stats.backgrounds, ['фон', 'фона', 'фонов']], [stats.guides, ['гайд', 'гайда', 'гайдов']]]
       .filter(([n], i) => i === 0 || n > 0).map(([n, forms]) => `${n} ${forms[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2]}`).join(' · ');
     const badges = store.profiles.badges(row.account, stats.likes).map(badgeOf).filter(Boolean);
-    const version = createHmac('sha256', 'profile-preview').update(JSON.stringify(['medals', card.nickname, card.avatar, badges.map((b) => b.id), counts])).digest('hex').slice(0, 12);
-    return { key, nickname: card.nickname, bio: card.bio.replace(/\s+/g, ' ').slice(0, 200), stats: counts, version, badges, avatar: store.profiles.avatar(key).body };
+    const version = createHmac('sha256', 'profile-preview').update(JSON.stringify(['words', card.nickname, card.avatar, badges.map((b) => b.id), counts])).digest('hex').slice(0, 12);
+    return { key, nickname: card.nickname, bio: card.bio.replace(/\s+/g, ' ').slice(0, 200), stats: counts, version, badges, avatar: store.profiles.avatar(key, true).body };
   }
-  function creatorPage(key, viewer) {
+  // A part of what a creator published: `kind` one of WORK_KINDS or 'all', in the order asked for over all of it
+  // (guides have no downloads), WORKS_PART from `offset` on. Only what is shown becomes cards.
+  function creatorWorks(account, viewer, { kind = 'all', sort = 'new', offset = 0 } = {}) {
+    gallery(); guides();  // their tables
+    const rows = (kind === 'all' ? WORK_KINDS : [kind]).flatMap((name) => store.all(WORK_ROWS[name](sort), account).map((row) => ({ kind: name, ...row })));
+    rows.sort((a, b) => b.value - a.value || b.made - a.made);
+    const card = { grids: ({ id }) => store.publicCard(id, viewer), backgrounds: ({ id }) => gallery().card(id, viewer), guides: ({ id }) => guides().publicCard(id) };
+    return { total: rows.length, items: rows.slice(offset, offset + WORKS_PART).map((row) => ({ kind: row.kind, item: { ...card[row.kind](row), created: row.made } })) };
+  }
+  function creatorPage(key, viewer, admin = false) {
     const row = store.profiles.byKey(key), account = row.account;
-    const grids = store.all("SELECT id FROM works WHERE account=? AND state='active' AND public_revision IS NOT NULL ORDER BY created DESC LIMIT 60", account)
-      .map(({ id }) => store.publicCard(id, viewer));
-    const backgrounds = gallery().byAccount(account, viewer), guideCards = guides().byAccount(account), stats = creatorStats(account);
-    return { ...store.profiles.card(row), badges: store.profiles.badges(account, stats.likes), mine: viewer === account, stats, grids, backgrounds, guides: guideCards,
+    const stats = creatorStats(account);
+    // The hidden ones: only for their owner and the admins, who see what is given.
+    const lists = store.profiles.badgeLists(account, stats.likes);
+    return { ...store.profiles.card(row), badges: lists.badges, ...(viewer === account || admin ? { hiddenBadges: lists.hiddenBadges } : {}), mine: viewer === account, stats, cover: gallery().profileCover(row), works: creatorWorks(account, viewer),
       followable: viewer !== account, subscribed: !!(viewer && store.get('SELECT 1 x FROM subscriptions WHERE account=? AND author=?', viewer, account)),
       // Dotadle (asked for on 2026-10-06): the streak and the wins, once the account has played.
       dotadle: (({ played, won, streak, best }) => played ? { played, won, streak, best } : null)(dotadle.stats(account)),
@@ -1115,6 +1224,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   server.listen(port, '127.0.0.1', () => console.log(`Catalog API: http://127.0.0.1:${port} (${config.development ? 'local testing; ALTCHA enabled' : 'production'})`));
   // Backgrounds sent before fingerprints get theirs in the background (server/similarity.mjs).
   setTimeout(() => gallery().fingerprintMissing().then((n) => n && console.log(`Отпечатки фонов: ${n}`), () => {}), 10_000).unref();
+  // And the grids published before their glyphs were compared.
+  setTimeout(() => store.similarity.mapMissing().then((n) => n && console.log(`Карты сеток: ${n}`), (problem) => console.error(`Карты сеток: ${problem.message}`)), 60_000).unref();
   // The hover copies of the backgrounds sent before them (server/catalog-backgrounds.mjs PREVIEW), after the fingerprints.
   setTimeout(() => gallery().previewMissing().then((n) => n && console.log(`Превью фонов: ${n}`), () => {}), 30_000).unref();
   // Dota's texts for «Тексты»: the first copy soon after the start, then every six hours (server/dota-texts.mjs).

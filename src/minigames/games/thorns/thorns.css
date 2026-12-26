@@ -325,7 +325,7 @@
 .th-check input { position: absolute; opacity: 0; }
 .th-check i { display: inline-block; width: 16px; height: 16px; border: 1px solid #8b989e; border-radius: 2px; background: #0b111a; flex: none; }
 .th-check input:checked + i { background: radial-gradient(var(--gold1), var(--gold3)); }
-.th-check input:focus-visible + i { outline: 2px solid #fff; }
+:root[data-keys] .th-check input:focus-visible + i { outline: 2px solid #fff; }
 .LeaderboardContainer { display: flex; flex-direction: column; gap: 4px; }
 .LeaderListHeader { display: flex; justify-content: space-between; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: rgba(241,249,255,.5); margin-bottom: 4px; }
 .LeaderboardRow { display: flex; justify-content: space-between; align-items: center; height: 26px; padding: 0 10px 0 6px; background: rgba(0,0,0,.33); font-size: 15px; }
@@ -370,7 +370,7 @@
 .ChooseHeroButton:active { transform: scale(0.94); filter: brightness(0.5); }
 .ChooseHeroButton.selected { transform: none; z-index: 1; }
 .ChooseHeroButton.selected .ChooseHeroBorder { border-width: 6px; }
-.ChooseHeroButton:focus-visible { outline: 2px solid #fff; }
+:root[data-keys] .ChooseHeroButton:focus-visible { outline: 2px solid #fff; }
 .HeroSelectActions { position: absolute; left: 50%; bottom: 36px; width: 520px; transform: translateX(-50%); display: flex; justify-content: center; align-items: center; }
 .HeroSelectActions .mg-button { min-width: 300px; }
 .BackArrowButton { position: absolute; left: 0; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; border: 1px solid var(--gold2); border-radius: 50%; background: linear-gradient(#30385a, #111422); box-shadow: 0 6px 24px rgba(0,0,0,.4); cursor: pointer; transition: transform 0.1s; }

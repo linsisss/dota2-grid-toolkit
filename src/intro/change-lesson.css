@@ -1,0 +1,16 @@
+/* The lesson of a grid's page (src/intro/ChangeLesson.jsx), in 1193 × 640: the grid, and the page's buttons under it. */
+.cl.sc-stage { background: #17171c; }
+.cl-sheet { position: absolute; left: 0; top: 0; width: 1193px; height: 593px; transform-origin: 50% 0; border-radius: 6px; overflow: hidden; background: #131318; transition: transform .7s cubic-bezier(.45, .05, .2, 1); transform: translateY(23px); }
+.is-page > .sc-in > .cl-sheet { transform: scale(.86); } .is-sent .cl-sheet { transform: translateY(26px) scale(.68); }
+.cl-ground { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .6s; } .is-editor .cl-ground { opacity: 0; }
+.cl-lines { position: absolute; inset: 0; background: radial-gradient(circle, #34343f 1.3px, transparent 1.6px) 0 0 / 28px 28px; opacity: 0; transition: opacity .6s; } .is-editor .cl-lines { opacity: 1; }
+.cl-art { position: absolute; left: 790px; top: 52px; width: 360px; height: 476px; }
+.cl-row > span:not(.sc-frame) { position: absolute; left: 0; top: 0; opacity: 0; transition: transform .45s cubic-bezier(.45, .05, .2, 1), opacity .25s; } .cl-row > span.is-in { opacity: 1; }
+.cl-row > span > img { opacity: 1; width: 100%; height: 100%; }
+.cl-row > span > i { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; background: #17171ce0; color: #fff; opacity: 0; transition: opacity .2s; } .cl-row > span > i.is-on { opacity: 1; }
+.cl-under { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; gap: 18px; opacity: 0; transform: translateY(60px); transition: transform .6s cubic-bezier(.3, 1, .4, 1), opacity .3s; } .is-page .cl-under { opacity: 1; transform: none; }
+.cl-under > span, .cl-save { display: flex; align-items: center; gap: 14px; height: 74px; padding: 0 30px; border-radius: 12px; background: #524780; color: #f3f2f7; font: 600 26px/1 var(--gs-font, Onest, sans-serif); white-space: nowrap; }
+.cl-under > .is-primary { background: #32323d; } .cl-save { position: absolute; right: 18px; top: 14px; z-index: 3; height: 62px; background: #c4b5ed; color: #1c1728; opacity: 0; transition: opacity .3s; } .cl-save.is-on { opacity: 1; }
+.cl-send { position: absolute; left: 0; right: 0; bottom: 34px; display: flex; align-items: center; justify-content: center; gap: 26px; opacity: 0; transform: translateY(70px); transition: transform .7s cubic-bezier(.3, 1, .4, 1), opacity .4s; } .is-sent .cl-send { opacity: 1; transform: none; }
+.cl-send > span { display: flex; align-items: center; gap: 16px; height: 84px; padding: 0 30px; border-radius: 14px; background: #2b2b34; color: #f3f2f7; font: 600 25px/1 var(--gs-font, Onest, sans-serif); transition: background-color .4s; } .cl-send > span.is-on { background: #2f6b4a; }
+.cl-send > i { width: 190px; height: 6px; border-radius: 3px; background: #34343f; overflow: hidden; } .cl-send b { display: block; height: 100%; border-radius: 3px; background: #c4b5ed; transform: scaleX(0); transform-origin: 0 0; } .is-sent .cl-send b { transform: none; transition: transform 1.3s .2s cubic-bezier(.45, .05, .2, 1); }

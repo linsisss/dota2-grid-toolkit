@@ -44,7 +44,7 @@ export default function SubmissionForm({ grid, existing, token, onSaved }) {
   if (result) return <div className="catalog-receipt"><span className="catalog-receipt-mark"><Icon name="check"/></span><h3>{t('Сетка на проверке')}</h3>
     <p>{result.linked ? t('После одобрения она появится в мастерской, а бот напишет тебе в Telegram.') : t('После одобрения она появится в мастерской.')} {existing?.published ? t('До этого посетители видят прежнюю версию.') : t('Проверить статус можно по ссылке ниже.')}</p>
     <label>{result.linked ? t('Ссылка на публикацию') : t('Секретная ссылка управления')}<input readOnly value={result.link} onFocus={event => event.target.select()} aria-label={result.linked ? t('Ссылка на публикацию') : t('Секретная ссылка управления')}/></label>
-    <div className="catalog-actions"><button className="catalog-button primary" onClick={async () => { try { await navigator.clipboard.writeText(result.link); setCopied(true); } catch { setError(t('Скопируй ссылку вручную из поля.')); } }}>{copied ? t('Скопировано') : t('Скопировать ссылку')}</button><a className="catalog-button" href={result.link}>{t('Открыть статус')}<Icon name="arrow"/></a></div>
+    <div className="catalog-actions"><button className="catalog-button primary" onClick={async () => { try { await navigator.clipboard.writeText(result.link); setCopied(true); } catch { setError(t('Скопируй ссылку вручную из поля.')); } }}>{copied ? t('Скопировано') : t('Скопировать ссылку')}</button><a className="catalog-button" href={result.link}>{t('Открыть статус')}</a></div>
     <p className="catalog-muted">{result.linked ? t('Сетка привязана к твоему аккаунту. Она доступна в «Моих публикациях» на любом устройстве после входа.') : <>{result.stored ? t('Ссылка сохранена в этом браузере, в разделе «Мои публикации».') : t('Браузер не разрешил сохранить ссылку. Скопируй её сейчас.')} {t('Сохрани её для привязки к аккаунту: тогда бот сообщит об одобрении, а сетку можно будет менять после публикации. Не передавай её другим. Без ссылки и данных браузера восстановить доступ не получится.')}</>}</p>{error && <Notice error>{error}</Notice>}
   </div>;
   return <form className="catalog-submit" onSubmit={submit} aria-busy={busy}>
@@ -61,7 +61,7 @@ export default function SubmissionForm({ grid, existing, token, onSaved }) {
       <Captcha config={config} onToken={setCaptcha} reset={reset} hideSuccess/>
       {(error || configError) && <Notice error>{error || configError}{duplicate && <> <a href={`${CATALOG_PATH}?id=${duplicate}`}>{t('Открыть сетку')}</a></>}</Notice>}
       {config?.paused && <Notice>{t('Приём временно приостановлен. Попробуй позже.')}</Notice>}
-      <button className="catalog-button primary" disabled={busy || !config || config.paused || !captcha || !title.trim()}>{busy ? t('Отправляем…') : existing ? t('Отправить изменения') : t('Отправить на проверку')}<Icon name="arrow"/></button>
+      <button className="catalog-button primary" disabled={busy || !config || config.paused || !captcha || !title.trim() || !!similar[0]?.copy}>{busy ? t('Отправляем…') : existing ? t('Отправить изменения') : t('Отправить на проверку')}</button>
     </div>
   </form>;
 }

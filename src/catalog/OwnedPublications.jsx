@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Icon } from './Common.jsx';
 import GridPreview from './GridPreview.jsx';
 import { catalogAPI, CATALOG_PATH, downloadGrid, managementLink } from './api.js';
 import { locale, t, translateMessage } from '../../scripts/i18n.mjs';
+
+const FirstPublication = lazy(() => import('./FirstPublication.jsx'));
 
 function PublicationCard({ entry, token, accountId }) {
   const card = useRef(null);
@@ -50,12 +52,12 @@ function PublicationCard({ entry, token, accountId }) {
 export default function OwnedPublications({ items, guestItems, auth }) {
   const count = items.length + guestItems.length;
   return <section className="catalog-owned" aria-label={t('Мои публикации')}>
-    <div className="catalog-results publication-summary"><span>{t('Публикаций: {count}', { count })}</span>
+    {(count > 0 || !auth.user) && <div className="catalog-results publication-summary">{count > 0 && <span>{t('Публикаций: {count}', { count })}</span>}
       {!auth.user && <p>{t('Без входа доступны заявки этого браузера.')} <button className="catalog-link" onClick={() => auth.requestLogin('', 'mine')}>{t('Войти')}</button></p>}
-    </div>
+    </div>}
     {count ? <div className="catalog-grid publication-files">
       {items.map(item => <PublicationCard key={`${auth.user?.id}:${item.id}`} entry={item} accountId={auth.user?.id}/>)}
       {guestItems.map(item => <PublicationCard key={`guest:${item.id}`} entry={item} token={item.token} accountId={auth.user?.id}/>)}
-    </div> : <div className="catalog-empty"><Icon name="grid"/><h2>{t('Публикаций пока нет')}</h2><p>{t('Отправь сетку через «Экспортировать» → «Опубликовать в мастерскую».')}</p></div>}
+    </div> : <Suspense fallback={null}><FirstPublication kind="grids" auth={auth}/></Suspense>}
   </section>;
 }

@@ -32,7 +32,7 @@ export default function CommunityDialog({ onClose, error = '', report: reportFir
       <section>
         <h3 className="support-label">Telegram</h3>
         <a className="support-card community-card" href={COMMUNITY.chat} target="_blank" rel="noreferrer">
-          <span className="support-card-icon community-logo"><Icon name="telegramLogo" size={22}/></span>
+          <span className="support-card-icon community-logo"><Icon name="telegram" size={22}/></span>
           <span><strong>{t('Чат пользователей')}</strong><small>{t('Вопросы, баги и идеи — отвечаем там же')}</small></span>
           <Icon name="external" size={16}/>
         </a>

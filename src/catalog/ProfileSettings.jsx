@@ -1,63 +1,79 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Modal, Notice } from './Common.jsx';
 import { catalogAPI } from './api.js';
-import { profilePath } from './Creator.jsx';
+import AvatarCrop, { PICTURES } from './AvatarCrop.jsx';
 import { NOTIFICATIONS } from '../../scripts/profile-notifications.mjs';
+import { isNewYear, setLights } from '../../scripts/season.mjs';
+import { useLights } from '../season/SeasonSwitch.jsx';
+import LanguageSwitch from '../LanguageSwitch.jsx';
 import { locale, t } from '../../scripts/i18n.mjs';
+import './settings.css';
 
-// One's own creator profile (server/profiles.mjs): the nickname (once a week), a few lines about
-// oneself, whether the Telegram @username shows, and the avatar — the pattern, the Telegram photo or a
-// picture of one's own (each avatar choice is saved at once), and which messages the bot sends in Telegram
-// (scripts/profile-notifications.mjs; each switch is saved at once, the form's unsaved fields stay).
-// `onSaved`: the account is re-read so the header shows the new nickname and avatar.
-const BIO = 300;
+// «Настройки» (redone on 2026-12-26: one long form before): three sections in the window, a menu at their left.
+// «Профиль» — the avatar (a pattern, the Telegram photo or a picture of one's own), the nickname (once a week) and
+// whether the Telegram @username shows; «Сообщения бота» (scripts/profile-notifications.mjs); «Сайт» — the language
+// and the New Year lights. Everything is saved at once, only the nickname has a button. The lines about oneself are
+// changed on the profile itself (CreatorProfile.jsx Bio). `onSaved`: the account is read again for the header.
+const SECTIONS = [['profile', 'user', 'Профиль'], ['messages', 'bell', 'Сообщения бота'], ['site', 'monitor', 'Сайт']];
+function Toggle({ on, onChange, disabled = false, label, hint }) {
+  return <button type="button" role="switch" aria-checked={on} className="set-row set-toggle" disabled={disabled} onClick={() => onChange(!on)}>
+    <span><b>{label}</b>{hint && <small>{hint}</small>}</span><i aria-hidden="true"/></button>;
+}
 export default function ProfileSettings({ onClose, onSaved }) {
-  const [profile, setProfile] = useState(null), [form, setForm] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const file = useRef(null);
-  const take = (value) => { setProfile(value); setForm({ nickname: value.nickname, bio: value.bio, telegram: value.telegram }); };
-  useEffect(() => { catalogAPI('/profile').then(take, (e) => setError(e.message)); }, []);
-  async function run(request, after = null) {
-    setBusy(true); setError('');
-    try { const value = await request(); take(value); await onSaved?.(); after?.(); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  const [profile, setProfile] = useState(null), [nickname, setNickname] = useState(''), [section, setSection] = useState('profile'), [error, setError] = useState(''), [busy, setBusy] = useState(''), [done, setDone] = useState(false);
+  const file = useRef(null), lights = useLights();
+  useEffect(() => { catalogAPI('/profile').then((value) => { setProfile(value); setNickname(value.nickname); }, (e) => setError(e.message)); }, []);
+  // `what` is the control being saved; `shown` — how it looks meanwhile (put back if the server refuses).
+  async function save(what, request, shown = null) {
+    const before = profile;
+    setBusy(what); setError(''); setDone(false);
+    if (shown) setProfile({ ...profile, ...shown });
+    try { const value = await request(); setProfile(value); if (what === 'nickname') { setNickname(value.nickname); setDone(true); } onSaved?.(); return true; }
+    catch (e) { setProfile(before); setError(e.message); return false; } finally { setBusy(''); }
   }
-  const avatar = (mode) => run(() => catalogAPI('/profile/avatar', { method: 'POST', body: { mode } }));
-  const [saving, setSaving] = useState('');
-  async function notify(id, on) {
-    setSaving(id); setError('');
-    try { const value = await catalogAPI('/profile', { method: 'PATCH', body: { notifications: { [id]: on } } }); setProfile((current) => ({ ...current, notifications: value.notifications })); }
-    catch (e) { setError(e.message); } finally { setSaving(''); }
-  }
-  const upload = (picked) => picked && run(() => catalogAPI('/profile/avatar', { method: 'PUT', raw: picked }));
-  if (!form) return <Modal title={t('Профиль')} icon="user" onClose={onClose}><div className="catalog-login-flow">{error ? <Notice error>{error}</Notice> : <p role="status">{t('Загружаем профиль…')}</p>}</div></Modal>;
-  const locked = profile.nicknameAt > Date.now(), changed = form.nickname !== profile.nickname || form.bio !== profile.bio || form.telegram !== profile.telegram;
-  return <Modal title={t('Профиль')} icon="user" size="md" lead={t('Так тебя видят в мастерской, фонах и гайдах.')} onClose={onClose}>
-    <form className="catalog-confirm profile-settings" onSubmit={(event) => { event.preventDefault(); if (changed) run(() => catalogAPI('/profile', { method: 'PATCH', body: form }), onClose); }}>
-      <div className="profile-avatar-row">
-        <img className="profile-avatar" src={profile.avatar} alt="" width="72" height="72"/>
-        <div className="profile-avatar-choices" role="group" aria-label={t('Аватарка')}>
-          <button type="button" className="catalog-button" aria-pressed={profile.avatarMode === 'pattern'} disabled={busy} onClick={() => avatar('pattern')}><Icon name="sparkle"/>{t('Узор')}</button>
-          <button type="button" className="catalog-button" aria-pressed={profile.avatarMode === 'telegram'} disabled={busy || !profile.telegramPhoto} onClick={() => avatar('telegram')}
-            title={profile.telegramPhoto ? undefined : t('В Telegram нет фото профиля, или оно скрыто от бота.')}><Icon name="telegram"/>{t('Фото из Telegram')}</button>
-          <button type="button" className="catalog-button" aria-pressed={profile.avatarMode === 'custom'} disabled={busy} onClick={() => file.current?.click()}><Icon name="image"/>{t('Своя картинка')}</button>
-          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="catalog-file" onChange={(event) => { upload(event.target.files[0]); event.target.value = ''; }}/>
-        </div>
+  const patch = (what, body, shown = body) => save(what, () => catalogAPI('/profile', { method: 'PATCH', body }), shown);
+  const avatar = (mode) => save('avatar', () => catalogAPI('/profile/avatar', { method: 'POST', body: { mode } }), { avatarMode: mode });
+  const [picked, setPicked] = useState(null);
+  const upload = async (blob) => { const value = await catalogAPI('/profile/avatar', { method: 'PUT', raw: blob }); setProfile(value); onSaved?.(); };
+  const locked = profile?.nicknameAt > Date.now(), renamed = profile && nickname !== profile.nickname;
+  const sections = {
+    profile: () => <>
+      <div className="set-avatar">
+        <button type="button" className={`set-avatar-face${busy === 'avatar' ? ' is-busy' : ''}`} disabled={!!busy} onClick={() => file.current?.click()} aria-label={t('Загрузить свою картинку')} title={t('Загрузить свою картинку')}>
+          <img src={profile.avatar} alt="" width="88" height="88"/><span aria-hidden="true"><Icon name={busy === 'avatar' ? 'loader' : 'camera'} size={24}/></span></button>
+        <div><b id="setAvatar">{t('Аватарка')}</b>
+          <div className="set-choice" role="group" aria-labelledby="setAvatar">
+            <button type="button" aria-pressed={profile.avatarMode === 'custom'} disabled={!!busy} onClick={() => file.current?.click()}>{t('Своя картинка')}</button>
+            <button type="button" aria-pressed={profile.avatarMode === 'telegram'} disabled={!!busy || !profile.telegramPhoto} onClick={() => avatar('telegram')}>{t('Фото из Telegram')}</button>
+            <button type="button" aria-pressed={profile.avatarMode === 'pattern'} disabled={!!busy} onClick={() => avatar('pattern')}>{t('Узор')}</button></div>
+          {!profile.telegramPhoto && <small>{t('В Telegram нет фото профиля, или оно скрыто от бота.')}</small>}</div>
+        <input ref={file} type="file" accept={PICTURES} className="catalog-file" onChange={(event) => { setPicked(event.target.files[0] || null); event.target.value = ''; }}/>
+        {picked && <AvatarCrop file={picked} onClose={() => setPicked(null)} onSave={upload}/>}
       </div>
-      <label>{t('Ник')}<input value={form.nickname} maxLength={20} disabled={locked} autoComplete="off" spellCheck={false}
-        onChange={(event) => setForm({ ...form, nickname: event.target.value.replace(/\s/g, '') })}/></label>
-      <p className="catalog-muted profile-hint">{locked ? t('Ник можно менять раз в неделю. Следующая смена — {date}.', { date: new Date(profile.nicknameAt).toLocaleDateString(locale, { day: 'numeric', month: 'long' }) })
-        : t('3–20 символов: буквы, цифры, _ . -. Менять ник можно раз в неделю.')}</p>
-      <label>{t('О себе')}<textarea rows={4} maxLength={BIO} value={form.bio} placeholder={t('Что делаешь, где тебя найти')} onChange={(event) => setForm({ ...form, bio: event.target.value })}/></label>
-      <p className="catalog-muted profile-hint">{t('Ссылки на Telegram, TikTok и YouTube будут кликабельными.')} {form.bio.length} / {BIO}</p>
-      <label className="catalog-check"><input type="checkbox" checked={form.telegram} disabled={!profile.username} onChange={(event) => setForm({ ...form, telegram: event.target.checked })}/>
-        {profile.username ? t('Показывать мой Telegram: @{username}', { username: profile.username }) : t('Показывать мой Telegram — в Telegram не задан @username')}</label>
-      <fieldset className="profile-notifications"><legend>{t('Сообщения от бота в Telegram')}</legend>
-        {NOTIFICATIONS.map((kind) => <label key={kind.id} className="catalog-check"><input type="checkbox" checked={profile.notifications?.[kind.id] !== false} disabled={saving === kind.id}
-          onChange={(event) => notify(kind.id, event.target.checked)}/><span>{t(kind.label)}<small>{t(kind.hint)}</small></span></label>)}
-      </fieldset>
-      {error && <Notice error>{error}</Notice>}
-      <div className="catalog-actions"><a className="catalog-link" href={profilePath(profile.key)}>{t('Открыть мой профиль')}<Icon name="arrow" size={14}/></a>
-        <button type="button" className="catalog-button" onClick={onClose}>{t('Закрыть')}</button>
-        <button className="catalog-button primary" disabled={busy || !changed}>{busy ? t('Сохраняем…') : t('Сохранить')}</button></div>
-    </form>
+      <form className="set-nick" onSubmit={(event) => { event.preventDefault(); if (renamed) patch('nickname', { nickname }, null); }}>
+        <label htmlFor="setNickname">{t('Ник')}</label>
+        <div><input id="setNickname" value={nickname} maxLength={20} disabled={locked} autoComplete="off" spellCheck={false} aria-describedby="setNicknameHint" onChange={(event) => { setDone(false); setNickname(event.target.value.replace(/\s/g, '')); }}/>
+          {!locked && <button className="catalog-button primary" disabled={!renamed || !!busy}>{busy === 'nickname' ? t('Сохраняем…') : t('Сохранить')}</button>}</div>
+        <small id="setNicknameHint" className={done ? 'is-done' : undefined}>{done && <Icon name="check" size={15}/>}{done ? t('Ник сохранён.') : locked ? t('Ник можно менять раз в неделю. Следующая смена — {date}.', { date: new Date(profile.nicknameAt).toLocaleDateString(locale, { day: 'numeric', month: 'long' }) })
+          : t('3–20 символов: буквы, цифры, _ . -. Менять ник можно раз в неделю.')}</small>
+      </form>
+      <Toggle on={!!profile.telegram && !!profile.username} disabled={!profile.username || busy === 'telegram'} onChange={(telegram) => patch('telegram', { telegram })}
+        label={t('Показывать Telegram в профиле')} hint={profile.username ? `@${profile.username}` : t('В Telegram не задано имя пользователя.')}/>
+    </>,
+    messages: () => <><p className="set-lead">{t('Бот пишет в Telegram только об этом.')}</p>{NOTIFICATIONS.map((kind) => <Toggle key={kind.id} on={profile.notifications?.[kind.id] !== false} disabled={busy === kind.id}
+      onChange={(on) => patch(kind.id, { notifications: { [kind.id]: on } }, { notifications: { ...profile.notifications, [kind.id]: on } })} label={t(kind.label)} hint={t(kind.hint)}/>)}</>,
+    site: () => <>
+      <div className="set-row"><span><b>{t('Язык')}</b></span><LanguageSwitch/></div>
+      {isNewYear() && <Toggle on={lights} onChange={setLights} label={t('Новогодние огни')} hint={t('Гирлянда и снег на страницах сайта.')}/>}
+    </>
+  };
+  return <Modal title={t('Настройки')} icon="settings" size="settings" onClose={onClose}>
+    <div className="set-body">
+      <nav className="set-nav" aria-label={t('Разделы настроек')}>{SECTIONS.map(([id, icon, label]) => <button key={id} type="button" aria-current={section === id ? 'page' : undefined} onClick={() => { setSection(id); setError(''); }}><Icon name={icon}/><span>{t(label)}</span></button>)}</nav>
+      <section className="set-main" key={section} aria-busy={!profile && !error}>
+        {error && <Notice error>{error}</Notice>}
+        {profile ? sections[section]() : !error && [0, 1, 2].map((i) => <span key={i} className="skeleton set-skeleton"/>)}
+      </section>
+    </div>
   </Modal>;
 }

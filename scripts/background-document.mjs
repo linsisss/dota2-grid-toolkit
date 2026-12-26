@@ -19,6 +19,9 @@ export function deviceScreen(width = globalThis.screen?.width, height = globalTh
   const [best, off] = BACKGROUND_SCREENS.map((aspect) => [aspect, Math.abs(Math.log(ratio / SCREEN_RATIOS[aspect]))]).sort((a, b) => a[1] - b[1])[0];
   return off < 0.04 ? best : '';
 }
+// Where a background stands behind a profile's head until its owner moves it: faces are in the upper third.
+export const COVER_FRAME = Object.freeze({ x: 50, y: 22, zoom: 1 });
+export const COVER_ZOOM = 3;
 export const BACKGROUND_LIMITS = Object.freeze({ video: 16_000_000, poster: 800_000, seconds: 31, daily: 3, accountDaily: 10, networkDaily: 20, pending: 300, storage: 10_000_000_000 });
 
 class ValidationError extends Error { constructor(message) { super(message); this.status = 400; } }

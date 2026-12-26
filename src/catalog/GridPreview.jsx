@@ -10,10 +10,10 @@ import { t } from '../../scripts/i18n.mjs';
 // Cards remount on every filter and page change. A published revision never
 // changes, so its grid is fetched once per page load and cached by the browser.
 const grids = new Map();
-function publishedGrid(id, revision) {
+function publishedGrid(id, revision, section = 'works') {
   const key = `${id}:${revision}`;
   if (!grids.has(key)) {
-    grids.set(key, catalogAPI(`/works/${id}/grid?revision=${revision}`).catch(error => { grids.delete(key); throw error; }));
+    grids.set(key, catalogAPI(`/${section}/${id}/grid?revision=${revision}`).catch(error => { grids.delete(key); throw error; }));
     if (grids.size > 24) grids.delete(grids.keys().next().value);
   }
   return grids.get(key);
@@ -38,7 +38,8 @@ function queueDraw(job) {
 // over a phone's 3× screen blurred dot art (one «.» is under 2 px there) into dust.
 const STEP = 64, MAX_WIDTH = 1193 * 2;
 const pixelWidth = (cssWidth) => Math.min(MAX_WIDTH, Math.max(STEP, Math.ceil(cssWidth * Math.min(3, globalThis.devicePixelRatio || 1) / STEP) * STEP));
-export default function GridPreview({ grid: supplied, id, revision, title = t('Превью сетки'), large = false }) {
+// `section`: where the grid is asked for; 'admin/works' has the ones that are not published too (admins only).
+export default function GridPreview({ grid: supplied, id, revision, section, title = t('Превью сетки'), large = false }) {
   const canvas = useRef(null), container = useRef(null);
   const [grid, setGrid] = useState(supplied), [error, setError] = useState('');
   const [background, setBackground] = useState(gridBackground), [pixels, setPixels] = useState(0);
@@ -54,10 +55,10 @@ export default function GridPreview({ grid: supplied, id, revision, title = t('�
     let active = true;
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return; observer.disconnect();
-      publishedGrid(id, revision).then(value => { if (active) setGrid(value); }).catch(error => { if (active) setError(error.message); });
+      publishedGrid(id, revision, section).then(value => { if (active) setGrid(value); }).catch(error => { if (active) setError(error.message); });
     }, { rootMargin: '150px' }); observer.observe(container.current);
     return () => { active = false; observer.disconnect(); };
-  }, [id, revision, supplied]);
+  }, [id, revision, section, supplied]);
   useEffect(() => {
     if (!grid || !pixels) return;
     let active = true;

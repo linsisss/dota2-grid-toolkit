@@ -5,7 +5,7 @@ import { MediaFrom } from '../constructor/live.js';
 import { widgetMediaURL } from '../constructor/workshop.js';
 import { catalogAPI } from './api.js';
 import { Icon } from './Common.jsx';
-import { Queue, reasonNote, useQueue } from './ModerationQueue.jsx';
+import { doneNote, Queue, QueueRow, reasonNote, useQueue } from './ModerationQueue.jsx';
 import { ReviewLayout } from './AdminReview.jsx';
 import { CreatorName, creatorText } from './Creator.jsx';
 import '../constructor/radiance.css';
@@ -19,19 +19,19 @@ const STATUS = { pending: ['На проверке', 'wait'], approved: ['В ма
 const day = (at) => new Date(at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const blocksText = (count) => `${count} ${count % 10 === 1 && count % 100 !== 11 ? 'блок' : [2, 3, 4].includes(count % 10) && ![12, 13, 14].includes(count % 100) ? 'блока' : 'блоков'}`;
 
-// A widget drawn small for the list (and «Входящие»): fitted into the 64 × 40 thumbnail, in its middle.
+// A widget drawn small for the list (and «Входящие»): fitted into the 88 × 56 picture, in its middle.
 function Thumb({ design }) {
-  const [W, H] = design.size, scale = Math.min(60 / W, 36 / H);
-  return <span className="admin-thumb admin-widget-thumb" aria-hidden="true"><span style={{ left: (64 - W * scale) / 2, top: (40 - H * scale) / 2 }}>
+  const [W, H] = design.size, scale = Math.min(80 / W, 48 / H);
+  return <span className="admin-widget-thumb"><span style={{ width: W * scale, height: H * scale }}>
     <MediaFrom.Provider value={widgetMediaURL}><DesignView design={design} scale={scale} state="normal"/></MediaFrom.Provider></span></span>;
 }
-export const widgetEntry = (widget) => <><Thumb design={widget.design}/><strong>{widget.name}</strong><span>{creatorText(widget, 'Без подписи')}</span>
-  <small>{blocksText(widget.design.blocks.length)} · {widget.design.size.join(' × ')} · {new Date(widget.created).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}</small></>;
+export const widgetEntry = (widget, kind = '') => <QueueRow kind={kind} thumb={<Thumb design={widget.design}/>} title={widget.name} who={creatorText(widget, 'Без подписи')} at={widget.created}
+  notes={[widget.status === 'pending' && ['Новая заявка'], [`${blocksText(widget.design.blocks.length)}, ${widget.design.size.join(' × ')}`]]}/>;
 
 export default function WidgetModeration({ denied, onChanged }) {
   const asked = new URLSearchParams(location.search).get('filter');
   const queue = useQueue('widgets', TABS.some(([id]) => id === asked) ? asked : 'pending', denied, onChanged), { item } = queue;
-  return <Queue queue={queue} tabs={TABS} label="Виджеты" entry={widgetEntry} search={false}>
+  return <Queue queue={queue} tabs={TABS} title="Виджеты" entry={widgetEntry} search={false}>
     {item && <WidgetReview key={[item.id, item.status].join('\n')} item={item} queue={queue}/>}
   </Queue>;
 }
@@ -50,7 +50,7 @@ function Stage({ design }) {
   return <div ref={box} className="admin-widget-stage">
     {scale > 0 && <div className="admin-widget-frame" style={{ width: W * scale, height: H * scale }}>
       <MediaFrom.Provider value={widgetMediaURL}><DesignView design={design} scale={scale}/></MediaFrom.Provider></div>}
-    <span className="admin-stage-label">{W} × {H} px{scale ? ` · ${Math.round(scale * 100)}%` : ''}</span>
+    <span className="admin-stage-label">{W} × {H} px{scale ? `, ${Math.round(scale * 100)}%` : ''}</span>
   </div>;
 }
 
@@ -59,7 +59,7 @@ function Facts({ design }) {
   const buttons = design.blocks.filter((block) => block.type === 'button'), media = designMedia(design);
   if (!buttons.length && !media.length) return null;
   return <div className="admin-widget-facts" role="note">
-    {buttons.length > 0 && <div><strong><Icon name="link" size={16}/>Кнопки</strong><ul>{buttons.map((block) => <li key={block.id}>«{block.props.label}» →{' '}
+    {buttons.length > 0 && <div><strong><Icon name="link" size={16}/>Кнопки</strong><ul>{buttons.map((block) => <li key={block.id}>«{block.props.label}»:{' '}
       {block.props.action === 'link' ? (block.props.url ? <a href={block.props.url} target="_blank" rel="noreferrer noopener">{block.props.url}<Icon name="external" size={13}/></a> : <em>ссылка не задана, кнопка ничего не откроет</em>)
         : <>раздел Dota «{WIDGET_ACTIONS[block.props.action]?.title || block.props.action}»</>}</li>)}</ul></div>}
     {media.length > 0 && <div><strong><Icon name="image" size={16}/>Картинки и видео: {media.length}</strong>
@@ -69,7 +69,7 @@ function Facts({ design }) {
 
 export function WidgetReview({ item, queue: { busy, run } }) {
   const send = (action, reason = '') => catalogAPI(`/admin/widgets/${item.id}`, { method: 'POST', body: { action, reason } });
-  const decide = (action, reason = '') => run(() => send(action, reason));
+  const decide = (action, reason = '') => run(() => send(action, reason), doneNote(action, item.title || item.name));
   const [text, tone] = STATUS[item.status] || [item.status, 'neutral'];
   const actions = item.status === 'pending' ? [
     { id: 'approve', label: 'Одобрить', icon: 'check', tone: 'primary', key: 'a', run: () => decide('approve') },
@@ -78,8 +78,8 @@ export function WidgetReview({ item, queue: { busy, run } }) {
     { id: 'hide', label: 'Скрыть из мастерской', icon: 'eyeOff', tone: 'danger', key: 'h', reason: { confirm: 'Скрыть' }, run: (reason) => decide('hide', reason) }
   ] : [{ id: 'restore', label: 'Вернуть в мастерскую', icon: 'back', tone: 'primary', key: 'a', run: () => decide('restore') }];
   return <ReviewLayout badge="Виджет" title={item.name} status={{ text: text + reasonNote(item.reason), tone }} busy={busy} actions={actions}
-    meta={<><span className="admin-widget-by"><CreatorName item={item} fallback="Без подписи"/></span> · {blocksText(item.design.blocks.length)} · {item.design.size.join(' × ')} px · отправлен {day(item.created)}
-      {item.status === 'approved' ? ` · лайков: ${item.likes} · добавили в меню: ${item.uses}` : ''}</>}
+    meta={<><span className="admin-widget-by"><CreatorName item={item} fallback="Без подписи"/></span><span>{blocksText(item.design.blocks.length)}, {item.design.size.join(' × ')} px</span><span>отправлен {day(item.created)}</span>
+      {item.status === 'approved' && <span>лайков: {item.likes}, добавили в меню: {item.uses}</span>}</>}
     alert={<Facts design={item.design}/>}>
     <Stage design={item.design}/>
   </ReviewLayout>;

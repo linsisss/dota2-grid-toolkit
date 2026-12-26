@@ -92,13 +92,13 @@ test('HTTP login cookies, anonymous publication, claims and edit/like/workspace 
   assert.equal((await call(`/auth/status?id=${begin.body.id}`)).body.state,'approved');
   const finish=await call('/auth/finish','POST',{id:begin.body.id,userId:'7'}); assert.equal(finish.status,200);
   assert.equal((await call('/auth/me')).body.user.id,'7');
-  accounts.setAvatar(7,Buffer.from('private-photo'));
+  accounts.setAvatar(7,Buffer.from('RIFF-private-photo'));
   // The site shows the profile's avatar (a pattern unless its owner picks the Telegram photo); the photo
   // itself is the owner's own, behind their session.
   const me=(await call('/auth/me')).body.user;
   assert.match(me.avatar,/^\/api\/catalog\/profiles\/[A-Za-z0-9_-]{12}\/avatar\?v=p$/); assert.match(me.nickname,/^[A-Z][a-z]+[A-Z][a-z]+\d*$/);
   const photo=await fetch(base+'/auth/avatar',{headers:{Cookie:cookie}});
-  assert.equal(photo.status,200);assert.equal(photo.headers.get('content-type'),'image/png');assert.equal(photo.headers.get('cache-control'),'no-store');assert.equal(await photo.text(),'private-photo');
+  assert.equal(photo.status,200);assert.equal(photo.headers.get('content-type'),'image/webp');assert.equal(photo.headers.get('cache-control'),'no-store');assert.equal(await photo.text(),'RIFF-private-photo');
   assert.equal((await fetch(base+'/auth/avatar')).status,401);
   assert.equal((await call(`/manage/${id}/claim`,'POST',{}, {Authorization:'Bearer '+token})).status,200);
   assert.equal((await call(`/manage/${id}`,'PATCH',{...input(11),revision:saved.body.revision,captcha:await proof(call)})).status,200);
@@ -133,4 +133,13 @@ test('«Студия» on another device: the list names the grids, and each gri
   assert.equal(await f.accounts.spaceThumbnail(id, a.user, 1, () => { throw new Error('drawn twice'); }), image, 'one drawing per revision');
   await assert.rejects(async () => f.accounts.spaceThumbnail(id, b.user, 0, renderSpaceThumbnail), (e) => e.status === 404, 'another account');
   await assert.rejects(async () => f.accounts.spaceThumbnail(id, a.user, 2, renderSpaceThumbnail), (e) => e.status === 404, 'no such grid');
+});
+
+test('the sign-in question names the browser and the system, only from known names', async () => {
+  const { deviceName } = await import('../server/accounts.mjs');
+  assert.equal(deviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'), 'Safari, iPhone');
+  assert.equal(deviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YaBrowser/25.12 Safari/537.36'), 'Яндекс Браузер, Windows');
+  assert.equal(deviceName('Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'), 'Firefox, Linux');
+  assert.equal(deviceName('<b>curl</b>'), '');
+  assert.equal(deviceName(undefined), '');
 });

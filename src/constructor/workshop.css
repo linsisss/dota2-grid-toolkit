@@ -5,7 +5,7 @@
 .kz-app, .catalog-dialog { --wk-wait:#e8c77a; --wk-wait-ink:#f1d7a8; --wk-ok:#8fd36a; --wk-ok-ink:#b9e3a3; --wk-no:#f07878; --wk-no-ink:#ffb1b1; --wk-like:#ff8fb8; }
 
 /* ——— A state: a pill with its dot ——— */
-.kz-wk-state { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px; border-radius:999px; background:#15131bd9; color:var(--kz-text, #d3cce0); font-size:11.5px; font-weight:500; white-space:nowrap; box-shadow:inset 0 0 0 1px #ffffff1f; backdrop-filter:blur(6px); }
+.kz-wk-state { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px; border-radius:999px; background:#15131bd9; color:var(--kz-text, #d6d4df); font-size:11.5px; font-weight:500; white-space:nowrap; box-shadow:inset 0 0 0 1px #ffffff1f; backdrop-filter:blur(6px); }
 .kz-wk-state::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:currentColor; }
 .kz-wk-state.is-pending { color:var(--wk-wait-ink); box-shadow:inset 0 0 0 1px #e8c77a59; }
 .kz-wk-state.is-pending::before { background:var(--wk-wait); box-shadow:0 0 8px var(--wk-wait); }
@@ -19,7 +19,7 @@
 .kz-wk-state.is-small { height:19px; padding:0 7px; font-size:10.5px; }
 
 /* ——— The shelf's head: «Свои и готовые» / «Мастерская», the order ——— */
-.kz-shelf-tabs { flex:none; display:inline-flex; gap:2px; padding:3px; border:1px solid #ffffff14; border-radius:11px; background:#15121bcc; }
+.kz-shelf-tabs { flex:none; display:inline-flex; gap:2px; padding:3px; border:1px solid #ffffff14; border-radius:11px; background:#17171ccc; }
 .kz .kz-shelf-tabs button { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 11px; border:0; border-radius:8px; background:none; color:var(--kz-muted); font-size:12.5px; font-weight:500; white-space:nowrap; transition:color 150ms ease, background 200ms ease; }
 .kz .kz-shelf-tabs button:hover { color:var(--kz-ink); }
 .kz .kz-shelf-tabs button[aria-selected=true] { color:var(--kz-ink); background:#c4b5ed1f; box-shadow:inset 0 0 0 1px #c4b5ed45; }
@@ -34,7 +34,7 @@
 /* ——— A card ——— */
 /* The row snaps to its cards: a label first in it snaps too, so it is never scrolled past. */
 .kz-wk-card { position:relative; flex:none; display:grid; align-content:start; gap:6px; width:226px; padding:5px 5px 7px; border:1px solid #ffffff10; border-radius:12px; background:#ffffff05; color:var(--kz-ink); transition:border-color 200ms ease, background 200ms ease; }
-.kz-wk-card:hover, .kz-wk-card:focus-within { border-color:#c4b5ed40; }
+.kz-wk-card:hover, :root[data-keys] .kz-wk-card:focus-within { border-color:#c4b5ed40; }
 .kz-wk-card.is-mine { border-color:#c4b5ed3d; }
 .kz-wk-card.is-pending { border-style:dashed; border-color:#e8c77a66; }
 .kz-wk-card.is-rejected { border-style:dashed; border-color:#f0787866; }
@@ -85,7 +85,7 @@
 .kz-pub-grid { display:grid; grid-template-columns:150px minmax(0,1fr); gap:18px; }
 .kz-pub-pv { position:relative; height:226px; overflow:clip; border-radius:12px; background:linear-gradient(#0a0c12a6,#0a0c12d9), radial-gradient(120% 90% at 70% 10%,#5a3a52,#141018 70%); box-shadow:inset 0 0 0 1px #ffffff14; }
 .kz-pub-pv .kz-mini { bottom:20px; }
-.kz-pub-pv > small { position:absolute; left:0; right:0; bottom:6px; color:#8d859c; font-size:11px; font-variant-numeric:tabular-nums; text-align:center; }
+.kz-pub-pv > small { position:absolute; left:0; right:0; bottom:6px; color:#9492a3; font-size:11px; font-variant-numeric:tabular-nums; text-align:center; }
 .kz-pub-fields { display:grid; align-content:start; gap:12px; min-width:0; }
 .kz-pub-field { display:grid; gap:2px; font-size:13px; font-weight:500; }
 .kz-pub-field small { color:var(--cat-muted); font-size:11.5px; font-weight:400; }
@@ -101,7 +101,7 @@
 .kz-pub-checks li.is-look > svg { color:var(--wk-wait); }
 .kz-pub-checks li.is-bad { color:var(--wk-no-ink); }
 .kz-pub-checks li.is-bad > svg { color:var(--wk-no); }
-.kz-pub-checks small { display:block; color:#8d859c; font-size:11.5px; overflow-wrap:anywhere; }
+.kz-pub-checks small { display:block; color:#9492a3; font-size:11.5px; overflow-wrap:anywhere; }
 .kz-pub-note { display:flex; gap:12px; padding:12px 14px; border-radius:12px; background:#c4b5ed0d; box-shadow:inset 0 0 0 1px #c4b5ed2b; font-size:13px; line-height:1.5; }
 .kz-pub-note > svg { flex:none; margin-top:1px; color:var(--cat-accent); }
 .kz-pub-note ul { margin:4px 0 6px; padding-left:18px; color:var(--cat-muted); }

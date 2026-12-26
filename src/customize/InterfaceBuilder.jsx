@@ -173,7 +173,7 @@ export function useInterface({ open = '' } = {}) {
   const firstEdit = Object.entries(edits)[0];
   const summary = {
     hud: hudOnly ? (preset && preset !== 'dota' ? t('Пресет «{name}»', { name: Object.fromEntries(PRESETS())[preset] }) : t('Свой вид')) : '',
-    chat: chatSet ? place !== 'own' ? `${Object.fromEntries(CHAT_PLACES())[place]} · ${c.width} px` : chatLabel(c) + ` · ${c.width} px` : '',
+    chat: chatSet ? place !== 'own' ? `${Object.fromEntries(CHAT_PLACES())[place]}, ${c.width} px` : chatLabel(c) + `, ${c.width} px` : '',
     cursor: cursors.summary,
     texts: textsSet ? t('Надписей: {count}, «{from}» → «{to}»', { count: Object.keys(edits).length, from: firstEdit[0], to: firstEdit[1] }) : ''
   };
@@ -182,7 +182,7 @@ export function useInterface({ open = '' } = {}) {
 // Where the chat is, in words: «по центру · 280 px над низом», «300 px слева · …».
 export const chatLabel = (chat) => {
   const c = chatSettings(chat);
-  return `${c.align === 'center' ? t('по центру') : c.align === 'left' ? t('{px} px слева', { px: c.x }) : t('{px} px справа', { px: c.x })} · ${t('{px} px над низом', { px: c.y })}`;
+  return `${c.align === 'center' ? t('по центру') : c.align === 'left' ? t('{px} px слева', { px: c.x }) : t('{px} px справа', { px: c.x })}, ${t('{px} px над низом', { px: c.y })}`;
 };
 
 // ——— The match on the page: the HUD as Dota drew it; the chat with its handle while «Чат» is open.

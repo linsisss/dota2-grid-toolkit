@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
-import { setImmediate as breathe } from 'node:timers/promises';
-import { BACKGROUND_FRAMES, BACKGROUND_SIMILAR, FRAME_H, FRAME_W, GRID_SIMILAR, backgroundFingerprint, backgroundFrame, backgroundSimilarity,
-  gridSignature, gridSimilarity, prepareBackground } from '../scripts/similarity.mjs';
+import { setImmediate as breathe, setTimeout as pause } from 'node:timers/promises';
+import { BACKGROUND_FRAMES, BACKGROUND_SIMILAR, COPY, COPY_PARTS, FRAME_H, FRAME_W, GRID_SIMILAR, backgroundFingerprint, backgroundFrame, backgroundSimilarity,
+  GLYPHS_SIMILAR, MAP_SIMILAR, gridMap, gridPoints, gridSignature, gridSimilarity, glyphSimilarity, mapSimilarity, pointSimilarity, prepareBackground } from '../scripts/similarity.mjs';
+import { DOTA } from '../scripts/dota-rendering.mjs';
+import { lineAdvances } from './catalog-preview.mjs';
 
 // Near copies for the moderators (scripts/similarity.mjs has the measures): the fingerprints of grid
 // versions and of menu backgrounds, kept in the catalog database (made when a version or a background
@@ -11,13 +13,14 @@ import { BACKGROUND_FRAMES, BACKGROUND_SIMILAR, FRAME_H, FRAME_W, GRID_SIMILAR, 
 // background, and the pairs that look alike are kept in background_matches.
 export class Similarity {
   constructor(store) {
-    this.store = store; this.grids = new Map();
+    this.store = store; this.grids = new Map(); this.maps = new Map(); this.scores = new Map();
     this.matching = Promise.resolve();
     store.db.exec(`CREATE TABLE IF NOT EXISTS fingerprints(kind TEXT NOT NULL, id INTEGER NOT NULL, sig TEXT NOT NULL, PRIMARY KEY(kind, id));
       CREATE TABLE IF NOT EXISTS background_matches(background INTEGER NOT NULL, other INTEGER NOT NULL, score REAL NOT NULL, PRIMARY KEY(background, other));`);
     // Versions replaced or deleted since: their fingerprints go. Background fingerprints of the first
     // kind (a JSON list of hashes, before 2026-10-03) too: fingerprintMissing makes them anew.
-    store.run("DELETE FROM fingerprints WHERE kind='grid' AND id NOT IN (SELECT id FROM revisions)");
+    store.run("DELETE FROM fingerprints WHERE kind IN ('grid','grid-marks') AND id NOT IN (SELECT id FROM revisions)");
+    store.run("DELETE FROM fingerprints WHERE kind='grid-map'");  // without the glyphs, a few hours on dev
     store.run("DELETE FROM fingerprints WHERE kind='background' AND sig NOT LIKE '{%'");
   }
   save(kind, id, sig) { this.store.run('INSERT OR REPLACE INTO fingerprints(kind,id,sig) VALUES(?,?,?)', kind, id, sig); }
@@ -25,7 +28,50 @@ export class Similarity {
   rememberGrid(revision, grid) {
     const sig = gridSignature(grid);
     this.save('grid', revision, sig); this.grids.set(revision, sig);
+    this.rememberMap(revision, pointsOf(grid));
     return sig;
+  }
+  rememberMap(revision, points) {
+    const map = gridMap(points);
+    this.save('grid-marks', revision, Buffer.from(map).toString('base64')); this.maps.set(revision, map);
+    return map;
+  }
+  // Where the glyphs of a version stand (gridMap); null while an older one has none (mapMissing).
+  map(revision) {
+    if (this.maps.has(revision)) return this.maps.get(revision);
+    const row = this.store.get("SELECT sig FROM fingerprints WHERE kind='grid-marks' AND id=?", revision);
+    if (!row) return null;
+    const map = new Uint8Array(Buffer.from(row.sig, 'base64')); this.maps.set(revision, map);
+    return map;
+  }
+  points(revision) { const stored = this.store.get('SELECT grid FROM revisions WHERE id=?', revision); return stored ? pointsOf(JSON.parse(stored.grid)) : []; }
+  // The maps of the grids published before them, one at a time with a rest after each: nobody waits for this.
+  async mapMissing(rest = 30) {
+    let made = 0;
+    for (const { id } of this.store.all(`SELECT w.public_revision id FROM works w WHERE w.state='active' AND w.public_revision IS NOT NULL
+      AND NOT EXISTS(SELECT 1 FROM fingerprints f WHERE f.kind='grid-marks' AND f.id=w.public_revision)`)) {
+      const points = this.points(id);
+      if (points.length) { this.rememberMap(id, points); made++; }
+      await pause(rest);
+    }
+    return made;
+  }
+  // Every row with its score, those worth naming, closest first: by the categories, and glyph by glyph with the few whose
+  // glyphs stand alike. `points()`: this grid's, made only when there is somebody to compare with; `revision`: it is stored.
+  closest(rows, { sig, map, points, revision = 0 }, limit) {
+    const scored = rows.map((row) => { const other = map && this.map(row.revision); return { row, score: gridSimilarity(sig, this.grid(row.revision)), alike: other ? mapSimilarity(map, other) : 0, glyphs: other ? glyphSimilarity(map, other) : 0 }; });
+    const nearest = (kind, least) => scored.filter((one) => one[kind] >= least && one.score < 1).sort((a, b) => b[kind] - a[kind]).slice(0, COMPARED);
+    let mine = null;
+    for (const one of new Set([...nearest('alike', MAP_SIMILAR), ...nearest('glyphs', GLYPHS_SIMILAR)])) {
+      const key = revision ? `${revision}:${one.row.revision}` : '';
+      let score = key ? this.scores.get(key) : undefined;
+      if (score === undefined) {
+        score = pointSimilarity(mine ||= points(), this.points(one.row.revision));
+        if (key) { if (this.scores.size > 5000) this.scores.clear(); this.scores.set(key, score); }
+      }
+      one.score = Math.max(one.score, score);
+    }
+    return scored.filter(({ score }) => score >= GRID_SIMILAR).sort((a, b) => b.score - a.score).slice(0, limit);
   }
   grid(revision) {
     if (this.grids.has(revision)) return this.grids.get(revision);
@@ -42,8 +88,7 @@ export class Similarity {
     if (!mine) return [];
     const rows = this.store.all(`SELECT w.id work, w.browser, w.account, r.id revision, r.title, r.author, r.created FROM works w JOIN revisions r ON r.id=w.public_revision
       WHERE w.state='active' AND w.id<>?`, work.id);
-    return rows.map((row) => ({ row, score: gridSimilarity(mine, this.grid(row.revision)) })).filter(({ score }) => score >= GRID_SIMILAR)
-      .sort((a, b) => b.score - a.score).slice(0, limit)
+    return this.closest(rows, { sig: mine, map: this.map(revision) || this.rememberMap(revision, this.points(revision)), points: () => this.points(revision), revision }, limit)
       .map(({ row, score }) => ({ work: row.work, revision: row.revision, title: row.title, author: row.account ? this.store.profiles.creator(row.account).name : row.author,
         score: Math.round(score * 100) / 100, published: row.created,
         same: row.browser === work.browser || (!!row.account && row.account === work.account) }));
@@ -51,26 +96,27 @@ export class Similarity {
   // Before sending (src/catalog/SubmissionForm.jsx, asked for on 2026-10-03): the published works a grid
   // looks like, other than `work` (its own earlier version) and the sender's own — so an honest author
   // can say «по мотивам» before a moderator asks.
-  similarToGrid(grid, { work = '', account = null } = {}, limit = 3) {
-    const mine = gridSignature(grid);
+  // `copy`: so close that it is refused (COPY).
+  similarToGrid(grid, { work = '', account = null, browser = '' } = {}, limit = 3) {
+    const mine = gridSignature(grid), small = (grid.configs?.[0]?.categories.length || 0) < COPY_PARTS;
     if (!mine) return [];
-    const rows = this.store.all(`SELECT w.id work, w.account, r.id revision, r.title, r.author FROM works w JOIN revisions r ON r.id=w.public_revision
-      WHERE w.state='active' AND w.id<>?`, work).filter((row) => !account || row.account !== account);
-    return rows.map((row) => ({ row, score: gridSimilarity(mine, this.grid(row.revision)) })).filter(({ score }) => score >= GRID_SIMILAR)
-      .sort((a, b) => b.score - a.score).slice(0, limit)
-      .map(({ row, score }) => ({ work: row.work, title: row.title, author: row.account ? this.store.profiles.creator(row.account).name : row.author, score: Math.round(score * 100) / 100 }));
+    const rows = this.store.all(`SELECT w.id work, w.browser, w.account, r.id revision, r.title, r.author FROM works w JOIN revisions r ON r.id=w.public_revision
+      WHERE w.state='active' AND w.id<>?`, work).filter((row) => !mineToo(row, account, browser));
+    const points = pointsOf(grid);
+    return this.closest(rows, { sig: mine, map: gridMap(points), points: () => points }, limit)
+      .map(({ row, score }) => ({ work: row.work, title: row.title, author: row.account ? this.store.profiles.creator(row.account).name : row.author, ...scored(score), ...(small ? { copy: false } : {}) }));
   }
   // The same for a background before it is sent: `fingerprint` made by the page from its video
   // (scripts/similarity.mjs backgroundFingerprint), compared with the published backgrounds.
-  async similarToBackground(fingerprint, { account = null } = {}, limit = 3) {
+  async similarToBackground(fingerprint, { account = null, browser = '' } = {}, limit = 3) {
     const mine = prepareBackground(fingerprint);
     if (!mine) return [];
-    const rows = this.store.all(`SELECT b.id, b.title, b.author, b.account FROM backgrounds b JOIN fingerprints f ON f.kind='background' AND f.id=b.id WHERE b.status='approved'`)
-      .filter((row) => !account || row.account !== account), found = [];
+    const rows = this.store.all(`SELECT b.id, b.title, b.author, b.browser, b.account FROM backgrounds b JOIN fingerprints f ON f.kind='background' AND f.id=b.id WHERE b.status='approved'`)
+      .filter((row) => !mineToo(row, account, browser)), found = [];
     for (const [n, row] of rows.entries()) {
       if (n % 4 === 3) await breathe();
       const score = backgroundSimilarity(mine, prepareBackground(this.background(row.id)));
-      if (score >= BACKGROUND_SIMILAR) found.push({ id: row.id, title: row.title, author: row.account ? this.store.profiles.creator(row.account).name : row.author, score: Math.round(score * 100) / 100 });
+      if (score >= BACKGROUND_SIMILAR) found.push({ id: row.id, title: row.title, author: row.account ? this.store.profiles.creator(row.account).name : row.author, ...scored(score) });
     }
     return found.sort((a, b) => b.score - a.score).slice(0, limit);
   }
@@ -107,6 +153,7 @@ export class Similarity {
       }
       this.save('background-matched', id, '');
     });
+    this.onMatched?.(id);
     return found.length;
   }
   // Whether a pending background's card may go to the moderators: its comparison is done (the card
@@ -124,6 +171,12 @@ export class Similarity {
         score: row.score, published: row.created, same: row.browser === background.browser || (!!row.account && row.account === background.account) }));
   }
 }
+const pointsOf = (grid) => gridPoints(grid, lineAdvances, DOTA.header);
+// So many of the published grids are compared glyph by glyph at most.
+const COMPARED = 3;
+// The sender's own published work is no copy of somebody else's.
+const mineToo = (row, account, browser) => (!!account && row.account === account) || (!!browser && row.browser === browser);
+const scored = (score) => { const value = Math.round(score * 100) / 100; return { score: value, copy: value >= COPY }; };
 // Pairs kept a little under the moderators' threshold, so a later change of it needs no new comparison.
 const MATCH_KEPT = 0.3;
 function decode(sig) {

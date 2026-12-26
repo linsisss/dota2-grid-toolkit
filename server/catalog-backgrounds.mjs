@@ -4,9 +4,10 @@ import { mkdirSync, renameSync, rmSync, writeFileSync, existsSync, statSync } fr
 import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { digest, equal, fail } from './catalog-store.mjs';
-import { BACKGROUND_LIMITS, backgroundMeta } from '../scripts/background-document.mjs';
+import { BACKGROUND_LIMITS, COVER_FRAME, backgroundMeta } from '../scripts/background-document.mjs';
 import { MENU_SIZES } from '../scripts/menu-background.mjs';
 import { videoFingerprint } from './similarity.mjs';
+import { COPY } from '../scripts/similarity.mjs';
 
 // Shared menu backgrounds (the workshop's «Фоны»). Like player arts: anyone may send one (ALTCHA, daily
 // limits), a moderator approves it on the site or in the Telegram topic, only approved ones are
@@ -80,22 +81,26 @@ export function stillVideo(path) {
 // <id>.preview.webm, made after a submission and, for the ones sent before, by previewMissing at the
 // API's start, one at a time and at a low priority; until it exists the card plays the full video
 // (`preview` in the list, view()).
-export const PREVIEW = Object.freeze({ width: 640, fps: 24, seconds: 15, crf: 40 });
-function encodePreview(source, target) {
-  return new Promise((resolve, reject) => {
-    const child = spawn('ffmpeg', ['-v', 'error', '-y', '-i', source, '-an', '-t', String(PREVIEW.seconds),
-      '-vf', `scale=${PREVIEW.width}:-2:flags=lanczos,fps=${PREVIEW.fps}`, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(PREVIEW.crf),
-      '-deadline', 'good', '-cpu-used', '4', '-row-mt', '1', '-g', String(PREVIEW.fps * 2), '-f', 'webm', target], { stdio: 'ignore' });
-    try { setPriority(child.pid, 15); } catch { /* As it is. */ }
-    const timer = setTimeout(() => child.kill('SIGKILL'), 180_000);
-    child.on('error', (error) => { clearTimeout(timer); reject(error); });
-    child.on('close', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new Error('ffmpeg')); });
-  });
-}
+export const PREVIEW = Object.freeze({ width: 640, fps: 24, seconds: 15, crf: 40, speed: 4 });
+// Behind a profile's head (2026-12-26, server/profiles.mjs `cover`) plays the uploaded video itself, so it moves and is
+// sharp at once. One over `over` bytes gets a lighter copy of the same size (1080p, about 0.2 MB a second), made once it stands in
+// a profile and played when ready. The first frame at the full size comes before the video: the poster is only 640 px wide.
+export const COVER = Object.freeze({ width: 1920, fps: 30, seconds: BACKGROUND_LIMITS.seconds, crf: 34, speed: 6, over: 6_000_000 });
+const ffmpeg = (args, limit = 180_000) => new Promise((resolve, reject) => {
+  const child = spawn('ffmpeg', ['-v', 'error', '-y', '-protocol_whitelist', 'file', ...args], { stdio: 'ignore' });
+  try { setPriority(child.pid, 15); } catch { /* As it is. */ }
+  const timer = setTimeout(() => child.kill('SIGKILL'), limit);
+  child.on('error', (error) => { clearTimeout(timer); reject(error); });
+  child.on('close', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new Error('ffmpeg')); });
+});
+const encodeCopy = (source, target, copy) => ffmpeg(['-i', source, '-an', '-t', String(copy.seconds),
+  '-vf', `scale=${copy.width}:-2:flags=lanczos,fps=${copy.fps}`, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(copy.crf),
+  '-deadline', 'good', '-cpu-used', String(copy.speed), '-row-mt', '1', '-tile-columns', '2', '-threads', '3', '-g', String(copy.fps * 2), '-f', 'webm', target], 400_000);
 
 export class CatalogBackgrounds {
-  constructor(store, { dir }) {
-    this.store = store; this.dir = dir;
+  constructor(store, { dir, origin = 'https://gridstudio.me' }) {
+    this.store = store; this.dir = dir; this.origin = origin;
+    store.similarity.onMatched = (id) => this.refuseCopy(id);
     mkdirSync(dir, { recursive: true });
     store.db.exec(`CREATE TABLE IF NOT EXISTS backgrounds(
       id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, author TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '[]',
@@ -121,6 +126,7 @@ export class CatalogBackgrounds {
     store.removeSelfLikes('background_likes', 'background', 'backgrounds', backgroundKey('*'));
   }
   get(id) { return this.store.get('SELECT * FROM backgrounds WHERE id=?', id); }
+  card(id, account = null) { return this.view(this.get(id), account); }
   // Backgrounds without a fingerprint — sent before them (2026-10-02) or before the second kind
   // (2026-10-03) — get theirs, one by one: a few seconds of ffmpeg each, then the comparison with the rest.
   async fingerprintMissing(limit = 500) {
@@ -133,7 +139,17 @@ export class CatalogBackgrounds {
     }
     return rows.length;
   }
-  file(id, kind) { return join(this.dir, `${id}.${kind === 'poster' ? 'jpg' : kind === 'preview' ? 'preview.webm' : 'webm'}`); }
+  // A background just compared with the others (server/similarity.mjs matchBackground): a copy of somebody else's does not
+  // reach the moderators. Its author hears why, as from a moderator; a moderator can return it from «Отклонённые».
+  refuseCopy(id) {
+    const row = this.get(id);
+    if (row?.status !== 'pending') return false;
+    const near = this.store.similarity.similarBackgrounds(row, 5);
+    if (!near.length || near[0].score < COPY || near.some((one) => one.same)) return false;
+    this.moderate(id, { action: 'reject', reason: `Такой фон уже есть в мастерской — ${this.origin}/customize?background=${near[0].id}` }, { actor: JSON.stringify({ id: '', name: 'Автооценка' }) });
+    return true;
+  }
+  file(id, kind) { return join(this.dir, `${id}.${{ poster: 'jpg', preview: 'preview.webm', cover: 'wide.webm', still: 'wide.jpg' }[kind] || 'webm'}`); }
   // The hover copy (PREVIEW), queued: one ffmpeg at a time. true when made.
   preview(id) {
     const job = (this.previews || Promise.resolve()).then(() => this.makePreview(id));
@@ -144,7 +160,51 @@ export class CatalogBackgrounds {
     const source = this.file(id, 'video'), target = this.file(id, 'preview');
     if (!existsSync(source) || existsSync(target)) return false;
     const temp = join(this.dir, `preview-${id}-${process.pid}.webm`);
-    try { await encodePreview(source, temp); renameSync(temp, target); return true; } catch { rmSync(temp, { force: true }); return false; }
+    try { await encodeCopy(source, temp, PREVIEW); renameSync(temp, target); return true; } catch { rmSync(temp, { force: true }); return false; }
+  }
+  // The two files behind a profile's head (COVER): the still at once, the video in the hover copies' queue. One that
+  // could not be made is not tried again until the next start.
+  cover(id) {
+    this.covers ||= new Map();
+    if (!this.covers.has(id)) this.covers.set(id, this.makeStill(id).then((still) => {
+      this.previews = (this.previews || Promise.resolve()).then(() => this.makeCover(id)).catch(() => false);
+      return still;
+    }));
+    return this.covers.get(id);
+  }
+  async makeStill(id) {
+    const source = this.file(id, 'video'), target = this.file(id, 'still'), temp = join(this.dir, `still-${id}-${process.pid}.jpg`);
+    if (!existsSync(source) || existsSync(target)) return existsSync(target);
+    try { await ffmpeg(['-i', source, '-frames:v', '1', '-q:v', '2', '-f', 'image2', '-update', '1', temp], 20_000); renameSync(temp, target); return true; } catch { rmSync(temp, { force: true }); return false; }
+  }
+  async makeCover(id) {
+    const source = this.file(id, 'video'), target = this.file(id, 'cover'), temp = join(this.dir, `wide-${id}-${process.pid}.webm`);
+    if (!existsSync(source) || existsSync(target) || statSync(source).size <= COVER.over) return existsSync(target);
+    try { await encodeCopy(source, temp, COVER); renameSync(temp, target); return true; } catch { rmSync(temp, { force: true }); return false; }
+  }
+  // What stands behind an account's profile: the background its owner chose; without a choice their own most liked one;
+  // null — a plain strip. Only an approved one and none 18+: hidden later, it leaves the profile by itself.
+  // `frame`: how its owner placed it — { x, y } in % as CSS object-position, `zoom` from 1.
+  coverRow({ account, cover }) {
+    return cover === null || cover === undefined
+      ? this.store.get(`SELECT * FROM backgrounds WHERE account=? AND status='approved' AND tags NOT LIKE '%"18+"%' ORDER BY ${LIKES} DESC, id DESC LIMIT 1`, account)
+      : this.store.get(`SELECT * FROM backgrounds WHERE id=? AND status='approved' AND tags NOT LIKE '%"18+"%'`, cover);
+  }
+  // Its first picture and place alone, for a card of the author («Подписки»): nothing is made for it.
+  coverPicture(profile) {
+    const row = this.coverRow(profile), [placed, ...at] = String(profile.cover_frame || '').split(' ').map(Number);
+    if (!row) return null;
+    const still = this.version(row.id, 'still');
+    return { id: row.id, file: still ? `cover.jpg?v=${still}` : 'poster.jpg', frame: placed === row.id ? { x: at[0], y: at[1], zoom: at[2] } : { ...COVER_FRAME } };
+  }
+  profileCover(profile) {
+    const row = this.coverRow(profile), frame = profile.cover_frame;
+    if (!row) return null;
+    const still = this.version(row.id, 'still'), light = this.version(row.id, 'cover'), heavy = row.bytes > COVER.over, [placed, ...at] = String(frame || '').split(' ').map(Number);
+    if (!still || (heavy && !light)) this.cover(row.id);
+    const creator = row.account ? this.store.profiles.creator(row.account) : null;
+    return { id: row.id, title: row.title, author: creator?.name || row.author, creator: creator?.key || '', still: still && `cover.jpg?v=${still}`,
+      video: light ? `cover.webm?v=${light}` : this.version(row.id, 'video') && 'video.webm', frame: placed === row.id ? { x: at[0], y: at[1], zoom: at[2] } : { ...COVER_FRAME } };
   }
   // The hover copies of the backgrounds sent before them (2026-10-04), approved ones first.
   async previewMissing(limit = 2000) {
@@ -164,6 +224,7 @@ export class CatalogBackgrounds {
     const guard = () => {
       if (store.paused()) fail(503, 'Приём временно приостановлен. Мастерская и редактор доступны.');
       for (const key of [identity.browser, identity.ip]) if (store.get('SELECT key FROM blocks WHERE key=? AND until_at>?', key, store.now())) fail(403, 'Отправка с этого источника временно ограничена.');
+      store.allowed(account);
       const same = store.get("SELECT status FROM backgrounds WHERE hash=? AND status IN ('pending','approved')", hash);
       if (same) fail(409, same.status === 'approved' ? 'Этот фон уже есть в галерее.' : 'Такой фон уже ждёт проверки.');
       if (store.get("SELECT count(*) n FROM backgrounds WHERE status='pending'").n >= limits.pending) fail(503, 'Очередь проверки фонов заполнена. Попробуй позже.');
@@ -225,9 +286,8 @@ export class CatalogBackgrounds {
   }
   // The hover copy's version for its address (preview.webm?v=…), null until it is made: the card plays the
   // full video until then, and no cache keeps a stand-in under the copy's address.
-  previewVersion(id) {
-    try { return Math.floor(statSync(this.file(id, 'preview')).mtimeMs).toString(36); } catch { return null; }
-  }
+  previewVersion(id) { return this.version(id, 'preview'); }
+  version(id, kind) { try { return Math.floor(statSync(this.file(id, kind)).mtimeMs).toString(36); } catch { return null; } }
   // The author's key to the moderation result of one submission (no account needed): derived from
   // the id, so nothing more is stored. The studio card keeps it (docs/customize.md).
   token(id) { return this.store.identity('background-status', String(id)).slice(0, 32); }
@@ -284,9 +344,23 @@ export class CatalogBackgrounds {
     const items = this.store.all(`SELECT * FROM backgrounds WHERE ${where} ORDER BY ${order}updated DESC, id DESC LIMIT 24 OFFSET ?`, ...args, page * 24).map((row) => this.view(row, account));
     return { items, total, aspects };
   }
-  // A creator's approved backgrounds, newest first (the profile page, server/profiles.mjs).
-  byAccount(account, viewer = null, limit = 60) {
-    return this.store.all("SELECT * FROM backgrounds WHERE account=? AND status='approved' ORDER BY updated DESC, id DESC LIMIT ?", account, limit).map((row) => this.view(row, viewer));
+  // Under a background's page, as under a grid's (CatalogStore.around): the author's four most liked others and four similar
+  // ones by tags, none 18+; `total`: how many the author has.
+  around(id, account = null) {
+    const row = this.get(id);
+    if (row?.status !== 'approved') fail(404, 'Фон не найден.');
+    const clean = `status='approved' AND id<>? AND tags NOT LIKE '%"18+"%'`, tags = JSON.parse(row.tags).filter((tag) => tag !== '18+');
+    const same = tags.length ? `(SELECT count(*) FROM json_each(tags) WHERE value IN (${tags.map(() => '?').join(',')}))` : '(SELECT 0)'; // Not a bare 0: SQLite takes it for a column's number and fails.
+    const own = row.account ? this.store.all(`SELECT * FROM backgrounds WHERE ${clean} AND account=? ORDER BY ${LIKES} DESC, id DESC LIMIT 4`, id, row.account) : [];
+    const near = this.store.all(`SELECT * FROM backgrounds WHERE ${clean} AND account IS NOT ? ORDER BY ${same} DESC, ${LIKES} DESC, id LIMIT 24`, id, row.account || '', ...tags);
+    const start = near.length ? (id * 7) % near.length : 0, similar = [...near.slice(start), ...near.slice(0, start)].slice(0, 4);
+    return { own: own.map((one) => this.view(one, account)), similar: similar.map((one) => this.view(one, account)),
+      total: row.account ? this.store.get("SELECT count(*) n FROM backgrounds WHERE account=? AND status='approved'", row.account).n : 0 };
+  }
+  // The newest approved backgrounds of these authors («Подписки»).
+  newestOf(authors, limit) {
+    return authors.length ? this.store.all(`SELECT id, title, tags, created FROM backgrounds WHERE account IN (${authors.map(() => '?').join(',')}) AND status='approved' ORDER BY created DESC, id DESC LIMIT ?`, ...authors, limit)
+      .map((row) => ({ ...row, kind: 'backgrounds', tags: JSON.parse(row.tags) })) : [];
   }
   // The approved backgrounds an account liked, the latest like first.
   liked(account, limit = 200) {
@@ -324,7 +398,7 @@ export class CatalogBackgrounds {
       });
     return { items, total, counts, paused: store.paused() };
   }
-  moderate(id, { action, reason = '', title, author, credit, tags }, { transaction = true, actor = null } = {}) {
+  moderate(id, { action, reason = '', quiet = false, title, author, credit, tags }, { transaction = true, actor = null } = {}) {
     const store = this.store;
     const apply = () => {
       const row = this.get(id);
@@ -332,7 +406,12 @@ export class CatalogBackgrounds {
       const need = (...states) => { if (!states.includes(row.status)) fail(409, 'Фон уже проверен или изменён. Обнови список.'); };
       const set = (status, why = '') => store.run('UPDATE backgrounds SET status=?,reason=?,updated=? WHERE id=?', status, why, store.now(), id);
       if (action === 'approve') { need('pending'); set('approved'); store.notifyFollowers(row.account, `bg:${id}`); }
-      else if (action === 'reject') { need('pending'); if (!reason) fail(400, 'Укажи причину отказа.'); set('rejected', reason); store.rejectNotice('background', id, row.account); }
+      else if (action === 'reject') { need('pending'); if (!reason) fail(400, 'Укажи причину отказа.'); set('rejected', reason); store.rejectNotice('background', id, row.account, quiet); }
+      else if (action === 'recheck') {
+        need('rejected');
+        if (store.get("SELECT id FROM backgrounds WHERE hash=? AND status IN ('pending','approved') AND id<>?", row.hash, id)) fail(409, 'Такой же фон уже есть или ждёт проверки.');
+        set('pending'); store.checkAgain('background', id, 'background', id);
+      }
       else if (action === 'hide') { need('approved'); set('hidden', reason); store.run('UPDATE background_reports SET resolved=1 WHERE background=?', id); }
       else if (action === 'resolve') { need('approved'); store.run('UPDATE background_reports SET resolved=1 WHERE background=?', id); }
       else if (action === 'restore') {
@@ -346,7 +425,7 @@ export class CatalogBackgrounds {
         store.audit(backgroundKey(id), action, actor);
         return { title: meta.title, author: meta.author, credit: meta.credit, tags: meta.tags };
       } else fail(400, 'Неизвестное действие.');
-      store.audit(backgroundKey(id), action, actor);
+      store.audit(backgroundKey(id), action, actor, reason);
       return { id, status: this.get(id).status };
     };
     return transaction ? store.tx(apply) : apply();

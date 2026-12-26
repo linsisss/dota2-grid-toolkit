@@ -1,3 +1,4 @@
+import { rudeGrid, rudeText } from './home-words.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -26,7 +27,7 @@ export function gridHash(grid) {
 }
 export const LANDING_LIKES = 3;
 const LANDING_FROM = `FROM works w JOIN revisions r ON r.id=w.public_revision
-  WHERE w.state='active' AND NOT EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value='18+')
+  WHERE w.state='active' AND w.featured>=0 AND NOT EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value='18+')
     AND NOT EXISTS (SELECT 1 FROM reports WHERE work=w.id AND resolved=0)
     AND (SELECT count(*) FROM likes WHERE work=w.id) >= ?`;
 export class CatalogStore {
@@ -72,6 +73,10 @@ export class CatalogStore {
     this.db.exec('CREATE INDEX IF NOT EXISTS works_account ON works(account); CREATE INDEX IF NOT EXISTS audit_work_action_at ON audit(work,action,at);');
     // Who took an admin decision: {"id","name"} JSON, null for automatic and author actions.
     if (!this.all('PRAGMA table_info(audit)').some(c => c.name === 'actor')) this.run('ALTER TABLE audit ADD COLUMN actor TEXT');
+    // Why it was decided so, word for word: a refusal's or a hiding's reason, what changed in an advertisement
+    // (2026-12-26). The work itself keeps only the last one. The API and the bot may start together: asked again under the write lock.
+    const reasoned = () => this.all('PRAGMA table_info(audit)').some(c => c.name === 'reason');
+    if (!reasoned()) this.tx(() => { if (!reasoned()) this.run("ALTER TABLE audit ADD COLUMN reason TEXT NOT NULL DEFAULT ''"); });
     // Before 1.6.1 authors could like their own grids; like() refuses that now and the old ones go.
     this.removeSelfLikes('likes', 'work', 'works');
     // Downloads of workshop grids and backgrounds (asked for on 2026-10-03): one a visitor (a Telegram
@@ -94,9 +99,18 @@ export class CatalogStore {
     if (!artColumns.has('credit')) this.run("ALTER TABLE arts ADD COLUMN credit TEXT NOT NULL DEFAULT ''");
   }
   close() { this.db.close(); }
-  // An author signed in with Telegram hears from the bot why a submission was rejected, once.
-  rejectNotice(kind, item, account) {
-    if (account) this.run('INSERT OR IGNORE INTO reject_notices(kind,item,account,created) VALUES(?,?,?,?)', kind, String(item), account, this.now());
+  // An author signed in with Telegram hears from the bot why a submission was rejected, once for a refusal. `quiet`: the
+  // refusal is only put back («Отменить» after «На проверку»); a message that had not gone out yet goes after all.
+  rejectNotice(kind, item, account, quiet = false) {
+    if (quiet) this.run("UPDATE reject_notices SET state='queued' WHERE kind=? AND item=? AND state='held'", kind, String(item));
+    else if (account) this.run(`INSERT INTO reject_notices(kind,item,account,created) VALUES(?,?,?,?)
+      ON CONFLICT(kind,item) DO UPDATE SET created=excluded.created, state='queued', attempts=0, next_at=0`, kind, String(item), account, this.now());
+  }
+  // A refused submission waits for a decision again: the message about the refusal does not go out, and the Telegram
+  // topic gets a new card (`card`: the card's kind, `revision`: what it is about).
+  checkAgain(kind, item, card, revision) {
+    this.run("UPDATE reject_notices SET state='held' WHERE kind=? AND item=? AND state='queued'", kind, String(item));
+    if (this.get("SELECT 1 x FROM sqlite_master WHERE name='telegram_reviews'")) this.run("DELETE FROM telegram_reviews WHERE kind=? AND revision=? AND report_id=0 AND state='finished'", card, revision);
   }
   get(sql, ...args) { return this.db.prepare(sql).get(...args); }
   all(sql, ...args) { return this.db.prepare(sql).all(...args); }
@@ -105,7 +119,10 @@ export class CatalogStore {
   identity(kind, value) { return createHmac('sha256', this.salt).update(`${kind}:${value}`).digest('hex'); }
   paused() { return this.get("SELECT value FROM settings WHERE key='paused'")?.value === '1'; }
   setPaused(value, actor = null) { this.run("INSERT OR REPLACE INTO settings VALUES('paused',?)", value ? '1' : '0'); this.audit(null, value ? 'pause' : 'resume', actor); }
-  audit(id, action, actor = null) { this.run('INSERT INTO audit(work,action,at,actor) VALUES(?,?,?,?)', id, action, this.now(), actor); }
+  audit(id, action, actor = null, reason = '') { this.run('INSERT INTO audit(work,action,at,actor,reason) VALUES(?,?,?,?,?)', id, action, this.now(), actor, reason); }
+  // «Ограничить» in the admin panel's «Пользователи»: until then the account publishes and comments nothing.
+  restrictedUntil(account) { return account ? this.get('SELECT until_at FROM blocks WHERE key=? AND until_at>?', `account:${account}`, this.now())?.until_at || 0 : 0; }
+  allowed(account) { if (this.restrictedUntil(account)) fail(403, 'Публикация работ и комментарии для тебя временно ограничены.'); }
   // Deletes likes given by the item's own Telegram account (a guest item's NULL account equals
   // nothing); a start that removed some writes one audit row 'likes:self-removed:<count>' with key
   // NULL for grids or 'bg:*' for backgrounds, which match no work (the account budget) and no card
@@ -147,6 +164,7 @@ export class CatalogStore {
   submitting(identity, account = null) {
     if (this.paused()) fail(503, 'Приём сеток временно приостановлен. Мастерская и редактор доступны.');
     for (const key of [identity.browser, identity.ip]) if (this.get('SELECT key FROM blocks WHERE key=? AND until_at>?', key, this.now())) fail(403, 'Отправка с этого источника временно ограничена.');
+    this.allowed(account);
     if (this.trusted(account)) {
       // No account budget; the network cap below still applies.
     } else if (account) {
@@ -175,7 +193,7 @@ export class CatalogStore {
   view(work, revision, withGrid = true) {
     return { id: work.id, revision: revision.id, title: revision.title, author: revision.author, credit: revision.credit || '',
       ...(work.account ? { creator: this.profiles.creator(work.account) } : {}),
-      tags: JSON.parse(revision.tags), stats: JSON.parse(revision.stats), featured: !!work.featured,
+      tags: JSON.parse(revision.tags), stats: JSON.parse(revision.stats), featured: work.featured > 0, ...(work.featured < 0 ? { offHome: true } : {}),
       created: work.created, updated: revision.created, status: revision.status, reason: revision.reason,
       ...(withGrid ? { grid: JSON.parse(revision.grid) } : {}) };
   }
@@ -210,6 +228,8 @@ export class CatalogStore {
       if (work && expected !== (work.draft_revision || work.public_revision)) fail(409, 'Версия уже изменилась. Обнови страницу перед сохранением.');
       const duplicate = this.duplicate(hash, id || '');
       if (duplicate) fail(409, 'Такая сетка уже отправлена. Новая карточка не создана.', duplicate.public_revision ? { duplicateId: duplicate.work } : {});
+      const [near] = this.similarity.similarToGrid(value.grid, { work: id || '', account: work?.account || account, browser: work?.browser || identity.browser }, 1);
+      if (near?.copy) fail(409, `Такая сетка уже есть в мастерской: сходство с «${near.title}» — ${Math.round(near.score * 100)}%.`, { duplicateId: near.work });
       this.submitting(identity, account);
       let managementToken;
       if (!work) {
@@ -220,7 +240,7 @@ export class CatalogStore {
       }
       if (work.draft_revision && work.draft_revision !== work.public_revision) {
         this.run('DELETE FROM revisions WHERE id=?', work.draft_revision);
-        this.run("DELETE FROM fingerprints WHERE kind='grid' AND id=?", work.draft_revision);
+        this.run("DELETE FROM fingerprints WHERE kind IN ('grid','grid-map') AND id=?", work.draft_revision);
       }
       // A signed-in author is their profile: no signature, only «по мотивам».
       const signed = !!work.account;
@@ -298,16 +318,53 @@ export class CatalogStore {
     else this.run('DELETE FROM subscriptions WHERE account=? AND author=?', account, author);
     return { followable: true, subscribed: !!subscribed };
   }
+  // Beside a grid on its page: its author's other ones and those of other authors with the same tags. Of the best liked
+  // the page's own few are always the same, so neighbours differ from grid to grid. 18+ ones are left out.
+  around(id, account = null) {
+    const work = this.get("SELECT id, account, public_revision FROM works WHERE id=? AND state='active' AND public_revision IS NOT NULL", id);
+    if (!work) fail(404, 'Сетка не найдена или ещё не опубликована.');
+    const tags = JSON.parse(this.get('SELECT tags FROM revisions WHERE id=?', work.public_revision).tags).filter((tag) => tag !== '18+'), open = `w.state='active' AND w.public_revision IS NOT NULL AND w.id<>?`;
+    const likes = '(SELECT count(*) FROM likes WHERE work=w.id)', clean = `r.tags NOT LIKE '%"18+"%'`, from = 'FROM works w JOIN revisions r INDEXED BY revisions_list ON r.id=w.public_revision';
+    const own = work.account ? this.all(`SELECT w.id ${from} WHERE ${open} AND w.account=? AND ${clean} ORDER BY ${likes} DESC, w.created DESC LIMIT 4`, id, work.account) : [];
+    const same = tags.length ? `(SELECT count(*) FROM json_each(r.tags) WHERE value IN (${tags.map(() => '?').join(',')}))` : '(SELECT 0)'; // Not a bare 0: SQLite takes it for a column's number and fails.
+    const near = this.all(`SELECT w.id ${from} WHERE ${open} AND w.account IS NOT ? AND ${clean} ORDER BY ${same} DESC, ${likes} DESC, w.id LIMIT 24`, id, work.account || '', ...tags);
+    const start = near.length ? parseInt(id.replaceAll('-', '').slice(0, 6), 16) % near.length : 0, similar = [...near.slice(start), ...near.slice(0, start)].slice(0, 4);
+    return { own: own.map((row) => this.publicCard(row.id, account)), similar: similar.map((row) => this.publicCard(row.id, account)),
+      total: work.account ? this.get("SELECT count(*) n FROM works WHERE account=? AND state='active' AND public_revision IS NOT NULL", work.account).n : 0 };
+  }
+  // The newest grids of these authors, without the grids themselves: { id, revision, title, tags, created }.
+  newestOf(authors, limit) {
+    return authors.length ? this.all(`SELECT w.id, r.id revision, r.title, r.tags, w.created FROM works w JOIN revisions r INDEXED BY revisions_list ON r.id=w.public_revision WHERE w.account IN (${authors.map(() => '?').join(',')})
+      AND w.state='active' ORDER BY w.created DESC, w.id LIMIT ?`, ...authors, limit).map((row) => ({ ...row, kind: 'grids', tags: JSON.parse(row.tags) })) : [];
+  }
+  // The authors `account` follows, the latest first: their profile cards with what they have published. `more(author)`: what else.
+  follows(account, { limit = 200, more = () => ({}) } = {}) {
+    const backgrounds = !!this.get("SELECT 1 x FROM sqlite_master WHERE name='backgrounds'");
+    return this.all('SELECT author FROM subscriptions WHERE account=? ORDER BY created DESC LIMIT ?', account, limit).map(({ author }) => ({ ...this.profiles.creator(author),
+      grids: this.get("SELECT count(*) n FROM works WHERE account=? AND state='active' AND public_revision IS NOT NULL", author).n,
+      backgrounds: backgrounds ? this.get("SELECT count(*) n FROM backgrounds WHERE account=? AND status='approved'", author).n : 0,
+      likes: this.profiles.likes(author), followable: true, subscribed: true, ...more(author) }));
+  }
   // The landing page shows a random well-liked grid: public, not 18+, no open reports, at
   // least LANDING_LIKES likes. except: the grid this browser saw last time, skipped while there
   // is another one, so a reload always changes the picture.
   landingWork(except = '') {
-    const pick = (skip) => this.get(`SELECT w.id ${LANDING_FROM} AND w.id<>? ORDER BY random() LIMIT 1`, LANDING_LIKES, skip);
+    const pick = (skip) => this.all(`SELECT w.id ${LANDING_FROM} AND w.id<>? ORDER BY random()`, LANDING_LIKES, skip).find(({ id }) => this.homely(id));
     const row = pick(except) || (except ? pick('') : null);
     return row ? this.publicItem(row.id) : null;
   }
+  // May the home page show this grid by itself: no swearing in it (server/home-words.mjs), not kept off by an admin.
+  homely(id) {
+    const work = this.get('SELECT public_revision revision, featured FROM works WHERE id=?', id);
+    if (!work?.revision || work.featured < 0) return false;
+    this.clean ??= new Map();
+    const { title } = this.get('SELECT title FROM revisions WHERE id=?', work.revision) || {}, key = `${work.revision}:${title}`;
+    if (!this.clean.has(key)) { if (this.clean.size > 2000) this.clean.clear(); this.clean.set(key, !rudeText(title) && !rudeGrid(JSON.parse(this.revision(work.revision).grid))); }
+    return this.clean.get(key);
+  }
   landingEligible(id) { return !!this.get(`SELECT 1 x ${LANDING_FROM} AND w.id=?`, LANDING_LIKES, id); }
-  list({ query = '', tag = '', popular = false, page = 0, account = null } = {}) {
+  // `home`: only what the home page may show.
+  list({ query = '', tag = '', popular = false, page = 0, account = null, home = false } = {}) {
     const clauses = ["w.state='active'", 'w.public_revision IS NOT NULL'], args = [];
     if (query) {
       // The title, a guest's signature or a signed-in author's nickname.
@@ -329,7 +386,7 @@ export class CatalogStore {
       categories: `${categories} DESC,`, 'categories-asc': `${categories} ASC,`
     }[popular] ?? (popular ? likes : '');
     const rows = this.all(`SELECT w.id ${from} ORDER BY ${order}r.created DESC,w.id LIMIT 12 OFFSET ?`, ...args, page * 12);
-    return { total, page, items: rows.map(({ id }) => this.publicCard(id, account)) };
+    return { total, page, items: rows.filter(({ id }) => !home || this.homely(id)).map(({ id }) => this.publicCard(id, account)) };
   }
   like(id, account, liked) {
     if (!account) fail(401, 'Войди, чтобы поставить лайк.');
@@ -372,7 +429,7 @@ export class CatalogStore {
           related: this.get("SELECT count(*) n FROM works WHERE browser=? AND state='active'", work.browser).n };
       }) };
   }
-  moderate(id, { action, revision, reason = '', featured = false, blockIP = false, title, author, credit, tags }, { transaction = true, actor = null } = {}) {
+  moderate(id, { action, revision, reason = '', quiet = false, featured = false, home = true, blockIP = false, title, author, credit, tags }, { transaction = true, actor = null } = {}) {
     const apply = () => {
       const work = this.get("SELECT * FROM works WHERE id=? AND state!='deleted'", id);
       if (!work) fail(404, 'Заявка не найдена.');
@@ -399,11 +456,23 @@ export class CatalogStore {
         // A Telegram-linked author's first publication notifies each subscriber once; updates do not.
         else if (work.account) this.notifyFollowers(work.account, id);
         this.run("UPDATE revisions SET status='approved',reason='' WHERE id=?", revision);
-        this.run("UPDATE works SET public_revision=?,draft_revision=NULL,state='active',featured=? WHERE id=?", revision, featured ? 1 : 0, id);
+        this.run("UPDATE works SET public_revision=?,draft_revision=NULL,state='active',featured=? WHERE id=?", revision, featured ? 1 : Math.min(0, work.featured), id);
       } else if (action === 'reject') {
         if (!reason) fail(400, 'Укажи причину отказа.');
         this.run("UPDATE revisions SET status='rejected',reason=? WHERE id=?", reason, revision);
-        this.rejectNotice('work', revision, work.account);
+        this.rejectNotice('work', revision, work.account, quiet);
+      } else if (action === 'recheck') {
+        // «На проверку» in «Журнал»: a refused version waits for a decision again.
+        if (work.state !== 'active' || rev.status !== 'rejected') fail(409, 'Эта версия уже проверена заново или изменена.');
+        if (this.duplicate(rev.hash, id)) fail(409, 'Такая же сетка уже есть или ждёт проверки.');
+        this.run("UPDATE revisions SET status='pending',reason='' WHERE id=?", revision);
+        this.checkAgain('work', revision, 'submission', revision);
+      } else if (action === 'hide') {
+        // Off the workshop, as a complaint does it; «Скрыть и ограничить» (block) also stops the browser it came from.
+        if (work.state !== 'active' || !work.public_revision) fail(409, 'Сетки уже нет в мастерской.');
+        this.run("UPDATE works SET state='blocked',featured=0 WHERE id=?", id);
+        this.run('UPDATE revisions SET reason=? WHERE id=?', reason, work.public_revision);
+        this.run('UPDATE reports SET resolved=1 WHERE work=?', id);
       } else if (action === 'block') {
         this.run("UPDATE works SET state='blocked',featured=0 WHERE id=?", id);
         this.run('UPDATE revisions SET reason=? WHERE id=?', reason, revision);
@@ -413,9 +482,10 @@ export class CatalogStore {
         this.run("UPDATE works SET state='active' WHERE id=?", id);
         this.run('DELETE FROM blocks WHERE key IN (?,?)', work.browser, work.ip);
       } else if (action === 'feature') this.run('UPDATE works SET featured=? WHERE id=?', featured ? 1 : 0, id);
+      else if (action === 'home') this.run('UPDATE works SET featured=? WHERE id=?', home ? 0 : -1, id);
       else if (action === 'resolve') this.run('UPDATE reports SET resolved=1 WHERE work=?', id);
       else fail(400, 'Неизвестное действие.');
-      this.audit(id, action, actor);
+      this.audit(id, action, actor, reason);
     };
     return transaction ? this.tx(apply) : apply();
   }

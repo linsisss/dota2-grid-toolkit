@@ -53,8 +53,8 @@ export function ArtSubmission({ onClose, editor = null }) {
     finally { setBusy(false); }
   }
   const counts = checked?.text && layout ? (fromEditor
-    ? t('Строк символов: {rows} · {w} × {h} px на холсте.', { rows: checked.rows.length, w: Math.ceil(layout.width), h: Math.ceil(layout.height) })
-    : t('{rows} строк · до {width} символов в строке · {w} × {h} px на холсте.', { rows: checked.count, width: checked.width, w: Math.ceil(layout.width), h: layout.height })) : '';
+    ? t('Строк символов: {rows}, {w} × {h} px на холсте.', { rows: checked.rows.length, w: Math.ceil(layout.width), h: Math.ceil(layout.height) })
+    : t('{rows} строк, до {width} символов в строке, {w} × {h} px на холсте.', { rows: checked.count, width: checked.width, w: Math.ceil(layout.width), h: layout.height })) : '';
   return <Modal title={t('Предложить арт')} icon="art" size={sent ? 'sm' : 'lg'} onClose={onClose}>
     {sent ? <div className="catalog-receipt art-receipt"><span className="catalog-receipt-mark"><Icon name="check"/></span><h3>{t('Арт на проверке')}</h3>
       <p>{t('После одобрения «{name}» появится в «Готовых артах» у всех пользователей.', { name: art.name })}{auth.user ? ` ${t('Бот напишет тебе в Telegram, когда его одобрят.')}` : ''}</p>
@@ -93,7 +93,7 @@ export function ArtSubmission({ onClose, editor = null }) {
         {(error || configError) && <Notice error>{error || configError}</Notice>}
         {config?.paused && <Notice>{t('Приём временно приостановлен. Попробуй позже.')}</Notice>}
         <button className="catalog-button primary" disabled={busy || !config || config.paused || !captcha || !checked?.text || !name.trim() || !category}>
-          {busy ? t('Отправляем…') : t('Отправить на проверку')}<Icon name="arrow"/></button>
+          {busy ? t('Отправляем…') : t('Отправить на проверку')}</button>
       </div>
     </form>}
   </Modal>;

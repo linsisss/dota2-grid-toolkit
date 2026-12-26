@@ -194,8 +194,8 @@ export function CanvasContextMenu({ editor, state }) {
       {arrange.canReplace && item('replace-glyphs', t('Заменить символы…'))}
       {state.editableCount > 0 && (
         <div className="context-action-pair">
-          {item('group', t('Объединить'), null, !arrange.canGroup, t('Объединить в группу · Ctrl+G'))}
-          {item('ungroup', t('Разъединить'), null, !arrange.canUngroup, t('Разъединить · Ctrl+Shift+G'))}
+          {item('group', t('Объединить'), null, !arrange.canGroup, t('Объединить в группу, Ctrl+G'))}
+          {item('ungroup', t('Разъединить'), null, !arrange.canUngroup, t('Разъединить, Ctrl+Shift+G'))}
         </div>
       )}
       {item('center', t('В центр холста'), null, !state.editableCount)}
@@ -226,7 +226,11 @@ export function Tooltips() {
       setTip(null);
       target = null;
     };
+    // A finger has no hover: its tap would leave the name hanging over the canvas.
+    let finger = false;
+    const pressed = (event) => { finger = event.pointerType === 'touch'; hide(); };
     const show = (event) => {
+      if (finger || event.pointerType === 'touch') return;
       const next = event.target.closest?.('[data-tooltip], [title]');
       if (!next || next.disabled || next === target) return;
       hide();
@@ -259,7 +263,7 @@ export function Tooltips() {
     document.addEventListener('focusin', show);
     document.addEventListener('pointerout', leave);
     document.addEventListener('focusout', leave);
-    document.addEventListener('pointerdown', hide, true);
+    document.addEventListener('pointerdown', pressed, true);
     document.addEventListener('keydown', hide, true);
     window.addEventListener('scroll', hide, true);
     window.addEventListener('resize', hide);
@@ -270,7 +274,7 @@ export function Tooltips() {
       document.removeEventListener('focusin', show);
       document.removeEventListener('pointerout', leave);
       document.removeEventListener('focusout', leave);
-      document.removeEventListener('pointerdown', hide, true);
+      document.removeEventListener('pointerdown', pressed, true);
       document.removeEventListener('keydown', hide, true);
       window.removeEventListener('scroll', hide, true);
       window.removeEventListener('resize', hide);

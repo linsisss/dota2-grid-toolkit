@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import { openPage } from '../site/go.js';
 import { Icon, Modal, Notice } from '../catalog/Common.jsx';
-import { LikeButton, useAccount } from '../catalog/Account.jsx';
+import { LikeButton, SubscribeButton, useAccount } from '../catalog/Account.jsx';
 import { CATALOG_PATH, catalogAPI } from '../catalog/api.js';
 import { quickReasons } from '../catalog/ModerationQueue.jsx';
 import ReportDialog from '../catalog/ReportDialog.jsx';
+import { ShellTop } from '../shell/SiteShell.jsx';
 import { t } from '../../scripts/i18n.mjs';
 import { track } from '../site-stats.js';
+import { LoadError, StateBlock } from '../StateBlock.jsx';
 import { GUIDES_PATH, guidesAPI } from './api.js';
-import GuideContent, { guideHeadings } from './GuideContent.jsx';
+import GuideContent, { fileSize, guideHeadings } from './GuideContent.jsx';
 import GuideComments from './GuideComments.jsx';
-import { Author, ago, day, guideLink, guideState, section, ModdingTag } from './GuideParts.jsx';
+import { Author, ago, day, guideLink, guideState, ModdingTag } from './GuideParts.jsx';
 
 // A guide to read (?id=): the published version for everyone; its author and admins also see the
 // version they are writing or that waits (?review=draft), moderators the one a Telegram card links
-// (?review=<token>). The text has the middle to itself (asked for on 2026-10-02): the section, the
-// author and the counts on the left, likes, sharing, editing or a report and the contents on the
-// right; on narrow screens they go back above the text. Comments under it.
+// (?review=<token>). The text on the left, the comments under it; in the column on the right the
+// author, the guide's file, likes, sharing, a report, the contents and the author's other guides
+// (the redesign of 2026-12-25). On narrow screens the column goes under the text.
 export function ReportGuide({ guide, comment = null, onClose }) {
   return <ReportDialog kind={comment ? 'comment' : 'guide'} onClose={onClose} title={comment ? t('Пожаловаться на комментарий') : t('Пожаловаться на гайд')}
     question={comment ? t('Что не так с комментарием?') : t('Что не так с гайдом?')}
@@ -28,13 +31,31 @@ function Share({ id }) {
     const url = new URL(guideLink(id), location.href).href;
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { window.prompt(t('Ссылка на гайд'), url); }
   }
-  return <button className="catalog-button" onClick={share}><Icon name={copied ? 'check' : 'link'}/>{copied ? t('Ссылка скопирована') : t('Поделиться')}</button>;
+  return <button type="button" className="detail-tile" onClick={share}><Icon name={copied ? 'check' : 'share'}/><span aria-live="polite">{copied ? t('Скопировано') : t('Поделиться')}</span></button>;
 }
 
-// Who wrote it and when: the left column on wide screens, under the title on narrow ones.
+// Who wrote it and when.
 function Byline({ guide }) {
   return <Author author={guide.author}><small>{guide.published ? day(guide.published) : t('ещё не опубликован')}</small>
     {guide.updated && guide.published && guide.updated - guide.published > 3_600_000 && <small>{t('обновлён {when}', { when: ago(guide.updated) })}</small>}</Author>;
+}
+// The first file of the guide: what most people open a guide for.
+function mainFile(node, media) {
+  if (node?.type === 'file') { const item = media?.[node.attrs?.media]; return item?.kind === 'file' ? item : null; }
+  for (const child of node?.content || []) { const found = mainFile(child, media); if (found) return found; }
+  return null;
+}
+// The author: a subscription and their other guides (GET /profiles/<key>).
+function AuthorColumn({ guide, children }) {
+  const [profile, setProfile] = useState(null), key = guide.author?.key;
+  useEffect(() => { if (!key) return undefined; const c = new AbortController(); catalogAPI(`/profiles/${encodeURIComponent(key)}`, { signal: c.signal }).then(setProfile, () => {}); return () => c.abort(); }, [key]);
+  const others = (profile?.guides || []).filter((item) => item.id !== guide.id).slice(0, 4);
+  return <>
+    <section className="guide-side-card"><Byline guide={guide}/>
+      {profile && !profile.mine && <SubscribeButton compact item={profile} path={`/profiles/${profile.key}/subscribe`} onChange={(value) => setProfile((current) => ({ ...current, ...value }))}/>}
+      {children}</section>
+    {others.length > 0 && <section className="guide-side-card guide-others"><h2>{t('Другие гайды автора')}</h2>{others.map((item) => <a key={item.id} href={guideLink(item.id)}><span>{item.cover ? <img src={item.cover.url} alt="" loading="lazy" decoding="async"/> : <Icon name="guideBook" size={20}/>}</span><b>{item.title}</b></a>)}</section>}
+  </>;
 }
 
 // The guide's contents from its headings, the one being read lit (wide screens, two headings or more).
@@ -94,7 +115,7 @@ function AdminTools({ guide, onChanged }) {
           <button className="catalog-button danger" disabled={busy} onClick={() => decide('hide', guide.publicRevision)}>Скрыть</button></div></div></Modal>}
     {ask === 'delete' && <Modal title="Удалить чужой гайд?" icon="trash" tone="danger" lead="Гайд, его версии, комментарии, лайки и файлы удалятся навсегда. Скрыть его можно без удаления." onClose={() => setAsk('')}>
       <div className="catalog-confirm"><div className="catalog-actions"><button className="catalog-button" onClick={() => setAsk('')}>Оставить</button>
-        <button className="catalog-button danger" disabled={busy} onClick={() => run(() => guidesAPI(`/${guide.id}?admin=1`, { method: 'DELETE' }), () => location.assign(GUIDES_PATH))}>Удалить</button></div></div></Modal>}
+        <button className="catalog-button danger" disabled={busy} onClick={() => run(() => guidesAPI(`/${guide.id}?admin=1`, { method: 'DELETE' }), () => openPage(GUIDES_PATH))}>Удалить</button></div></div></Modal>}
   </section>;
 }
 
@@ -120,67 +141,63 @@ function useReadDepth(id, on) {
   }, [id, on]);
 }
 
+// A guide while it loads: its places, empty.
+const GuideHold = () => <div className="guide-layout guide-hold" role="status" aria-label={t('Открываем гайд…')}>
+  <ShellTop><a className="catalog-back" href={GUIDES_PATH}><Icon name="back" size={18}/>{t('Все гайды')}</a></ShellTop>
+  <div aria-hidden="true"><i className="skeleton"/><i className="skeleton"/><i className="skeleton"/><i className="skeleton"/></div><i className="skeleton" aria-hidden="true"/></div>;
+
 export default function GuidePage({ id, review }) {
   const auth = useAccount();
-  const [guide, setGuide] = useState(null), [error, setError] = useState(''), [reporting, setReporting] = useState(false), [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(false);
+  const [guide, setGuide] = useState(null), [error, setError] = useState(''), [gone, setGone] = useState(false), [reporting, setReporting] = useState(false), [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0), opened = useRef('');
   useEffect(() => {
     const controller = new AbortController();
     guidesAPI(`/${id}${review ? `?review=${encodeURIComponent(review)}` : ''}`, { signal: controller.signal }).then((value) => {
       if (!review && opened.current !== id) { opened.current = id; track('workshop.open', { kind: 'guide', id }); }
       setGuide(value);
-    }, (e) => { if (!controller.signal.aborted) setError(e.message); });
+    }, (e) => { if (!controller.signal.aborted) { setError(e.message); setGone(e.status === 404); } });
     return () => controller.abort();
   }, [id, review, auth.user?.id, reload]);
   useEffect(() => { if (guide) document.title = `${guide.title} — ${t('Гайды')} — GridStudio`; });
   useReadDepth(id, !!guide?.public && !review);
-  if (error) return <section className="catalog-empty guide-empty"><Icon name="guides" size={30}/><h1>{t('Гайд не найден')}</h1><p>{error}</p><a className="catalog-button" href={GUIDES_PATH}>{t('Все гайды')}</a></section>;
-  if (!guide) return <p role="status">{t('Открываем гайд…')}</p>;
+  if (!guide && error) { const others = <a className="catalog-button" href={GUIDES_PATH}><Icon name="guideBook"/>{t('Все гайды')}</a>;
+    return gone ? <StateBlock icon="guideBook" level="h1" title={t('Гайд не найден')} text={t('Его удалили или ещё не опубликовали.')}>{others}</StateBlock>
+      : <LoadError error={error} level="h1" onRetry={() => { setError(''); setReload((value) => value + 1); }}>{others}</LoadError>; }
+  if (!guide) return <GuideHold/>;
   // The author and admins see the version's state: hidden, waiting, turned down, a draft.
   const state = (guide.mine || auth.admin) && guide.status ? guideState(guide.guideStatus === 'hidden' ? { status: 'hidden', reason: guide.reason }
     : { status: guide.public ? 'approved' : guide.status, reason: guide.reason, draft: guide.public ? guide.draft : { status: guide.status, reason: guide.reason } }) : null;
   async function remove() {
     setBusy(true);
-    try { await guidesAPI(`/${id}`, { method: 'DELETE' }); location.assign(`${GUIDES_PATH}?mine=1`); }
+    try { await guidesAPI(`/${id}`, { method: 'DELETE' }); openPage(`${GUIDES_PATH}?mine=1`); }
     catch (e) { setError(e.message); setBusy(false); }
   }
   const update = (value) => setGuide((current) => ({ ...current, ...value }));
-  const actions = <>
-    {guide.public && <LikeButton item={guide} path={`/guides/${id}/like`} ownLabel={t('Свой гайд лайкнуть нельзя')} onChange={update}/>}
-    {guide.public && <Share id={id}/>}
-    {guide.mine && <a className="catalog-button" href={`${GUIDES_PATH}?write=${id}`}><Icon name="penLine"/>{t('Редактировать')}</a>}
-    {guide.mine && <button className="catalog-button guide-delete" title={t('Удалить гайд')} aria-label={t('Удалить гайд')} onClick={() => setDeleting(true)}><Icon name="trash"/><span>{t('Удалить')}</span></button>}
-    {guide.public && !guide.mine && <button className="catalog-button guide-report" title={t('Пожаловаться на гайд')} aria-label={t('Пожаловаться на гайд')}
-      onClick={() => (auth.user ? setReporting(true) : auth.requestLogin(t('Войди, чтобы пожаловаться.')))}><Icon name="flag"/><span>{t('Пожаловаться')}</span></button>}
-  </>;
-  const back = <a className="guide-back" href={GUIDES_PATH}><Icon name="back" size={16}/>{t('Все гайды')}</a>, chip = <span className="guide-chip">{section(guide.category)}</span>;
+  const file = mainFile(guide.doc, guide.media);
   return <div className="guide-layout">
-    <aside className="guide-rail is-left"><div className="guide-rail-sticky">
-      {back}{chip}
-      <div className="guide-rail-author"><Byline guide={guide}/></div>
-      {guide.public && <dl className="guide-rail-stats"><div><dt>{t('Лайки')}</dt><dd><Icon name="heart" size={15}/>{guide.likes}</dd></div>
-        <div><dt>{t('Комментарии')}</dt><dd><a href="#guideComments"><Icon name="comment" size={15}/>{guide.comments}</a></dd></div></dl>}
-    </div></aside>
     <article className="guide-article">
-      <div className="guide-compact">{back}{chip}</div>
+      <ShellTop><a className="catalog-back" href={GUIDES_PATH}><Icon name="back" size={18}/>{t('Все гайды')}</a></ShellTop>
       {state && (!guide.public || guide.draft) && <div className={`guide-banner is-${state.tone}`}><Icon name={state.icon} size={17}/>
         <span>{guide.public ? state.text : review && !guide.mine ? t('Версия на проверке — её видят только модераторы.') : state.text}</span>
         {guide.mine && guide.public && guide.draft && <a href={`${GUIDES_PATH}?id=${id}&review=draft`}>{t('Посмотреть правки')}</a>}
         {guide.mine && !guide.public && <a href={`${GUIDES_PATH}?write=${id}`}>{t('Редактировать')}</a>}</div>}
       <h1 className="guide-title">{guide.title || t('Без названия')}</h1>
-      {guide.modding && <ModdingTag/>}
-      <div className="guide-compact guide-compact-meta"><Byline guide={guide}/><div className="guide-actions">{actions}</div>{auth.admin && <AdminTools guide={guide} onChanged={() => setReload((n) => n + 1)}/>}</div>
       <GuideContent doc={guide.doc} media={guide.media}/>
       {guide.public && <GuideComments guide={guide} onCount={(comments) => update({ comments })}/>}
     </article>
-    <aside className="guide-rail is-right"><div className="guide-rail-sticky">
-      <div className="guide-actions is-column">{actions}</div>
+    <aside className="guide-side"><AuthorColumn guide={guide}>
+      {file && <div className="guide-main-file"><a className="catalog-button primary detail-main" href={file.url} download={file.name}><Icon name="download"/>{t('Скачать файл')}</a><small>{file.name}, {fileSize(file.size)}</small></div>}
+      {guide.mine && <div className="guide-own"><a className="catalog-button" href={`${GUIDES_PATH}?write=${id}`}><Icon name="penLine"/>{t('Редактировать')}</a>
+        <button className="catalog-button guide-delete" title={t('Удалить гайд')} aria-label={t('Удалить гайд')} onClick={() => setDeleting(true)}><Icon name="trash"/></button></div>}
+      {guide.public && <div className="detail-tiles"><LikeButton item={guide} path={`/guides/${id}/like`} ownLabel={t('Свой гайд лайкнуть нельзя')} onChange={update}/><Share id={id}/>
+        {!guide.mine && <button type="button" className="detail-tile guide-report" title={t('Пожаловаться на гайд')} onClick={() => (auth.user ? setReporting(true) : auth.requestLogin(t('Войди, чтобы пожаловаться.')))}><Icon name="flag"/><span>{t('Жалоба')}</span></button>}</div>}
+      {guide.modding && <ModdingTag/>}
+      <Contents guide={guide}/></AuthorColumn>
       {auth.admin && <AdminTools guide={guide} onChanged={() => setReload((n) => n + 1)}/>}
-      <Contents guide={guide}/>
-    </div></aside>
+    </aside>
     {reporting && <ReportGuide guide={id} onClose={() => setReporting(false)}/>}
     {deleting && <Modal title={t('Удалить гайд?')} icon="trash" tone="danger" onClose={() => setDeleting(false)} lead={t('Гайд, его комментарии, лайки и файлы удалятся навсегда.')}>
-      <div className="catalog-confirm"><div className="catalog-actions"><button className="catalog-button" onClick={() => setDeleting(false)}>{t('Оставить')}</button>
+      <div className="catalog-confirm">{error && <Notice error>{error}</Notice>}<div className="catalog-actions"><button className="catalog-button" onClick={() => setDeleting(false)}>{t('Оставить')}</button>
         <button className="catalog-button danger" disabled={busy} onClick={remove}>{busy ? t('Удаляем…') : t('Удалить')}</button></div></div></Modal>}
   </div>;
 }

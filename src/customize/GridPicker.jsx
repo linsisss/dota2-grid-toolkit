@@ -113,6 +113,6 @@ export function GridChoice({ preview, onOpen }) {
   const { choice, name } = preview;
   return <button type="button" className="grid-choice" onClick={onOpen}>
     <span className="grid-choice-name"><b>{choice?.kind === 'none' ? t('Без сетки') : name || t('Загружаем…')}</b><small>{choice?.kind === 'workshop' ? t('из мастерской') : choice?.kind === 'studio' ? t('из «Студии»') : ''}</small></span>
-    <span className="grid-choice-change">{t('Выбрать')}<Icon name="arrow"/></span>
+    <span className="grid-choice-change">{t('Выбрать')}</span>
   </button>;
 }

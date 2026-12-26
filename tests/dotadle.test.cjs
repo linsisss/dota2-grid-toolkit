@@ -135,3 +135,31 @@ test('a guest plays from the guesses the page keeps; after signing in the game g
   assert.equal(dotadle.play('c', number).guesses.length, 0, 'yesterday\'s guest game is not today\'s');
   store.close();
 });
+
+test('yesterday\'s hero is told, with the try the account had it', async () => {
+  const [{ Dotadle, DOTADLE_HEROES }, { CatalogStore }] = await Promise.all([game, import('../server/catalog-store.mjs')]);
+  const store = new CatalogStore(':memory:', 'test-only-salt'); let now = Date.UTC(2026, 9, 10, 12, 0);
+  const dotadle = new Dotadle({ secret: 'x'.repeat(40), store, now: () => now }), number = dotadle.today(), answer = dotadle.answer(number), other = DOTADLE_HEROES.filter((hero) => hero.id !== answer.id);
+  for (const id of [other[0].id, answer.id]) await dotadle.guess('a', number, id);
+  await dotadle.guess('b', number, other[1].id);
+  now += 86_400_000;
+  assert.deepEqual((await dotadle.state('a')).yesterday, { id: answer.id, name: answer.name, tries: 2 });
+  assert.equal((await dotadle.state('b')).yesterday.tries, 0, 'played, not guessed');
+  assert.equal((await dotadle.state('c')).yesterday.tries, null, 'not played');
+  assert.deepEqual((await dotadle.guestState(undefined, [])).yesterday, { id: answer.id, name: answer.name, tries: null });
+  store.close();
+});
+
+test('«Что уже известно» puts the guesses together', async () => {
+  const { known } = await import('../src/dotadle/known.mjs');
+  const guess = (attr, attack, speed, range, roles, hints) => ({ hero: { attr, attack, speed, range, roles }, hints: { attr: 'other', attack: 'other', speed: 'higher', range: 'lower', ...hints, roles: { shared: [], common: 0, same: false, ...hints.roles } } });
+  const lina = guess('int', 'Ranged', 290, 670, ['Support', 'Carry', 'Nuker'], { roles: { shared: ['Carry', 'Nuker'], common: 2 } });
+  let now = known([lina]);
+  assert.deepEqual(now, { attr: null, notAttr: ['int'], melee: true, speed: { from: 291, to: null }, range: { from: null, to: 669 }, roles: { yes: ['Carry', 'Nuker'], no: ['Support'], all: false } });
+  const axe = guess('str', 'Melee', 315, 150, ['Durable', 'Carry'], { attr: 'same', attack: 'same', speed: 'lower', range: 'same', roles: { shared: ['Durable', 'Carry'], common: 2 } });
+  now = known([lina, axe]);
+  assert.equal(now.attr, 'str'); assert.equal(now.melee, true); assert.deepEqual(now.speed, { from: 291, to: 314 }); assert.deepEqual(now.range, { is: 150 });
+  assert.deepEqual(now.roles, { yes: ['Carry', 'Nuker', 'Durable'], no: ['Support'], all: false });
+  // Three attributes ruled out leave the fourth.
+  assert.equal(known(['str', 'agi', 'int'].map((attr) => guess(attr, 'Melee', 300, 150, ['Carry'], {}))).attr, 'all');
+});

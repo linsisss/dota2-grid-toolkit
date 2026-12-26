@@ -17,26 +17,6 @@
 .mg-fit-scroll .mg-fit-inner { top: 0; transform-origin: top center; }
 .mg-loading { margin: auto; color: var(--lighter-grey, #b0bcc2); font: 16px 'MGRadiance', sans-serif; }
 
-/* The «Мини-игры для досуга во время поиска» popup. */
-.mg-picker { position: relative; width: 570px; height: 620px; box-sizing: border-box; font-family: 'MGRadiance', sans-serif; color: var(--lighter-grey);
-  border: 2px solid; border-image: linear-gradient(var(--gold1), var(--gold2), var(--gold3)) 1;
-  background: linear-gradient(var(--charcoal-light), var(--charcoal-dark)); box-shadow: 0 12px 80px -4px rgba(0, 0, 0, 0.6); }
-.mg-picker h1 { margin: 40px 16px 0; text-align: center; font: 700 22px 'MGReaver', 'MGRadiance', serif; color: whitesmoke; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); letter-spacing: 0.5px; }
-.mg-picker-grid { position: absolute; left: 50%; top: calc(50% + 30px); transform: translate(-50%, -50%); display: flex; flex-direction: column; }
-.mg-picker-row { display: flex; justify-content: center; margin-top: -8px; }
-.mg-game { position: relative; width: 170px; height: 184px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
-.mg-game:focus-visible { outline: 2px solid var(--gold2); outline-offset: -4px; border-radius: 8px; }
-.mg-node { position: relative; width: 132px; height: 160px; transition: transform 0.1s, filter 0.2s; }
-.mg-node > * { position: absolute; left: 50%; top: calc(50% - 6px); transform: translate(-50%, -50%); }
-.mg-node-bg { width: 132px; height: 132px; background: url('../../assets/minigames/picker/images/node_background_encounter.webp') center / contain no-repeat; }
-.mg-node-inner { width: 132px; height: 132px; background: #32404f; -webkit-mask: url('../../assets/minigames/picker/images/node_background_encounter_inner.webp') center / contain no-repeat; mask: url('../../assets/minigames/picker/images/node_background_encounter_inner.webp') center / contain no-repeat; }
-.mg-node-icon { width: var(--size); height: var(--size); margin: var(--dy, 0) 0 0 var(--dx, 0); background: linear-gradient(var(--gold1), var(--gold3));
-  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
-.mg-node-icon.mg-shadow { background: #000; margin-top: calc(var(--dy, 0px) + 3px); }
-.mg-game:hover .mg-node { transform: scale(1.1); filter: brightness(1.5); }
-.mg-game:active .mg-node { transform: scale(1.05); filter: brightness(0.5); }
-.mg-game-label { position: absolute; bottom: 4px; width: 100%; text-align: center; font-size: 16px; line-height: 1.15; color: var(--lighter-grey); text-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
-
 /* The game layer: Valve's dim popup background over the page. */
 .mg-layer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; overflow-y: auto; padding: 12px; background: rgba(4, 7, 12, 0.88); animation: mg-fade 0.2s ease-out; }
 @keyframes mg-fade { from { opacity: 0; } }
@@ -50,7 +30,7 @@ body.mg-locked { overflow: hidden; }
 .mg-button:hover { filter: brightness(1.2); }
 .mg-button:active { transform: scale(0.97); filter: brightness(0.9); }
 .mg-button:disabled { filter: grayscale(1) brightness(0.6); cursor: default; }
-.mg-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:root[data-keys] .mg-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .mg-close { position: absolute; top: 2px; right: 2px; z-index: 30; width: 48px; height: 48px; padding: 12px; border: 0; background: none; cursor: pointer; opacity: 0.6; transition: opacity 0.1s; }
 .mg-close img { width: 24px; height: 24px; filter: drop-shadow(0 1px 8px #000); }
@@ -132,5 +112,5 @@ a.mg-lb-name:hover span, a.mg-lb-name:focus-visible span { text-decoration: unde
 .mg-lb-outcome.is-record span { color: var(--lightest-grey, #dae2e5); }
 .mg-lb-outcome.is-error { color: #e9a199; }
 
-@media (prefers-reduced-motion: reduce) { .mg-layer { animation: none; } .mg-node { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mg-layer { animation: none; } }
 @media (max-width: 640px) { .mg-stagearea { min-height: 70vh; margin-inline: -8px; border-radius: 0; } }

@@ -61,7 +61,7 @@ function ArtDialog({ art, editor, canvas, close }) {
         <div>
           <span>
             {layout
-              ? t('{w} × {h} px · {rows} строк', { w: Math.ceil(layout.width), h: layout.height, rows: layout.rows })
+              ? t('{w} × {h} px, {rows} строк', { w: Math.ceil(layout.width), h: layout.height, rows: layout.rows })
               : t('Оригинальные символы')}
           </span>
           {layout && (layout.width > canvas.w || layout.height > canvas.h) && (

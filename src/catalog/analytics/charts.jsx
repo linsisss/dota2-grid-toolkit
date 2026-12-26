@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../Common.jsx';
 
 // The chart kit of «Аналитика» (AdminAnalytics.jsx), drawn here in SVG — no chart library. It follows the
-// dataviz method: the categorical slots in a fixed order, validated against the panel's surface #1b1922
+// dataviz method: the categorical slots in a fixed order, validated against the panel's surface #26262e
 // (dark: every adjacent pair ≥ 8.4 ΔE under colour-blindness, all ≥ 3:1); thin marks (2px lines, bars ≤ 24px
 // with a rounded data end and a 2px gap), hairline solid grid, a crosshair tooltip on lines and a tooltip on
 // every bar or cell, a legend for two series and more, text in text colours only, and a table (with CSV)
@@ -46,6 +46,13 @@ function scale(max) {
   return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
 }
 
+// Which days are named under a chart: even steps back from the last day, so the names never touch.
+function marksOf(n, width) {
+  const step = Math.max(1, Math.ceil((n - 1) / Math.max(1, Math.floor(width / 92)))), marks = [];
+  for (let i = n - 1; i >= 0; i -= step) marks.unshift(i);
+  return marks;
+}
+
 // A card: the title, a note, and the switch to the table (with the CSV) when `table` is given.
 export function Card({ title, hint, wide, table, csv, children, className = '' }) {
   const [asTable, setAsTable] = useState(false);
@@ -62,6 +69,7 @@ export function Card({ title, hint, wide, table, csv, children, className = '' }
 // A number with its change against the period before. `good`: 'up' (more is better), 'down' or 'none'.
 // Redesigned on 2026-10-19: no «раньше — 0» (a period before the counter is not a change); a zero with nothing
 // before is muted; `primary` — a big number with an area chart of the period under it.
+const changeText = (change) => (Math.abs(change) < 0.005 ? '0%' : `${change > 0 ? '+' : '−'}${percent(Math.abs(change))}`);
 export function Tile({ label, value, format = number, before, good = 'up', spark, hint, primary = false, color = SERIES[0] }) {
   const change = before ? (value - before) / before : null;
   const tone = change === null || Math.abs(change) < 0.005 || good === 'none' ? '' : (change > 0) === (good === 'up') ? 'is-good' : 'is-bad';
@@ -69,22 +77,25 @@ export function Tile({ label, value, format = number, before, good = 'up', spark
   return <div className={`an-tile${primary ? ' is-primary' : ''}${quiet ? ' is-quiet' : ''}`} title={hint}>
     <span className="an-tile-label">{label}</span>
     <span className="an-tile-row"><b className="an-tile-value">{format(value)}</b>
-      {change !== null && <span className={`an-delta ${tone}`} title={`было ${format(before)}`}><Icon name={change >= 0 ? 'chevronUp' : 'chevron'} size={12}/>{percent(Math.abs(change))}</span>}</span>
+      {change !== null && !primary && <span className={`an-delta ${tone}`} title={`было ${format(before)}`}>{changeText(change)}</span>}</span>
+    {primary && <span className="an-tile-hint">{change !== null ? <><span className={`an-delta ${tone}`} title={`было ${format(before)}`}>{changeText(change)}</span> к прошлому периоду</> : 'сравнить пока не с чем'}</span>}
     {spark && spark.some(Boolean) && <Spark values={spark} color={color} area={primary}/>}
   </div>;
 }
 export function Spark({ values, color = SERIES[0], area = false }) {
-  const n = values.length, W = 240, H = area ? 56 : 28, id = `an-spark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const n = values.length, W = 240, H = area ? 40 : 28;
   if (n < 2) return <svg className="an-spark" viewBox={`0 0 ${W} ${H}`} aria-hidden="true"/>;
   const top = Math.max(1, ...values), x = (i) => (i / (n - 1)) * W, y = (v) => H - 2 - (v / top) * (H - 6);
   const line = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
   return <svg className={`an-spark${area ? ' is-area' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-    {area && <><defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={color} stopOpacity=".32"/><stop offset="1" stopColor={color} stopOpacity="0"/></linearGradient></defs>
-      <polygon points={`0,${H} ${line} ${W},${H}`} fill={`url(#${id})`}/></>}
+    {area && <polygon points={`0,${H} ${line} ${W},${H}`} fill={color} opacity=".14"/>}
     <polyline points={line} fill="none" stroke={area ? color : PREVIOUS} strokeWidth={area ? 2 : 1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>
     <circle cx={x(n - 1)} cy={y(values[n - 1])} r="2.5" fill={color}/>
   </svg>;
 }
+
+// Zero or no value; a cell already written out («4, 100%») is something.
+const nothing = (value) => (typeof value === 'string' ? !value.trim() || Number(value) === 0 : !Number(value));
 
 // A table of rows: sortable by a column, a bar under the first numeric column when `bar`, CSV of all rows.
 export function Table({ columns, rows, limit = 12, bar, empty = 'Пока пусто', name = 'table', sortable = true }) {
@@ -96,13 +107,14 @@ export function Table({ columns, rows, limit = 12, bar, empty = 'Пока пус
   }, [rows, sort]);
   // All zeros says nothing yet (2026-10-19): shown like an empty table, so its card folds.
   const numeric = columns.filter((c) => c.num);
-  if (!rows.length || (numeric.length && rows.every((row) => numeric.every((c) => !Number(row[c.key]))))) return <p className="an-empty">{empty}</p>;
+  if (!rows.length || (numeric.length && rows.every((row) => numeric.every((c) => nothing(row[c.key]))))) return <p className="an-empty">{empty}</p>;
   const shown = all ? sorted : sorted.slice(0, limit), top = bar ? Math.max(1, ...rows.map((row) => Number(row[bar]) || 0)) : 1;
+  const barColumn = bar && columns.find((c) => c.key === bar), wide = barColumn ? Math.max(...shown.map((row) => String(barColumn.format ? barColumn.format(row[bar], row) : number(row[bar])).length)) : 0;
   return <div className="an-table-wrap">
     <table className="an-table"><thead><tr>{columns.map((c) => <th key={c.key} className={c.num ? 'is-num' : ''} scope="col">
       {sortable ? <button type="button" onClick={() => setSort(sort?.key === c.key ? { key: c.key, dir: -sort.dir } : { key: c.key, dir: c.num ? -1 : 1 })}>{c.label}{sort?.key === c.key && <Icon name={sort.dir > 0 ? 'chevronUp' : 'chevron'} size={12}/>}</button> : c.label}</th>)}</tr></thead>
       <tbody>{shown.map((row, i) => <tr key={row.id ?? row.key ?? i}>{columns.map((c, j) => <td key={c.key} className={c.num ? 'is-num' : ''}>
-        {bar && c.key === bar ? <span className="an-cell-bar"><i style={{ width: `${((Number(row[bar]) || 0) / top) * 100}%` }}/><span>{c.format ? c.format(row[c.key], row) : number(row[c.key])}</span></span>
+        {bar && c.key === bar ? <span className="an-cell-bar" style={{ '--digits': wide }}><i><b style={{ width: `${((Number(row[bar]) || 0) / top) * 100}%` }}/></i><span>{c.format ? c.format(row[c.key], row) : number(row[c.key])}</span></span>
           : c.format ? c.format(row[c.key], row) : c.num ? number(row[c.key]) : (row[c.key] ?? '—')}
         {j === 0 && row.note && <small className="an-note">{row.note}</small>}</td>)}</tr>)}</tbody></table>
     <div className="an-table-foot">
@@ -120,7 +132,7 @@ export function BarList({ rows, limit = 10, empty = 'Пока пусто', forma
   return <div>
     <ol className="an-bars">{shown.map((row) => <li key={row.key} title={`${row.label}: ${format(row.value)}${unit}`}>
       <span className="an-bars-label">{row.href ? <a href={row.href} target="_blank" rel="noreferrer">{row.label}</a> : row.label}{row.note && <small>{row.note}</small>}</span>
-      <span className="an-bars-track"><i style={{ width: `${Math.max(1.5, (row.value / top) * 100)}%` }}/></span>
+      <span className="an-bars-track"><i style={{ width: row.value ? `${Math.max(1.5, (row.value / top) * 100)}%` : 0 }}/></span>
       <span className="an-bars-value">{format(row.value)}{unit}{share && <small>{percent(row.value / total)}</small>}</span>
     </li>)}</ol>
     <div className="an-table-foot">
@@ -138,7 +150,7 @@ export function LineChart({ days, series, previous = [], height = 220, format = 
   if (![...series, ...previous].some((s) => s.values.some((v) => Number(v)))) return <p className="an-empty">Пока нет данных</p>;
   const all = [...series, ...previous], { top, ticks } = scale(Math.max(0, ...all.flatMap((s) => s.values)));
   const x = (i) => (n <= 1 ? L + (W - L - R) / 2 : L + ((W - L - R) * i) / (n - 1)), y = (v) => T + (H - T - B) * (1 - (Number(v) || 0) / top);
-  const labels = Math.max(2, Math.min(n, Math.floor((W - L - R) / 80))), marks = n <= labels ? days.map((_, i) => i) : Array.from({ length: labels }, (_, k) => Math.round((k * (n - 1)) / (labels - 1)));
+  const marks = marksOf(n, W - L - R);
   const pick = (event) => { const rect = box.current.getBoundingClientRect(), px = ((event.clientX - rect.left) / rect.width) * W; setAt(Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1))))); };
   const key = (event) => { if (event.key === 'ArrowRight') setAt((i) => Math.min(n - 1, i + 1)); if (event.key === 'ArrowLeft') setAt((i) => Math.max(0, (i < 0 ? n : i) - 1)); };
   return <div className="an-chart" ref={wrap}>
@@ -149,10 +161,10 @@ export function LineChart({ days, series, previous = [], height = 220, format = 
       {marks.map((i) => <text key={i} x={x(i)} y={H - 7} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{dateOf(days[i])}</text>)}
       {previous.map((s) => <polyline key={`p${s.key}`} points={s.values.slice(0, n).map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={PREVIOUS} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" opacity=".8"/>)}
       {area && series[0] && n > 1 && <polygon points={`${x(0)},${y(0)} ${series[0].values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} ${x(n - 1)},${y(0)}`} fill={`url(#a${id})`}/>}
-      {series.map((s) => <polyline key={s.key} points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>)}
+      {series.map((s) => <polyline key={s.key} points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" pathLength="1" className="an-line"/>)}
       {n === 1 && series.map((s) => <circle key={s.key} cx={x(0)} cy={y(s.values[0])} r="4" fill={s.color}/>)}
       {at >= 0 && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} className="an-cursor"/>}
-      {at >= 0 && series.map((s) => <circle key={s.key} cx={x(at)} cy={y(s.values[at])} r="4" fill={s.color} stroke="#1b1922" strokeWidth="2"/>)}
+      {at >= 0 && series.map((s) => <circle key={s.key} cx={x(at)} cy={y(s.values[at])} r="4" fill={s.color} stroke="#26262e" strokeWidth="2"/>)}
     </svg>
     {at >= 0 && <div className={`an-tip${at > n * 0.6 ? ' is-left' : ''}`} style={{ left: `${(x(at) / W) * 100}%` }} role="status">
       <b>{dateOf(days[at], { day: 'numeric', month: 'long', weekday: 'short' })}</b>
@@ -176,14 +188,14 @@ export function Columns({ days, values, color = SERIES[0], height = 150, format 
   const H = height, L = 40, R = 6, T = 10, B = 24, n = days.length, slot = (W - L - R) / Math.max(1, n), width = Math.max(1, Math.min(24, slot - 2));
   if (!values.some((v) => Number(v))) return <p className="an-empty">Пока нет данных</p>;
   const { top, ticks } = scale(Math.max(0, ...values)), y = (v) => T + (H - T - B) * (1 - (Number(v) || 0) / top);
-  const labels = Math.max(2, Math.min(n, Math.floor((W - L - R) / 80))), marks = n <= labels ? days.map((_, i) => i) : Array.from({ length: labels }, (_, k) => Math.round((k * (n - 1)) / (labels - 1)));
+  const marks = marksOf(n, W - L - R);
   return <div className="an-chart" ref={wrap}>
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onPointerLeave={() => setAt(-1)}>
       {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v ? 'an-gridline' : 'an-axis'}/><text x={L - 8} y={y(v) + 4} textAnchor="end">{compact(v)}</text></g>)}
       {values.map((v, i) => { const x0 = L + slot * i + (slot - width) / 2, h = Math.max(0, y(0) - y(v)), r = Math.min(4, width / 2, h);
         return <g key={days[i]} onPointerEnter={() => setAt(i)}>
           <rect x={L + slot * i} y={T} width={slot} height={H - T - B} fill="transparent"/>
-          {v > 0 && <path d={`M${x0},${y(0)} V${y(v) + r} Q${x0},${y(v)} ${x0 + r},${y(v)} H${x0 + width - r} Q${x0 + width},${y(v)} ${x0 + width},${y(v) + r} V${y(0)} Z`} fill={color} opacity={at < 0 || at === i ? 1 : 0.55}/>}
+          {v > 0 && <path className="an-column" style={{ '--i': i / n }} d={`M${x0},${y(0)} V${y(v) + r} Q${x0},${y(v)} ${x0 + r},${y(v)} H${x0 + width - r} Q${x0 + width},${y(v)} ${x0 + width},${y(v) + r} V${y(0)} Z`} fill={color} opacity={at < 0 || at === i ? 1 : 0.55}/>}
         </g>; })}
       {marks.map((i) => <text key={i} x={L + slot * (i + 0.5)} y={H - 7} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{dateOf(days[i])}</text>)}
     </svg>
@@ -197,8 +209,8 @@ export function Funnel({ steps }) {
   if (!steps.length || !steps[0].visitors) return <p className="an-empty">За этот период сюда никто не заходил.</p>;
   return <ol className="an-funnel">{steps.map((step, i) => <li key={step.id}>
     <div className="an-funnel-head"><span>{i + 1}. {step.label}</span><b>{number(step.visitors)}</b></div>
-    <div className="an-funnel-track" title={`${step.label}: ${number(step.visitors)} · ${percent(step.ofFirst, 1)} от первого шага`}><i style={{ width: `${step.visitors ? Math.max(0.8, step.ofFirst * 100) : 0}%` }}/></div>
-    <div className="an-funnel-note"><span>{percent(step.ofFirst, 1)} от первого шага</span>{i > 0 && <span>конверсия шага {percent(step.ofPrevious, 1)} · ушли {number(step.dropped)}</span>}</div>
+    <div className="an-funnel-track" title={`${step.label}: ${number(step.visitors)}, ${percent(step.ofFirst, 1)} от первого шага`}><i style={{ width: `${step.visitors ? Math.max(0.8, step.ofFirst * 100) : 0}%` }}/></div>
+    <div className="an-funnel-note"><span>{percent(step.ofFirst, 1)} от первого шага</span>{i > 0 && <span>конверсия шага {percent(step.ofPrevious, 1)}, ушли {number(step.dropped)}</span>}</div>
   </li>)}</ol>;
 }
 
@@ -219,7 +231,7 @@ export function Heatmap({ cells }) {
       <span/>{Array.from({ length: 24 }, (_, h) => <span key={h} className="an-heat-hour">{h % 3 ? '' : h}</span>)}
       {grid.map((row, d) => [<span key={`d${d}`} className="an-heat-day">{WEEKDAYS[d]}</span>, ...row.map((n, h) => <i key={`${d}:${h}`} style={{ background: heat(n / top) }} onPointerEnter={() => setAt({ d, h, n })} title={`${WEEKDAYS[d]}, ${h}:00–${h + 1}:00 — ${number(n)}`}/>)])}
     </div>
-    <p className="an-heat-note">{at ? <><b>{WEEKDAYS[at.d]}, {at.h}:00–{at.h + 1}:00</b> · {number(at.n)} сессий</> : <>Больше сессий — светлее · максимум {number(top)} в час · московское время</>}</p>
+    <p className="an-heat-note">{at ? <><b>{WEEKDAYS[at.d]}, {at.h}:00–{at.h + 1}:00</b>, {number(at.n)} сессий</> : <>Больше сессий — светлее. Максимум {number(top)} в час, время московское</>}</p>
   </div>;
 }
 

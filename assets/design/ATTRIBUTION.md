@@ -14,3 +14,4 @@ The site serves WebP copies of these originals to save bandwidth: `linsissya.web
 `apple-red-heart.png`: Apple iOS 18.4 Red Heart, explicitly requested for the author credit. Source: https://emojipedia.org/apple/ios-18.4/red-heart, image https://em-content.zobj.net/source/apple/419/red-heart_2764-fe0f.png. Apple artwork; no additional rights are claimed. Stored locally so the selected appearance is consistent across platforms.
 
 `editor-readme.webp` is the README screenshot: the GridStudio 1.6 editor captured on 2026-09-29 (1600 × 860 CSS px at 2×, WebP q88), showing the workshop grid «Invoker» by IRimuru_TempestI, credited under the image.
+

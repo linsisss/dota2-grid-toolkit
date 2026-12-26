@@ -1,5 +1,7 @@
 # Focus landing studies
 
+> Removed on 2026-12-26: the page and its code are no longer in the project (the last version is in git at v2.4.2). The text below is history.
+
 Scope: ten complete first-page landing alternatives at landing.html, in the established Focus world. Mode: Persuade. The gallery preserves the review candidates. Candidate 05 «Сцена» is now selected for the production home; the editor and earlier design.html gallery remain separate.
 
 ## Direction contract

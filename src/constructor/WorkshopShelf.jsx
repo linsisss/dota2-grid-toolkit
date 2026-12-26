@@ -49,7 +49,7 @@ function WorkshopCard({ card, onPick, onAdd, onSave, onLike, onDelete }) {
       onPointerDown={waiting ? undefined : (event) => onPick(event, card)}>
       {seen && <WorkshopPreview design={card.design} box={[212, 128]}/>}
       {waiting ? <span className={`kz-wk-state is-${card.status}`}>{STATES()[card.status]}</span> : mine ? <span className="kz-wk-state is-mine">{t('Твой')}</span> : null}
-      <span className="kz-wk-size" title={`${t('Блоков: {count}', { count: blocks })} · ${new Date(card.created).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}`}>{W} × {H}</span>
+      <span className="kz-wk-size" title={`${t('Блоков: {count}', { count: blocks })}, ${new Date(card.created).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}`}>{W} × {H}</span>
     </span>
     <div className="kz-wk-line"><b title={card.name}>{card.name}</b>
       {!waiting && <button type="button" className="kz-wk-like" aria-pressed={!!card.liked} disabled={mine}

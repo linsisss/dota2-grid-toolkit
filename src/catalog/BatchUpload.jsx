@@ -381,7 +381,6 @@ export default function BatchUpload({ onClose }) {
               onClick={send}
             >
               {count ? t('Отправить на проверку: {count}', { count }) : t('Отправить на проверку')}
-              <Icon name="arrow" />
             </button>
           )}
         </div>

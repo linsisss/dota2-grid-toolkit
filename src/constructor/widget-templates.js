@@ -51,7 +51,7 @@ export const WIDGET_TEMPLATES = () => [
   ] }) },
   { id: 'countdown', title: t('Отсчёт'), text: t('событие, таймер, кнопка'), design: () => ({ name: t('Отсчёт'), size: [600, 160], background: GROUND, radius: 6, blocks: [
     edge(600),
-    caption([24, 24, 380, 16], t('Турнир · гранд-финал')),
+    caption([24, 24, 380, 16], t('Турнир, гранд-финал')),
     make('text', [24, 44, 380, 40], { text: t('The International'), size: 30, color: INK, weight: 'bold', shadow: false }),
     make('timer', [24, 98, 380, 38], { until: week(), size: 28, color: GOLD, weight: 'bold' }),
     rule([416, 28, 1, 104]),

@@ -31,7 +31,7 @@ import {
 import { drawCategoryLabel, measureCategoryText, measureCategoryInk } from '../scripts/dota-rendering.mjs';
 import { ReferencePanel } from './ReferencePanel.jsx';
 import { CategoryCheckbox, RecentSymbols, CategoryWarning } from './SymbolControls.jsx';
-import { pickSymbol, toggleSymbol, searchSymbols, MAX_BRUSH_CHARS } from '../scripts/symbol-tools.mjs';
+import { categoryName, pickSymbol, toggleSymbol, searchSymbols, MAX_BRUSH_CHARS } from '../scripts/symbol-tools.mjs';
 import { ERASER, clampEraser, drawBrushRing, readEraserSize, stepEraserSize, storeEraserSize, wheelEraserSize } from '../scripts/eraser-size.mjs';
 import { t, tn, translateMessage, locale } from '../scripts/i18n.mjs';
 
@@ -112,8 +112,8 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
   }, []);
   // «Распыление» works on the editor's canvas only (scripts/app.mjs scatterAt).
   const tools = [
-    ['select', '↖', t('Выделение')],
-    ['reference', '▧', t('Переместить фон')],
+    ['select', 'cursor', t('Выделение')],
+    ['reference', 'move', t('Переместить фон')],
     ...DRAWING_TOOLS.filter(([id]) => id !== 'scatter')
   ];
   const bounds = overflow(doc);
@@ -477,7 +477,6 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
       <header className="drawing-heading">
         <span className="win-icon" aria-hidden="true"><Icon name="brush"/></span>
         <div>
-          <span className="eyebrow">{t('РИСОВАНИЕ')}</span>
           <h2 id="drawingTitle">{t('Новый рисунок')}</h2>
         </div>
         <div className="drawing-history">
@@ -486,14 +485,14 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
             disabled={!history.current.past.length}
             onClick={() => undo()}
           >
-            ↶ {t('Отменить')}
+            <Icon name="undo" size={18}/><span>{t('Отменить')}</span>
           </button>
           <button
             className="button secondary compact"
             disabled={!history.current.future.length}
             onClick={() => undo(true)}
           >
-            ↷ {t('Вернуть')}
+            <Icon name="redo" size={18}/><span>{t('Вернуть')}</span>
           </button>
         </div>
         <button
@@ -501,13 +500,13 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
           aria-label={t('Закрыть рисование')}
           onClick={editor.closeDrawing}
         >
-          ×
+          <Icon name="close"/>
         </button>
       </header>
       <div className="drawing-body">
         <div className="drawing-workspace">
           <div className="drawing-toolbar" role="toolbar" aria-label={t('Инструменты рисунка')}>
-            {tools.map(([key, glyph, label]) => (
+            {tools.map(([key, mark, label]) => (
               <button
                 key={key}
                 title={translateMessage(label)}
@@ -522,7 +521,7 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
                   if (key === 'reference') setSelected([]);
                 }}
               >
-                {glyph}
+                <Icon name={mark}/>
               </button>
             ))}
           </div>
@@ -575,34 +574,55 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
             </div>
           )}
           <p className="drawing-shortcuts">
-            {t('Shift — сдвинуть фигуру, у кисти — прямая по оси · V — перемещение · Ctrl Z — отмена')}
+            {t('Shift — сдвинуть фигуру, у кисти — прямая по оси; V — перемещение; Ctrl Z — отмена')}
           </p>
         </div>
         <aside className="drawing-settings" aria-label={t('Настройки рисунка')}>
-          <button className="button secondary full" onClick={() => document.getElementById('draftReferencePanel').scrollIntoView({ block:'nearest', behavior:'smooth' })}>{t('Фон для обводки')}</button>
-          <label className="check-row"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />{t('Привязка к сетке 8 px')}</label>
           {tool === 'eraser' && <><label className="range-label" htmlFor="draftEraserSize">{t('Размер ластика')} <output>{Math.round(eraserSize)} px</output></label>
             <input id="draftEraserSize" type="range" min={ERASER.min} max={ERASER.max} value={Math.round(eraserSize)} onChange={(e) => changeEraser(Number(e.target.value))} />
             <p className="hint">{t('Колесо мыши над холстом или [ и ] — меньше и больше.')}</p></>}
           {tool === 'frame' && <><label className="field-label" htmlFor="draftFrame">{t('Стиль рамки')}</label>
             <select id="draftFrame" value={frameStyle} onChange={(e) => setFrameStyle(e.target.value)}>
-              {Object.entries(D.frames).map(([key, frame]) => <option key={key} value={key}>{frame.tl} {frame.h} {frame.tr} · {frame.v}</option>)}
+              {Object.entries(D.frames).map(([key, frame]) => <option key={key} value={key}>{frame.tl}{frame.h}{frame.h}{frame.tr} {frame.v}</option>)}
             </select></>}
-          <label className="field-label" htmlFor="draftChars">
-            {t('Символы кисти')}
-          </label>
+          <div className="section-heading"><label htmlFor="draftChars">{t('Символы кисти')}</label>
+            <button type="button" className="field-action" disabled={!brush.chars} onClick={() => setBrush({ ...brush, chars: '' })}>{t('Очистить')}</button></div>
           <input
             id="draftChars"
             value={brush.chars}
             maxLength={MAX_BRUSH_CHARS}
             onChange={(e) => setBrush({ ...brush, chars: e.target.value })}
           />
-          <button
-            className="button ghost compact"
-            onClick={() => setBrush({ ...brush, chars: '' })}
-          >
-            {t('Очистить набор')}
-          </button>
+          <input type="search" aria-label={t('Поиск символов')} placeholder={t('Символ, название или U+…')} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select id="draftCategory" value={category} onChange={(e) => setCategory(e.target.value)}>
+            {Object.keys(D.symbols).map((name) => (
+              <option key={name} value={name}>{categoryName(name)}</option>
+            ))}
+          </select>
+          <CategoryCheckbox
+            value={brush.chars}
+            chars={matchingSymbols}
+            onChange={(chars) => setBrush({ ...brush, chars: chars.slice(0, MAX_BRUSH_CHARS) })}
+          />
+          <div className="symbol-library draft-symbols">
+            {!matchingSymbols.length && <p className="hint">{t('Символы не найдены. Попробуй название категории или вставь сам символ.')}</p>}
+            {matchingSymbols.map((ch, i) => (
+              <button
+                key={i}
+                title={t('Добавить {symbol}', { symbol: ch })}
+                aria-pressed={brush.chars.includes(ch)}
+                className={brush.chars.includes(ch) ? 'active' : ''}
+                onClick={() =>
+                  setBrush({
+                    ...brush,
+                    chars: toggleSymbol(brush.chars, ch).slice(0, MAX_BRUSH_CHARS)
+                  })
+                }
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
           <label className="field-label" htmlFor="draftOrder">
             {t('Порядок символов')}
           </label>
@@ -631,39 +651,6 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
               />
             </label>
           )}
-          <label className="field-label" htmlFor="draftCategory">
-            {t('Библиотека символов')}
-          </label>
-          <input type="search" aria-label={t('Поиск символов')} placeholder={t('Символ, название или U+…')} value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select id="draftCategory" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {Object.keys(D.symbols).map((name) => (
-              <option key={name} value={name}>{t(name)}</option>
-            ))}
-          </select>
-          <CategoryCheckbox
-            value={brush.chars}
-            chars={matchingSymbols}
-            onChange={(chars) => setBrush({ ...brush, chars: chars.slice(0, MAX_BRUSH_CHARS) })}
-          />
-          <div className="symbol-library draft-symbols">
-            {!matchingSymbols.length && <p className="hint">{t('Символы не найдены. Попробуй название категории или вставь сам символ.')}</p>}
-            {matchingSymbols.map((ch, i) => (
-              <button
-                key={i}
-                title={t('Добавить {symbol}', { symbol: ch })}
-                aria-pressed={brush.chars.includes(ch)}
-                className={brush.chars.includes(ch) ? 'active' : ''}
-                onClick={() =>
-                  setBrush({
-                    ...brush,
-                    chars: toggleSymbol(brush.chars, ch).slice(0, MAX_BRUSH_CHARS)
-                  })
-                }
-              >
-                {ch}
-              </button>
-            ))}
-          </div>
           {tool === 'smart' && (
             <p className="hint">{t('Умная кисть ставит −, |, / и \\ по направлению движения.')}</p>
           )}
@@ -724,10 +711,12 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
               </label>
             </div>
           )}
-          <div className="field-pair">
+          <div className="section-heading"><span>{t('Помощь при рисовании')}</span></div>
+          <label className="check-row"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />{t('Привязка к сетке 8 px')}</label>
+          <div className="drawing-mirrors">
             {[
-              ['mirrorH', t('Симметрия X')],
-              ['mirrorV', t('Симметрия Y')]
+              ['mirrorH', t('Симметрия по горизонтали')],
+              ['mirrorV', t('Симметрия по вертикали')]
             ].map(([key, label]) => (
               <label key={key} className="check-row">
                 <input
@@ -741,13 +730,13 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
           </div>
           {selected.length > 0 && (
             <>
-              <div className="section-heading">{t('ВЫДЕЛЕНО: {count}', { count: selected.length })}</div>
+              <div className="section-heading">{t('Выделено: {count}', { count: selected.length })}</div>
               <div className="align-actions">
                 {[
-                  ['left', t('По левому краю'), '⊢'],
-                  ['center', t('По горизонтальному центру'), '↔'],
-                  ['right', t('По правому краю'), '⊣']
-                ].map(([side, label, glyph]) => (
+                  ['left', t('По левому краю'), 'alignLeft'],
+                  ['center', t('По горизонтальному центру'), 'alignHCenter'],
+                  ['right', t('По правому краю'), 'alignRight']
+                ].map(([side, label, mark]) => (
                   <button
                     key={side}
                     title={label}
@@ -762,7 +751,7 @@ export function DrawingDialog({ editor, reference, canvasSize, recentSymbols }) 
                       commit(next);
                     }}
                   >
-                    {glyph}
+                    <Icon name={mark} size={18}/>
                   </button>
                 ))}
               </div>

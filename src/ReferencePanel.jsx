@@ -43,7 +43,7 @@ export function ReferencePanel({ value, onChange, onPreview, onEdit, editing = f
   return (
     <section className="reference-panel" aria-label={t('Фон для обводки')}>
       <div className="section-heading">
-        <span>{t('ФОН ДЛЯ ОБВОДКИ')}</span>
+        <span>{t('Фон для обводки')}</span>
       </div>
       <input
         ref={input}

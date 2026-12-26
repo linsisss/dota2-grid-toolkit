@@ -12,6 +12,7 @@ test('page codes go to the bot and back to the same page', async () => {
     assert.equal(pcPage(code).path, path);
   }
   assert.equal(pcCode('/catalog?id=003AB57D-2DA9-4B4D-82F5-F06631A2EFB7'), 'w003ab57d2da94b4d82f5f06631a2efb7');
+  assert.equal(pcCode('/workshop?backgrounds&id=42'), 'b42', 'a background\'s page is sent as the background');
   assert.equal(pcCode('/landing'), '');
   for (const bad of ['', 'x', 'w123', 'b0', 'b-1', 'gshort', 'c../../../../', 'hh', 'toString']) assert.equal(pcPage(bad), null, bad);
 });
@@ -41,11 +42,12 @@ test('a bare /start gets a greeting; a pasted login code works without /start', 
   const sent = [], worker = new CatalogTelegram(store, { chatId: '-1', topicId: 6, origin: 'https://gridstudio.me', token: 't' }, { sendMessage: async (params) => { sent.push(params); return { message_id: sent.length }; } }, { log: () => {}, avatar: async () => { throw new Error('no photo'); } });
   const from = { id: 7, is_bot: false, first_name: 'A' }, chat = { id: 7, type: 'private' };
   await worker.helloMessage({ text: '/start', from, chat });
-  assert.match(sent[0].text, /Чтобы войти на сайт/);
+  assert.match(sent[0].text, /Чтобы войти, нажми «Войти» на сайте/);
   await worker.helloMessage({ text: '/start login_x', from, chat });
   assert.equal(sent.length, 1);
-  const login = worker.accounts.begin('ip', 'browser');
+  const login = worker.accounts.begin('ip', 'browser', '', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 <b>');
   await worker.loginMessage({ text: `login_${login.id}`, from, chat });
-  assert.match(sent.at(-1).text, /Войти в GridStudio\?/);
+  // The question says where the sign-in began and how long the button lives, and nothing of the header itself.
+  assert.equal(sent.at(-1).text, '<b>Войти в GridStudio?</b>\n\ngridstudio.me\nChrome, Windows\nКнопка работает 5 мин.\n\nНе ты? Нажми «Отмена».');
   store.close();
 });

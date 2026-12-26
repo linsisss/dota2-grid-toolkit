@@ -10,7 +10,7 @@ export default function DotaLoadingPage() {
   useEffect(() => {
     const fit = () => {
       if (!frame.current || !layer.current) return;
-      const { width, height } = frame.current.getBoundingClientRect();
+      const { offsetWidth: width, offsetHeight: height } = frame.current; // its own size: the lesson shows the page scaled
       if (!width || !height) return;
       const scale = Math.min(width / 1920, height / 1080);
       Object.assign(layer.current.style, { width: `${width / scale}px`, height: `${height / scale}px`, transform: `scale(${scale})` });

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Icon } from '../catalog/Common.jsx';
 import { t } from '../../scripts/i18n.mjs';
 import { sizeText } from '../customize/ui.jsx';
@@ -7,9 +7,8 @@ import { MatchUnder } from '../customize/InterfaceBuilder.jsx';
 import { fontCaption } from '../customize/FontPicker.jsx';
 import { StateChip } from '../customize/CustomizePage.jsx';
 
-// The inspector of the constructor (the approved variant B): one card that floats next to what is selected
-// on the screen (a widget, one of Valve's panels) or stays at the right (a section opened from the dock, or
-// the scene when nothing is selected), and folds to its header.
+// The panel at the right of the constructor: the selected widget, one of Dota's panels, a section opened from
+// the shelf, or «Изменено» with the scene while nothing is.
 export const SLOTS = () => ({
   topbar: { title: t('Верхняя панель'), icon: 'template', modules: ['menuparts', 'buttons'], focus: { menuparts: t('Верхняя панель') } },
   friends: { title: t('Друзья и группа'), icon: 'user', modules: ['buttons'] },
@@ -18,51 +17,14 @@ export const SLOTS = () => ({
   play: { title: t('Кнопка «Играть»'), icon: 'play', modules: ['menuparts'], focus: { menuparts: t('Кнопка «Играть»') } }
 });
 
-// The card: where it is (next to `rect` on the screen, else docked at the right), folded or not, away
-// while something is dragged. What is changed in the card itself (a slider, X and Y) moves the widget, not the
-// card: it would slip away from under the pointer.
-export function InspectorShell({ kind, rect, board, live, folded, onFold, wide, children, head, layoutKey }) {
-  const card = useRef(null), dragging = useSyncExternalStore(live.subscribe, live.get);
-  // `held`: the last press or key was in the card; `at`: the layout it was placed for.
-  const held = useRef(false), at = useRef(null);
-  const place = () => {
-    const node = card.current;
-    if (!node) return;
-    // Fades out where it is and comes back at the new place at once, without a flight across the screen.
-    if (dragging) { node.style.transition = 'opacity 200ms ease, transform 200ms ease'; node.classList.toggle('is-docked', !node.style.left); return; }
-    set(node);
-    if (node.style.transition) { void node.offsetWidth; node.style.transition = ''; }
-  };
-  const set = (node) => {
-    // Above the shelf while it is open, above the dock otherwise.
-    const shelf = document.querySelector('.kz-shelf:not(.is-closed)')?.getBoundingClientRect(), bottom0 = shelf ? shelf.top - 12 : innerHeight - 96, top0 = 68;
-    node.style.maxHeight = `${Math.max(180, Math.min(680, bottom0 - top0))}px`;
-    const page = rect && board.current?.toPage(rect);
-    if (!page) { node.classList.add('is-docked'); node.style.left = ''; node.style.top = ''; return; }
-    const stay = held.current && at.current === layoutKey && !node.classList.contains('is-docked');
-    at.current = layoutKey;
-    node.classList.remove('is-docked');
-    const width = node.offsetWidth, height = node.offsetHeight, gap = 16;
-    // Kept where it is, only inside the screen as it grows.
-    if (stay) { node.style.top = `${Math.round(Math.max(top0, Math.min(bottom0 - height, parseFloat(node.style.top) || top0)))}px`; return; }
-    let left = page.right + gap;
-    if (left + width > innerWidth - 12) left = page.left - gap - width;
-    if (left < 12) left = innerWidth - width - 16;
-    node.style.left = `${Math.round(left)}px`;
-    node.style.top = `${Math.round(Math.max(top0, Math.min(bottom0 - height, page.top)))}px`;
-  };
-  const latest = useRef(place); latest.current = place;
-  useLayoutEffect(place);
-  useEffect(() => {
-    const resize = () => { at.current = null; latest.current(); }, touch = (event) => { held.current = !!card.current?.contains(event.target); };
-    addEventListener('resize', resize); addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true);
-    return () => { removeEventListener('resize', resize); removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); };
-  }, []);
-  useEffect(() => { place(); }, [layoutKey]);
-  return <aside ref={card} className={`kz-glass kz-insp is-${kind}${wide ? ' is-wide' : ''}${folded ? ' is-folded' : ''}${dragging ? ' is-away' : ''}`} aria-label={t('Свойства')}>
-    <header className="kz-insp-head">{head}
-      <button type="button" className="kz-iconbtn kz-fold" aria-expanded={!folded} title={folded ? t('Развернуть') : t('Свернуть')} onClick={onFold}><Icon name="chevronUp" size={16}/></button></header>
-    {!folded && <div className="kz-insp-body">{children}</div>}
+// `at`: what it shows now; its content comes in anew with each. Dimmed while a widget is dragged.
+export function InspectorShell({ kind, at, live, children, head, foot = null }) {
+  const dragging = useSyncExternalStore(live.subscribe, live.get), body = useRef(null);
+  useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [at]);
+  return <aside className={`kz-insp is-${kind}${dragging ? ' is-away' : ''}`} aria-label={t('Свойства')}>
+    <header className="kz-insp-head">{head}</header>
+    <div className="kz-insp-body" ref={body}><div className="kz-insp-in" key={at}>{children}</div></div>
+    {foot && <footer className="kz-insp-end">{foot}</footer>}
   </aside>;
 }
 export function Head({ icon, title, sub, tone = '' }) {
@@ -72,7 +34,7 @@ export function Head({ icon, title, sub, tone = '' }) {
 // What a module's foot says: in the file and its size, or why not.
 function Foot({ page, id }) {
   const state = page.states[id], size = page.partSize(id);
-  return <footer className="kz-insp-foot"><span>{state === 'changed' ? `${t('В сборке')} · ${size?.bytes ? sizeText(size.bytes, size.estimate) : id === 'chat' ? t('в HUD') : t('считаем…')}`
+  return <footer className="kz-insp-foot"><span>{state === 'changed' ? `${t('В сборке')}, ${size?.bytes ? sizeText(size.bytes, size.estimate) : id === 'chat' ? t('в HUD') : t('считаем…')}`
     : state === 'follow' ? t('Собирается вместе с фоном меню') : t('Не меняется — Dota как есть')}</span>
     {state === 'changed' && <button type="button" className="catalog-link" onClick={() => page.reset(id)}>{t('Сбросить')}</button>}</footer>;
 }
@@ -99,7 +61,7 @@ export function ModuleBody({ page, id, part = null }) {
 export const moduleSub = (page, id) => {
   const state = page.states[id], size = page.partSize(id);
   const label = { changed: t('Своё'), follow: t('Как в меню'), default: t('Как в Dota') }[state];
-  return state === 'changed' && size?.bytes ? `${label} · ${sizeText(size.bytes, size.estimate)}` : label;
+  return state === 'changed' && size?.bytes ? `${label}, ${sizeText(size.bytes, size.estimate)}` : label;
 };
 
 // One of Valve's panels: its sections (a tab each), scrolled to the part about this panel.
@@ -127,15 +89,13 @@ export function SlotBody({ page, slot, tab, onTab, onModule }) {
 }
 
 // Nothing selected: the scene, its sections, Valve's panels (on the main menu), the canvas' switches.
-export function SceneBody({ page, onModule, onSlot, zones, onZones, snap, onSnap, widgetsCount }) {
+export function SceneBody({ page, onModule, onSlot, zones, onZones, snap, onSnap }) {
   const { scene, MODS, states, summary } = page, list = MODS.filter((module) => module.scene === scene);
   return <>
-    {scene === 'menu' && <p className="custom-hint kz-sec">{widgetsCount ? t('Тяни виджеты по экрану, углы меняют размер (Shift — с теми же пропорциями). Клик по панели Valve открывает её настройки.')
-      : t('Перетащи виджет из «Виджетов» внизу на экран — он встанет в меню Dota туда же. Клик по панели Valve открывает её настройки.')}</p>}
-    <div className="kz-sec"><span className="custom-label">{t('Разделы этой сцены')}</span>
+    <div className="kz-sec"><span className="custom-label">{t('Что можно поменять')}</span>
       <ul className="kz-rows">{list.map((module) => <li key={module.id}><button type="button" onClick={() => onModule(module.id)}><span className="kz-row-ico"><Icon name={module.icon} size={15}/></span>
-        <span className="kz-row-text">{module.title}<small>{states[module.id] === 'default' ? module.text : summary[module.id] || module.text}</small></span><StateChip state={states[module.id]}/></button></li>)}</ul></div>
-    {scene === 'menu' && <div className="kz-sec"><span className="custom-label">{t('Панели Valve')}</span>
+        <span className="kz-row-text">{module.title}<small>{states[module.id] === 'default' ? module.text : summary[module.id] || module.text}</small></span>{states[module.id] !== 'default' && <StateChip state={states[module.id]}/>}<Icon name="chevronRight" size={16}/></button></li>)}</ul></div>
+    {scene === 'menu' && <div className="kz-sec"><span className="custom-label">{t('Панели Dota')}</span>
       <ul className="kz-rows">{Object.entries(SLOTS()).map(([id, def]) => <li key={id}><button type="button" onClick={() => onSlot(id)}><span className="kz-row-ico is-zone"><Icon name={def.icon} size={15}/></span>
         <span className="kz-row-text">{def.title}</span><Icon name="chevronRight" size={15}/></button></li>)}</ul></div>}
     {page.unseen.length > 0 && <p className="custom-caption kz-sec kz-unseen"><Icon name="help" size={13}/>{t('Моды d2pfx ({list}) в этом превью не рисуются — их картинки и видео в их разделах.', { list: page.unseen.map((mod) => mod.label).join(', ') })}</p>}

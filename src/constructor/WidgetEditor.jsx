@@ -10,6 +10,7 @@ import { blockName, replayAnimations } from './BlockView.jsx';
 import DesignBoard, { MARGIN } from './DesignBoard.jsx';
 import { Draft } from './WidgetInspector.jsx';
 import { rememberMediaURL } from './live.js';
+import { useCompact } from './compact.js';
 import { useAccount } from '../catalog/Account.jsx';
 import PublishWindow, { PUBLISH_STATES } from './PublishWidget.jsx';
 import { publishedState, refreshPublished, usePublished } from './workshop.js';
@@ -77,7 +78,10 @@ export default function WidgetEditor({ start, menu, fontStyle, inMenu, onSave, o
   const [key, setKey] = useState(first.key), [from] = useState(first.from), [saved, setSaved] = useState(first.saved);
   const history = useRef({ stack: [first.design], at: 0, key: '', time: 0 }), [, setTick] = useState(0);
   const h = history.current, design = h.stack[h.at];
-  const [selected, setSelected] = useState(null), [state, setState] = useState('normal'), [zoom, setZoom] = useState(0), [scale, setScale] = useState(0);
+  // On a phone (compact.js) one panel under the widget: the blocks, the layers or the settings of what is selected.
+  const compact = useCompact(), [pane, setPane] = useState('blocks');
+  const [selected, setSelectedBlock] = useState(null), [state, setState] = useState('normal'), [zoom, setZoom] = useState(0), [scale, setScale] = useState(0);
+  const setSelected = (id) => { setSelectedBlock(id); if (id) setPane('settings'); };
   const [prefs, setPrefsState] = useState(() => ({ context: 'alone', meta: {}, ...(read(PREFS_KEY) || {}) }));
   // Kept at once (not in an effect): «Сохранить» and closing come in one step, and the editor is gone after it.
   const prefsNow = useRef(prefs);
@@ -262,23 +266,23 @@ export default function WidgetEditor({ start, menu, fontStyle, inMenu, onSave, o
       <button type="button" className="is-danger" title={t('Удалить (Delete)')} aria-label={t('Удалить')} onClick={() => tool('delete', block.id)}><Icon name="trash" size={15}/></button>
     </>;
   };
-  const empty = <><Icon name="layers" size={22}/><b>{t('Пустой виджет')}</b><span>{t('Перетащи блок слева или брось сюда картинку, GIF или видео.')}</span>
+  const empty = <><Icon name="layers" size={22}/><b>{t('Пустой виджет')}</b><span>{compact ? t('Нажми на блок внизу.') : t('Перетащи блок слева или брось сюда картинку, GIF или видео.')}</span>
     <span className="kz-ed-tpl-h">{t('или начни с шаблона')}</span>
     <div className="kz-ed-tpls">{WIDGET_TEMPLATES().map((template) => <button key={template.id} type="button" className="kz-ghostbtn kz-ed-tpl"
       onClick={() => { const made = templateDesign(template); commit((d) => ({ ...d, size: made.size, background: made.background, radius: made.radius, blocks: made.blocks })); setSelected(null);
         say(t('Готово: шаблон «{name}». Меняй что угодно.', { name: template.title }), true); }}>
       <b>{template.title}</b><small>{template.text}</small></button>)}</div></>;
 
-  return <div className="kz kz-ed" style={fontStyle} onDragOver={(event) => { if ([...(event.dataTransfer?.types || [])].includes('Files')) event.preventDefault(); }} onDrop={(event) => event.preventDefault()}>
+  return <div className={`kz kz-ed is-${pane}${zoom ? ' is-zoomed' : ''}`} style={fontStyle} onDragOver={(event) => { if ([...(event.dataTransfer?.types || [])].includes('Files')) event.preventDefault(); }} onDrop={(event) => event.preventDefault()}>
     <DesignBoard ref={board} design={design} zoom={zoom} onZoom={setZoom} onScale={setScale} selected={selected} onSelect={setSelected} locked={locked} snap state={state}
-      backdrop={backdrop} onCommit={(id, rect) => setRect(id, rect, '')} live={live} toolbar={toolbar} labelOf={(block) => blockName(block, names)}
+      backdrop={backdrop} onCommit={(id, rect) => setRect(id, rect, '')} live={live} toolbar={compact ? null : toolbar} labelOf={(block) => blockName(block, names)}
       onFile={(file, at, target) => takeFile(file, at, target)} onEditText={editText} empty={empty}>
       <div className="kz-ed-ctx">
         <div className="kz-glass kz-pill kz-ed-seg" role="radiogroup" aria-label={t('Фон под виджетом')}>
           {[['alone', t('Отдельно')], ['menu', t('На фоне меню')]].map(([id, title]) => <button key={id} type="button" role="radio" aria-checked={prefs.context === id} className="kz-ghostbtn"
             onClick={() => { setPrefs((value) => ({ ...value, context: id })); setZoom(0); }}>{title}</button>)}
         </div>
-        <span className="kz-ed-size">{W} × {H}{preset ? ` — ${preset[1].toLowerCase()}` : ''}{backdrop && count ? ` · ${t('там, где стоит в меню')}` : ''}</span>
+        <span className="kz-ed-size">{W} × {H}{preset ? ` — ${preset[1].toLowerCase()}` : ''}{backdrop && count ? `, ${t('там, где стоит в меню')}` : ''}</span>
       </div>
       {state !== 'normal' && <div className="kz-ed-badge" role="status"><Icon name="cursor" size={15}/>{state === 'hover' ? t('Так блоки с наведением выглядят под курсором') : t('Так — в момент нажатия')}</div>}
       <div className="kz-glass kz-pill kz-ed-zoom">
@@ -302,19 +306,19 @@ export default function WidgetEditor({ start, menu, fontStyle, inMenu, onSave, o
         {STATES().map(([id, title]) => <button key={id} type="button" aria-pressed={state === id} onClick={() => setState(id)}>{title}</button>)}
       </nav>
       <div className="kz-glass kz-pill kz-tools-pill kz-ed-actions">
-        <button type="button" className="kz-iconbtn" disabled={!canUndo} title={t('Отменить (Ctrl+Z)')} aria-label={t('Отменить')} onClick={undo}><Icon name="undo" size={17}/></button>
-        <button type="button" className="kz-iconbtn" disabled={!canRedo} title={t('Повторить (Ctrl+Shift+Z)')} aria-label={t('Повторить')} onClick={redo}><Icon name="redo" size={17}/></button>
+        <button type="button" className="kz-iconbtn kz-undo" disabled={!canUndo} title={t('Отменить (Ctrl+Z)')} aria-label={t('Отменить')} onClick={undo}><Icon name="undo" size={17}/></button>
+        <button type="button" className="kz-iconbtn kz-redo" disabled={!canRedo} title={t('Повторить (Ctrl+Shift+Z)')} aria-label={t('Повторить')} onClick={redo}><Icon name="redo" size={17}/></button>
         <span className="kz-vr" aria-hidden="true"/>
-        <button type="button" className="kz-ghostbtn" onClick={saveNow} disabled={status === 'saved'} title={t('Сохранить в «Мои виджеты» (Ctrl+S)')}><Icon name="check" size={16}/><span className="kz-label">{t('Сохранить')}</span></button>
+        <button type="button" className="kz-ghostbtn kz-ed-save" onClick={saveNow} disabled={status === 'saved'} title={t('Сохранить в «Мои виджеты» (Ctrl+S)')}><Icon name="check" size={16}/><span className="kz-label">{t('Сохранить')}</span></button>
         <button type="button" className={`kz-ghostbtn kz-ed-pub${shared ? ` is-${shared.status}` : ''}`} onClick={publish}
           title={shared ? PUBLISH_STATES()[shared.status].hint : t('Поделиться виджетом: после проверки его смогут добавить в меню другие пользователи')}>
           <Icon name={shared ? PUBLISH_STATES()[shared.status].icon : 'upload'} size={16}/><span className="kz-label">{shared ? PUBLISH_STATES()[shared.status].label : t('Опубликовать в мастерскую')}</span></button>
-        <button type="button" className="catalog-button primary kz-build" onClick={addToMenu}><Icon name={count ? 'check' : 'groupPlus'} size={17}/>{count ? t('Сохранить и в меню') : t('Добавить в меню')}</button>
+        <button type="button" className="catalog-button primary kz-build" onClick={addToMenu}><Icon name={count ? 'check' : 'groupPlus'} size={17}/>{compact ? t('В меню') : count ? t('Сохранить и в меню') : t('Добавить в меню')}</button>
       </div>
     </header>
 
     <aside className="kz-glass kz-ed-left" aria-label={t('Блоки и слои')}>
-      <div className="kz-ed-h"><h2>{t('Блоки')}</h2><span>{t('тяни на виджет')}</span></div>
+      <div className="kz-ed-h"><h2>{t('Блоки')}</h2><span>{compact ? t('нажми, чтобы добавить') : t('тяни на виджет')}</span></div>
       <div className="kz-ed-palette">
         {GROUPS().map(([title, types]) => <Fragment key={title}><span className="kz-ed-group">{title}</span>
           <div className="kz-ed-pal">{types.map((type) => <button key={type} type="button" className="kz-ed-blk" title={BLOCK_HINTS()[type]} onPointerDown={(event) => pick(event, type)}
@@ -331,9 +335,10 @@ export default function WidgetEditor({ start, menu, fontStyle, inMenu, onSave, o
     <aside className="kz-glass kz-ed-insp" aria-label={t('Свойства')}>
       {sel ? <>
         <header className="kz-insp-head"><div className="kz-head"><span className="kz-tile-ico"><Icon name={sel.type === 'shape' ? 'rect' : BLOCK_TYPES[sel.type].icon} size={18}/></span>
-          <div><b>{blockName(sel, names)}</b><small>{t('Блок')} · {t(BLOCK_TYPES[sel.type].title)}{locked.has(sel.id) ? ` · ${t('закреплён')}` : ''}</small></div></div>
+          <div><b>{blockName(sel, names)}</b><small>{t('Блок')}, {t(BLOCK_TYPES[sel.type].title)}{locked.has(sel.id) ? `, ${t('закреплён')}` : ''}</small></div></div>
           <button type="button" className="kz-iconbtn" title={t('К настройкам виджета (Esc)')} aria-label={t('К настройкам виджета')} onClick={() => setSelected(null)}><Icon name="close" size={16}/></button></header>
         <div className="kz-insp-body" key={sel.id}>
+          {compact && <div className="kz-row-tools">{toolbar(sel)}</div>}
           <BlockInspector block={sel} live={live} locked={locked.has(sel.id)} state={state} onRect={(rect) => setRect(sel.id, rect)} onDone={() => { h.key = ''; }}
             onBlock={(patch, step) => patchBlock(sel.id, patch, step ? `${step}:${sel.id}` : '')}
             onProps={(patch, step) => patchBlock(sel.id, (b) => ({ props: { ...b.props, ...patch } }), step ? `props:${sel.id}:${step}` : '')}
@@ -341,13 +346,16 @@ export default function WidgetEditor({ start, menu, fontStyle, inMenu, onSave, o
         </div>
       </> : <>
         <header className="kz-insp-head"><div className="kz-head"><span className="kz-tile-ico"><Icon name="groupPlus" size={18}/></span>
-          <div><b>{design.name}</b><small>{t('Свой виджет')} · {W} × {H}</small></div></div></header>
+          <div><b>{design.name}</b><small>{t('Свой виджет')}, {W} × {H}</small></div></div></header>
         <div className="kz-insp-body">
           <DesignInspector design={design} inMenu={count} onDone={() => { h.key = ''; }}
             onDesign={(patch, step) => commit((d) => ({ ...d, ...patch }), step ? `design:${step}` : '')} onSize={(size, step) => commit((d) => ({ ...d, size }), step ? 'design:size' : '')}/>
         </div>
       </>}
     </aside>
+
+    {compact && <nav className="kz-dock kz-ed-panes" aria-label={t('Панели')}>{[['blocks', t('Блоки'), 'groupPlus'], ['layers', t('Слои'), 'layers'], ['settings', sel ? t('Блок') : t('Виджет'), 'sliders']].map(([id, title, icon]) =>
+      <button key={id} type="button" aria-pressed={pane === id} onClick={() => setPane(id)}><Icon name={icon}/><span>{title}</span></button>)}</nav>}
 
     {toast && <div className={`kz-toast${toast.tone ? ` is-${toast.tone}` : ''}`} role="status" key={toast.at}><Icon name={toast.tone === 'warn' ? 'alert' : 'check'} size={16}/><span>{toast.text}</span>
       {toast.undoable && canUndo && <button type="button" className="kz-ghostbtn" onClick={() => { undo(); setToast(null); }}>{t('Отменить')}</button>}</div>}

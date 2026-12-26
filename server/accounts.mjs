@@ -19,6 +19,12 @@ export function backPath(value) {
 }
 // The bot's link back: the page with «login=<id>», which finishes the sign-in in the browser that began it.
 export const backLink = (origin, back, id) => { const url = new URL(backPath(back), origin); url.searchParams.set('login', id); return url.href; };
+// «Chrome, Windows» out of a User-Agent, only from this list: the header is the visitor's own text.
+export function deviceName(agent) {
+  const text = String(agent || '').slice(0, 400), first = (list) => list.find(([, pattern]) => pattern.test(text))?.[0] || '';
+  return [first([['Яндекс Браузер', /YaBrowser\//], ['Edge', /Edg(?:A|iOS)?\//], ['Opera', /OPR\/|Opera/], ['Firefox', /Firefox\/|FxiOS\//], ['Samsung Internet', /SamsungBrowser\//], ['Chrome', /Chrome\/|CriOS\//], ['Safari', /Safari\//]]),
+    first([['iPhone', /iPhone/], ['iPad', /iPad/], ['Android', /Android/], ['Windows', /Windows/], ['macOS', /Mac OS X/], ['Linux', /Linux/]])].filter(Boolean).join(', ');
+}
 export class Accounts {
   constructor(store) {
     this.store = store;
@@ -30,6 +36,9 @@ export class Accounts {
         document TEXT NOT NULL, revision INTEGER NOT NULL, updated INTEGER NOT NULL, preview TEXT, archived INTEGER NOT NULL DEFAULT 0);
       CREATE INDEX IF NOT EXISTS workspace_owner ON workspaces(account,updated);
       CREATE TABLE IF NOT EXISTS account_avatars(account TEXT PRIMARY KEY, image BLOB NOT NULL, version TEXT NOT NULL);`);
+    // The same photo at 512 px, for the version it was made from. A table of its own: the release before this one writes
+    // account_avatars without naming the columns, and a rollback must keep working.
+    store.db.exec('CREATE TABLE IF NOT EXISTS account_photos(account TEXT PRIMARY KEY, image BLOB NOT NULL, version TEXT NOT NULL)');
     // 1.6.1: the grids of a file (names and the open one), so «Студия» on another device lists
     // them without the document. Older rows get it on their next save.
     if (!store.all('PRAGMA table_info(workspaces)').some((column) => column.name === 'grids')) store.db.exec('ALTER TABLE workspaces ADD COLUMN grids TEXT');
@@ -37,6 +46,8 @@ export class Accounts {
     if (!store.all('PRAGMA table_info(workspaces)').some((column) => column.name === 'size')) store.db.exec('ALTER TABLE workspaces ADD COLUMN size INTEGER');
     // 2.0.3: the page a sign-in began on — the bot's «Вернуться на сайт» button leads back to it.
     if (!store.all('PRAGMA table_info(login_requests)').some((column) => column.name === 'back')) store.db.exec("ALTER TABLE login_requests ADD COLUMN back TEXT NOT NULL DEFAULT ''");
+    // Where the sign-in was started («Chrome, Windows»): shown in the bot's question.
+    if (!store.all('PRAGMA table_info(login_requests)').some((column) => column.name === 'device')) store.db.exec("ALTER TABLE login_requests ADD COLUMN device TEXT NOT NULL DEFAULT ''");
     this.thumbnails = new Map();
     // Every account has a creator profile; ones signed in before profiles get a generated nickname here.
     store.profiles.ensureAll();
@@ -50,20 +61,24 @@ export class Accounts {
     const creator = this.store.profiles.creator(user.id);
     return { ...user, nickname: creator.name, profile: creator.key, avatar: creator.avatar };
   }
-  setAvatar(id, image) {
-    if (!image) return this.store.run('DELETE FROM account_avatars WHERE account=?', String(id));
-    this.store.run('INSERT INTO account_avatars VALUES(?,?,?) ON CONFLICT(account) DO UPDATE SET image=excluded.image,version=excluded.version', String(id), image, digest(image).slice(0, 16));
+  // The Telegram photo: a small one for the lists and, when it was big enough, 512 px for the profile (server/telegram-profile.mjs).
+  setAvatar(id, image, large = null) {
+    const account = String(id), version = image && digest(large || image).slice(0, 16);
+    this.store.run('DELETE FROM account_photos WHERE account=?', account);
+    if (!image) return this.store.run('DELETE FROM account_avatars WHERE account=?', account);
+    this.store.run('INSERT INTO account_avatars(account,image,version) VALUES(?,?,?) ON CONFLICT(account) DO UPDATE SET image=excluded.image,version=excluded.version', account, image, version);
+    if (large) this.store.run('INSERT INTO account_photos(account,image,version) VALUES(?,?,?)', account, large, version);
   }
   avatar(user) { return this.store.get('SELECT image FROM account_avatars WHERE account=?', user.id)?.image; }
   require(session) { const user = this.user(session); if (!user) fail(401, 'Сначала войди на сайт.'); return user; }
-  begin(ip, browser, back = '') {
+  begin(ip, browser, back = '', userAgent = '') {
     return this.store.tx(() => {
       this.store.rate(`login-tg:${ip}`, 20, 3_600_000); this.store.rate(`login-browser:${browser}`, 5, 600_000);
       this.store.run('DELETE FROM login_requests WHERE expires<?', this.store.now() - 86_400_000);
       this.store.run('DELETE FROM account_sessions WHERE expires<?', this.store.now());
       const id = randomBytes(24).toString('base64url'), verifier = secret(), expires = this.store.now() + 5 * 60_000;
       // Keep the legacy column to open existing databases without destructive migration.
-      this.store.run('INSERT INTO login_requests(id,verifier,code,expires,back) VALUES(?,?,?,?,?)', id, digest(verifier), '', expires, backPath(back));
+      this.store.run('INSERT INTO login_requests(id,verifier,code,expires,back,device) VALUES(?,?,?,?,?,?)', id, digest(verifier), '', expires, backPath(back), deviceName(userAgent));
       return { id, verifier, expires };
     });
   }

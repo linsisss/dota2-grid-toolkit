@@ -1,145 +1,147 @@
-/* The home page (src/landing/Home.jsx), over landing.css's «Сцена» (the stage, the footer). */
-@font-face { font-family:'GS Playfair'; src:url('../../assets/fonts/web/playfair-display-400.woff2') format('woff2'); font-display:swap; }
-@font-face { font-family:'GS Monocraft'; src:url('../../assets/fonts/web/monocraft-400.woff2') format('woff2'); font-display:swap; }
-@font-face { font-family:'GS Comic'; src:url('../../assets/fonts/web/comic-relief-700.woff2') format('woff2'); font-display:swap; }
-/* The account button and the sign-in window come from the workshop (catalog.css). */
-.home-page { --cat-ground:#15141a; --cat-panel:#211e29; --cat-ink:#efeaf5; --cat-muted:#afa7bf; --cat-line:#ffffff1c; --cat-accent:#c4b5ed; --cat-field:#19171f; }
+/* The home page (src/landing/Home.jsx): over the frame (src/shell/), the shared controls (src/site-kit.css) and the
+   workshop's small cards (src/catalog/gallery.css). */
+.home-brand { display: none; }
+/* The account stands on the picture, which begins at the very top. */
+.home-page .shell-body { position: relative; }
+.home-page .shell-top { position: absolute; z-index: 5; inset: 0 0 auto; pointer-events: none; }
+.home-page .shell-top a, .home-page .shell-top button { pointer-events: auto; }
+.home-page .shell-main { padding-top: 0 !important; }
 
-.home-nav { padding-top:20px; padding-bottom:12px; }
-.home-nav nav { display:flex; align-items:center; gap:26px; font-size:14px; }
-.home-nav nav > a { display:inline-flex; align-items:center; gap:7px; color:var(--lp-muted); transition:color 160ms; }
-.home-nav nav > a:hover { color:var(--lp-ink); }
-.home-nav nav > a svg { width:16px; height:16px; }
-.home-nav .catalog-button { min-height:40px; padding:8px 14px; font-size:14px; }
+/* The picture goes from the menu to the window's edge, however wide it is; everything under it keeps the site's width. */
+.home-page.shell .shell-main.shell-main { max-width: none; }
+.home-page .shell-main > :not(.home-hero) { box-sizing: border-box; width: 100%; max-width: 1696px; margin-inline: auto !important; }
 
-.home-main { padding-top:6px; padding-bottom:10px; }
-.landing-stage .home-copy { max-width:640px; }
-.landing-stage .home-copy h1 { font-size:clamp(36px, 10.5cqw, 68px) !important; }
-.home-copy .landing-description { margin-top:16px; font-size:16px; }
+/* The first screen: the scene is twice as wide as high and always covers the panel (on a window much wider than high its
+   sides melt into the sky); the words are over its sky, the
+   buttons on its snow, so the height follows the window and the whole of it is seen at once. */
+.home-hero { --hero-w: calc(100vw - var(--gs-side-width)); --hero-h: clamp(600px, max(min(54vw, 100svh - 40px), min(var(--hero-w) * .47, 860px)), max(860px, var(--hero-w) * .47)); --scene: clamp(var(--hero-h) * 2, var(--hero-w), var(--hero-h) * 2.15);
+  --fade: clamp(0px, (var(--hero-w) - var(--scene)) * 10, 14%);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: var(--hero-h); margin: 0 -32px; padding: 34px 32px 18px; overflow: hidden; background: #27213f; text-align: center; }
+.winter-picture { mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
+.home-hero-head, .home-hero-foot { position: relative; z-index: 2; max-width: 100%; }
+.home-page .home-hero h1 { margin: 0; font-size: clamp(36px, 3.6vw, 52px); font-weight: 700; letter-spacing: -.02em; line-height: 1.12; text-wrap: balance; }
+.home-hero-head p { margin: 10px 0 0; color: #d6d3e2; font-size: 18px; line-height: 1.45; text-wrap: balance; }
+.home-hero-foot { display: grid; justify-items: center; gap: 10px; }
+.home-hero-actions { display: flex; gap: 12px; }
+:root .home-hero-actions .catalog-button { min-width: 180px; min-height: 52px; font-size: 17px; box-shadow: 0 8px 24px #17131f66; }
+/* Whose grid is on the monitor. */
+.home-whose { display: flex; align-items: center; max-width: min(100%, 560px); min-height: 38px; border-radius: 10px; background: #1a1628e6; font-size: 15px; }
+.home-whose:empty { visibility: hidden; }
+.home-whose a { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 38px; padding: 0 4px 0 12px; border-radius: 10px; color: #f3f2f7; text-decoration: none; }
+.home-whose-likes { display: inline-flex; flex: none; align-items: center; gap: 6px; color: #ff9db0; font-weight: 600; font-variant-numeric: tabular-nums; } .home-whose-likes svg * { fill: currentColor; }
+.home-whose-name { display: flex; gap: 8px; min-width: 0; white-space: nowrap; }
+.home-whose-name > * { overflow: hidden; text-overflow: ellipsis; } .home-whose-name b { flex: 0 1 auto; font-weight: 600; } .home-whose-name span { flex: 0 2 auto; color: #c9c7d4; }
+.home-whose a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.home-whose button { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: none; color: #c9c7d4; cursor: pointer; }
+.home-whose button:hover { background: #ffffff14; color: #f3f2f7; }
+/* The two arrows of «Другая сетка»: apart a little under the pointer, past each other
+   and back in from the other side on a press. */
+.home-whose button svg { overflow: hidden; } .home-whose button svg > * { transition: translate .22s var(--gs-out); }
+.home-whose button:hover svg > :first-child { translate: -2px 0; } .home-whose button:hover svg > :last-child { translate: 2px 0; }
+@keyframes home-swap-left { 45% { translate: -26px 0; } 46% { translate: 26px 0; } } @keyframes home-swap-right { 45% { translate: 26px 0; } 46% { translate: -26px 0; } }
+.home-whose button.is-swapping svg > :first-child { animation: home-swap-left .5s cubic-bezier(.5, 0, .3, 1); } .home-whose button.is-swapping svg > :last-child { animation: home-swap-right .5s cubic-bezier(.5, 0, .3, 1); }
+@keyframes home-whose-in { from { opacity: 0; } } .home-whose a { animation: home-whose-in .3s ease; }
+@media (prefers-reduced-motion: reduce) { .home-whose button svg > *, .home-whose a { transition: none; animation: none !important; } }
+:root[data-keys] .home-whose :focus-visible { outline: 2px solid #c4b5ed; outline-offset: 1px; }
 
-.home-cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin-top:26px; }
-.home-card { display:flex; flex-direction:column; gap:6px; padding:10px 10px 12px; border:1px solid var(--lp-line); border-radius:14px; background:#1b1922;
-  transition:border-color 180ms, transform 180ms var(--lp-ease), background 180ms; }
-.home-card:hover { border-color:#c4b5ed59; background:#1f1c27; transform:translateY(-2px); }
-.home-card:first-child { border-color:#c4b5ed40; }
-.home-card-media { display:block; }
-.home-thumb { position:relative; display:grid; place-items:center; aspect-ratio:16 / 10; overflow:hidden; border-radius:9px; background:#0e0d12; color:var(--lp-muted); }
-.home-thumb > img, .home-thumb > video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.home-thumb > video { opacity:0; transition:opacity 200ms; }
-.home-thumb > video:hover { opacity:1; }
-.home-thumb.is-empty svg { width:28px; height:28px; }
-.home-thumb.is-grid { grid-template-columns:repeat(4, 1fr); gap:3px; padding:8px; place-items:stretch; align-content:center; background:radial-gradient(120% 90% at 50% 0%, #2c2535, #0e0d12); }
-.home-thumb.is-grid img { position:static; width:100%; height:auto; aspect-ratio:16 / 9; object-fit:cover; border-radius:3px; }
-.home-thumb.is-font { grid-auto-flow:column; gap:10px; color:var(--lp-ink); background:radial-gradient(120% 90% at 50% 0%, #2a2433, #0e0d12); }
-.home-thumb.is-font b { font-weight:400; font-size:clamp(20px, 2.1vw, 30px); line-height:1; }
-.home-thumb .is-serif { font-family:'GS Playfair', Georgia, serif; }
-.home-thumb .is-pixel { font-family:'GS Monocraft', monospace; color:var(--lp-accent); }
-.home-thumb .is-comic { font-family:'GS Comic', 'Comic Sans MS', cursive; }
-.home-card h2 { margin:6px 2px 0; font-size:16px; font-weight:600; letter-spacing:-.01em; }
-.home-card p { margin:0 2px; flex:1; color:var(--lp-muted); font-size:13px; line-height:1.4; }
-.home-card-actions { display:flex; flex-direction:column; align-items:stretch; gap:4px; margin-top:auto; padding-top:6px; }
-.home-card-action { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 12px; border-radius:8px; background:var(--lp-raised); font-size:13px; font-weight:500; white-space:nowrap; transition:background 160ms; }
-/* Every card's main action is the accent one (2026-10-19: «по какой логике кнопки разного цвета?»). */
-.home-card .home-card-action { background:var(--lp-accent); color:var(--lp-accent-ink); }
-.home-card .home-card-action:hover { background:#d4c7f6; }
-/* «Готовые …»: the second action, a real button next to the main one — a light fill and edge, the arrow
-   moving on hover (the owner, 2026-10-19: a bare text link was not enough). */
-.home-card-more { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:36px; padding:0 14px 0 16px; border:1px solid #ffffff1f; border-radius:8px; background:#ffffff0d; color:var(--lp-ink); font-size:13px; font-weight:500; white-space:nowrap; transition:background 160ms, border-color 160ms; }
-.home-card-more:hover { border-color:#ffffff38; background:#ffffff17; }
-.home-card-more svg { width:14px; height:14px; color:var(--lp-muted); transition:translate 160ms, color 160ms; }
-.home-card-more:hover svg { translate:2px 0; color:var(--lp-ink); }
-/* The week's grid in the grids card: the grid part of its link-preview picture (1200 × 630, the grid at
-   140,21 → 1060,479), scaled to the card's height and centred. */
-.home-thumb.has-work { display:block; padding:0; background:#0e0d12; }
-.home-grid-shot { position:absolute; inset:0; overflow:hidden; }
-.home-thumb .home-grid-shot img { position:absolute; left:-23.7%; top:-4.6%; width:147.4%; height:auto; max-width:none; aspect-ratio:auto; border-radius:0; }
-.home-thumb.is-grid:not(.has-work) .home-grid-shot { opacity:0; }
-.home-thumb-caption { position:absolute; left:8px; bottom:8px; max-width:calc(100% - 16px); padding:3px 8px; overflow:hidden; border-radius:6px; background:#0b0a0fcc; color:var(--lp-ink); font-size:11.5px; white-space:nowrap; text-overflow:ellipsis; }
+/* Phones only: there is no menu with these there. */
+.home-tiles { display: none; gap: 10px; margin-top: 24px; }
+.home-tile { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 12px; border-radius: 12px; background: #26262e; color: #f3f2f7; text-decoration: none; transition: background-color .2s, translate .3s var(--gs-out); }
+.home-tile:hover { background: #2f2f38; }
+.home-tile > span:last-child { display: grid; min-width: 0; gap: 2px; }
+.home-tile b { font-size: 17px; font-weight: 600; }
+.home-tile small { color: #a3a1b0; font-size: 14px; }
+.home-tile-art { flex: none; display: grid; place-items: center; width: 92px; height: 60px; overflow: hidden; border-radius: 8px; background: #131317; color: #c4b5ed; }
+.home-tile-art img { width: 100%; height: 100%; object-fit: cover; transition: scale .5s var(--gs-out); }
+.home-tile-art i { font: 700 15px/1.1 ui-monospace, Consolas, monospace; white-space: pre; }
+.home-tile-art :is(i, svg) { transition: scale .35s var(--gs-out); }
+.home-tile:hover .home-tile-art > * { scale: 1.08; }
 
-.home-dotadle { display:flex; align-items:center; gap:14px; margin-top:12px; padding:10px 16px 10px 10px; border:1px solid var(--lp-line); border-radius:14px; background:#1b1922; transition:border-color 160ms, background 160ms; }
-.home-dotadle:hover { border-color:#c4b5ed59; background:#1f1c27; }
-.home-dotadle-art { display:grid; place-items:center; width:46px; height:46px; border-radius:9px; background:#0d0c11; color:var(--lp-accent); font:700 11px/1.05 ui-monospace, Menlo, Consolas, monospace; white-space:pre; }
-.home-dotadle > span:nth-child(2) { display:grid; flex:1; }
-.home-dotadle b { font-weight:600; }
-.home-dotadle small { color:var(--lp-muted); font-size:13px; }
-.home-minigames .home-dotadle-art { object-fit:cover; padding:0; }
-.home-dotadle + .home-dotadle { margin-top:8px; }
-.home-dotadle > svg { width:18px; height:18px; color:var(--lp-muted); }
+.home-row { margin-top: 28px; }
+.home-work .work-tile-art { aspect-ratio: 16 / 9; } .home-work > :is(b, small) { display: block; margin: 0 14px; } .home-work > b { margin-top: 10px; overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .home-work > small { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 14px 12px; color: #a3a1b0; font-size: 14px; } .home-work small > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .home-work-likes { display: flex; flex: none; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 
-/* The home page as the owner picked it on 2026-10-19 (variant «2»): two cards and three tiles. */
-.home-cards.is-two { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-.home-cards.is-two .home-thumb { aspect-ratio:2 / 1; }
-.home-cards.is-two .home-card-actions { flex-direction:row; align-items:center; justify-content:space-between; gap:12px; }
-.home-cards.is-two .home-card-action { padding:0 18px; }
-/* 2: the cards a bit bigger, the rows as three tiles. */
-.is-look-2 .home-cards.is-two { gap:14px; }
-.is-look-2 .home-cards.is-two .home-card { padding:12px 12px 14px; gap:7px; }
-.is-look-2 .home-cards.is-two .home-thumb { aspect-ratio:16 / 9; border-radius:10px; }
-.is-look-2 .home-cards.is-two .home-card h2 { font-size:18px; }
-.is-look-2 .home-cards.is-two .home-card p { font-size:14px; }
-.is-look-2 .home-cards.is-two .home-card-action, .is-look-2 .home-cards.is-two .home-card-more { min-height:38px; }
-.is-look-2 .home-thumb.is-grid { gap:4px; padding:12px 16px; }
-.home-tiles { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin-top:14px; container-type:inline-size; }
-.home-tiles .home-tile { margin-top:0; gap:10px; padding:8px 10px 8px 8px; }
-.home-tile .home-dotadle-art { flex:none; width:40px; height:40px; font-size:10px; }
-.home-tile .home-dotadle-art svg { width:20px; height:20px; }
-.home-tile > span:nth-child(2) { min-width:0; line-height:1.3; }
-.home-tile b { overflow:hidden; font-size:14px; white-space:nowrap; text-overflow:ellipsis; }
-.home-tile small { font-size:12px; line-height:1.3; }
-/* A narrow column keeps the tiles to their names. */
-@container (max-width: 560px) { .home-tile small { display:none; } .home-tile .home-dotadle-art { width:34px; height:34px; } }
+.home-links { display: grid; gap: 10px; padding: 0 0 18px; }
+.home-howto, .home-authors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0; font-size: 14px; }
+.home-links b { color: #f3f2f7; font-weight: 600; }
+.home-links a { color: #a3a1b0; } .home-links a:hover { color: #f3f2f7; }
+.home-authors a { display: inline-flex; align-items: center; gap: 7px; } .home-authors img { border-radius: 50%; }
 
-.home-howto { display:flex; flex-wrap:wrap; align-items:center; gap:0 18px; width:100%; }
-.home-howto b { color:var(--lp-ink); font-weight:500; }
-.home-footer { flex-wrap:wrap; padding-top:14px !important; }
-.home-credits { display:flex; align-items:center; flex-wrap:wrap; gap:4px 20px; }
-.home-credits svg { width:14px !important; height:14px !important; }
-.home-authors { display:inline-flex; align-items:center; gap:10px; }
-.home-authors img { width:22px; height:22px; border-radius:50%; object-fit:cover; }
-.home-authors a { color:var(--lp-ink); }
+/* December 1 – January 14: the yard. The screen's plane as the render's camera sees it, in shares of the scene's width:
+   a new render needs new numbers (docs/season.md). A little of the podium and more of the sky go when the
+   panel is lower than the scene. */
+.winter-scene { position: absolute; left: calc(50% - var(--scene) / 2); bottom: calc(max(0px, var(--scene) / 2 - var(--hero-h)) * -.35); width: var(--scene); aspect-ratio: 2 / 1; }
+.winter-picture { position: absolute; inset: 0; overflow: hidden; container-type: inline-size; background: linear-gradient(#27213f, #352c52 46%, #57527a 52%, #bdb7d3 88%); }
+.winter-space { position: absolute; inset: 0; perspective: 113.7065cqw; perspective-origin: 50cqw 28.25cqw; }
+.winter-screen { position: absolute; overflow: hidden; left: 26.4918cqw; top: 16.4005cqw; width: 47.0165cqw; height: 24.8012cqw; background: #1e1e24; transform: matrix3d(1,0,0,0,0,.997565,.069744,0,0,-.069744,.997565,0,0,0,0,1); }
+/* The server's picture is the grid open in the editor (server/editor-showcase.mjs, 1440 × 760); the monitor shows only its
+   canvas: 860 × 453.7 from 169, 226.6 (assets/landing/editor-template.json `stage` with a hair around it). */
+.winter-screen img, .home-screen img { position: absolute; left: -19.65%; top: -49.95%; width: 167.44%; height: 167.5%; max-width: none; filter: brightness(1.15); }
+.winter-screen img.is-whole, .home-screen img.is-whole { inset: 0; width: 100%; height: 100%; }
+/* The rest of the year the same monitor stands alone. */
+.home-screen { position: absolute; left: 50%; bottom: calc(var(--hero-h) * .19); width: calc(var(--scene) * .47); aspect-ratio: 1.8957; translate: -50% 0; overflow: hidden; border-radius: 12px; background: #1e1e24; box-shadow: 0 0 0 8px #3a3357, 0 30px 70px #0f0c1a99; }
+.winter-light { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.winter-light.is-second { animation: winter-blend 5s ease-in-out infinite; }
+.winter-light.is-dark { opacity: 0; transition: opacity .6s; }
+:root[data-lights=off] .winter-light.is-dark { opacity: 1; }
+@keyframes winter-blend { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.winter-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-@media (min-width: 701px) {
-  /* The stage leaves room for the cards' column: a bit smaller than on the old page. */
-  .home-page .landing-visual.has-spot { --landing-room: calc(100svh - 230px); }
+@keyframes home-appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.winter-screen, .home-screen) .stage-grid { animation: home-appear .7s ease both; }
+  .home-whose a { animation: shell-rise .4s var(--gs-out); }
 }
-@media (max-width: 1100px) {
-  .home-nav nav { gap:16px; }
-  .home-cards { gap:8px; }
-  .home-card { padding:8px 8px 10px; }
-}
-@media (max-width: 960px) {
-  .home-nav nav > a:not(:last-of-type) { display:none; }
-}
-@media (max-width: 700px) {
-  .home-nav { flex-wrap:wrap; padding:16px 20px 6px; }
-  .home-nav nav { gap:14px; }
-  .home-nav nav > a:not(:last-of-type) { display:inline-flex; }
-  .home-nav nav > a:last-of-type { display:none; }
-  .home-nav .account-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-  .landing-stage .home-copy h1 { font-size:clamp(40px, 11vw, 60px) !important; }
-  .home-cards { grid-template-columns:1fr; gap:10px; margin-top:22px; }
-  .home-card { display:grid; grid-template-columns:120px minmax(0, 1fr); grid-template-rows:auto 1fr auto; column-gap:14px; row-gap:2px; padding:10px; }
-  .home-card-media { grid-row:1 / 4; align-self:center; }
-  .home-card h2 { margin:2px 0 0; }
-  .home-card p { margin:0; }
-  .home-card-actions { flex-direction:row; align-items:center; margin-top:6px; padding-top:0; gap:14px; }
-  .home-footer { padding:20px !important; }
-  .home-cards.is-two { grid-template-columns:1fr; }
-  .home-cards.is-two .home-thumb, .is-look-2 .home-cards.is-two .home-thumb { aspect-ratio:16 / 10; }
-  .home-cards.is-two .home-card-actions { justify-content:flex-start; gap:14px; }
-  .home-cards.is-two .home-card-action { padding:0 12px; }
-  .is-look-2 .home-cards.is-two .home-card { grid-template-columns:128px minmax(0, 1fr); padding:10px; }
-  .is-look-2 .home-cards.is-two .home-card h2 { font-size:17px; }
-  .home-tiles { gap:8px; }
-  .home-tiles .home-tile { flex-direction:column; align-items:flex-start; gap:8px; padding:10px; }
+@media (prefers-reduced-motion: reduce) { .winter-light.is-second { animation: none; opacity: .5; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .home-tile:hover { translate: 3px 0; } }
+
+@media (min-width: 761px) and (max-width: 1100px), (min-width: 761px) and (max-height: 740px) { .home-hero { padding-block: 26px 12px; } .home-hero-foot { gap: 6px; } :root .home-hero-actions .catalog-button { min-height: 48px; } }
+/* The account beside the heading has no room there. */
+@media (min-width: 761px) and (max-width: 940px) { .home-hero.home-hero { --hero-h: 650px; --scene: 1200px; padding-top: 76px; } }
+@media (max-width: 1060px) { .home-hero { margin-inline: -24px; padding-inline: 24px; } }
+@media (max-width: 760px) {
+  .home-page .shell-top { align-items: center; }
+  .home-brand { display: flex; align-items: center; gap: 10px; color: #f3f2f7 !important; font-size: 17px; font-weight: 700; }
+  .home-brand svg { width: 26px; height: 26px; stroke: #c4b5ed; stroke-width: 2.7; }
+  /* The monitor from edge to edge, the sky goes on above it for the words; the buttons are under the picture. */
+  .home-hero { --scene: min(204vw, 1240px); --hero-h: calc(var(--scene) * .367 + 338px); margin-inline: -16px; padding: 74px 16px 0; background: linear-gradient(to top, var(--gs-ground) 126px, #27213f 126px); }
+  .home-page .home-hero h1 { font-size: clamp(30px, 8.6vw, 40px); }
+  .home-hero-head p { font-size: 16px; }
+  .winter-scene { bottom: 126px; } .home-hero .winter-picture { mask-image: linear-gradient(transparent, #000 14%); }
+  .home-screen { bottom: calc(126px + var(--scene) * .088); }
+  .home-row .row-head h2 { font-size: 20px; white-space: nowrap; }
+  .home-hero-foot { width: 100%; gap: 28px; } .home-hero-actions { flex-direction: column; gap: 10px; width: 100%; }
+  :root .home-hero-actions .catalog-button { min-height: 50px; box-shadow: none; }
+  .home-tiles { display: grid; }
 }
 
-/* Phones (2026-10-19): the cards' buttons ran past the card's edge and the grid's caption broke on the small
-   picture — the buttons go under the picture and the text, two equal halves; no caption there. */
-@media (max-width: 700px) {
-  .home-cards.is-two .home-card-media { grid-row:1 / 3; }
-  .home-cards.is-two .home-card-actions, .is-look-2 .home-cards.is-two .home-card-actions { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
-  .home-cards.is-two .home-card-action, .home-cards.is-two .home-card-more { min-width:0; padding:0 10px; overflow:hidden; text-overflow:ellipsis; }
-  .home-thumb-caption { display:none; }
-  .home-cards.is-two .home-thumb.is-grid, .is-look-2 .home-cards.is-two .home-thumb.is-grid { aspect-ratio:16 / 9; }
+/* With the banner (its size is promised: up to 720 × 300, by the height of the window, seen without scrolling) the words,
+   the buttons and the banner are a column at the left, the monitor stands at the right. The picture always goes
+   past the panel's right edge; its left part melts into the sky under the words. */
+.home-hero.has-spot { --spot-h: min(300px, (100svh - 258px) * .3525); --spot-w: min(var(--spot-h) * 2.4, var(--hero-w) * .5); --rest: calc(var(--hero-w) - var(--spot-w));
+  --scene: min(var(--rest) / .47 - 221px, max(1500px, var(--rest) + 300px)); --hero-h: calc(var(--scene) / 2); --mid: calc(var(--spot-w) + 32px + (var(--rest) - 32px) / 2);
+  display: grid; grid-template: 1fr auto auto 1fr / var(--spot-w) minmax(0, 1fr); min-height: max(var(--hero-h), var(--spot-h) + 370px); padding: 48px 32px 20px; }
+.has-spot::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #27213f calc(var(--spot-w) * .8), #27213f00 calc(var(--spot-w) + 80px)); pointer-events: none; }
+.has-spot .winter-picture { mask-image: none; }
+.has-spot .winter-scene { left: calc(var(--mid) - var(--scene) / 2); bottom: 0; } .has-spot .home-screen { left: var(--mid); }
+.has-spot .home-hero-head { grid-area: 2 / 1; text-align: left; } .has-spot .home-hero-head p { max-width: 420px; text-wrap: pretty; }
+.has-spot .home-hero-actions { margin: 22px 0 26px; }
+.has-spot .gs-spot.is-landing { grid-area: 3 / 1; z-index: 2; width: 100%; margin: 0; }
+.has-spot .home-hero-foot { position: absolute; bottom: calc(var(--scene) * .045); left: var(--mid); max-width: calc(var(--rest) - 64px); translate: -50% 0; }
+/* No room for two columns: the same things under each other, the monitor last. */
+@media (max-width: 1180px) {
+  .home-hero.has-spot.has-spot { --spot-w: min(var(--spot-h) * 2.4, var(--hero-w) - 48px); --scene: max(1100px, var(--hero-w)); --hero-h: calc(var(--scene) / 2);
+    display: flex; flex-direction: column; justify-content: flex-start; min-height: calc(var(--scene) * .365 + var(--spot-w) / 2.4 + 324px); padding: 64px 24px 20px; }
+  .has-spot::after { content: none; }
+  .has-spot .winter-scene, .has-spot .home-screen { left: 50%; } .has-spot .winter-scene { translate: -50% 0; }
+  .has-spot .home-hero-head { text-align: center; } .has-spot .home-hero-head p { max-width: none; } .has-spot .home-hero-actions { justify-content: center; margin: 18px 0; }
+  .has-spot .gs-spot.is-landing { width: var(--spot-w); }
+  .has-spot .home-hero-foot { left: 50%; width: max-content; max-width: calc(100% - 48px); }
 }
+@media (max-width: 760px) {
+  .home-hero.has-spot.has-spot { --spot-w: calc(100vw - 32px); --scene: min(204vw, 1240px); min-height: calc(var(--scene) * .367 + var(--spot-w) / 2.4 + 346px); padding: 74px 16px 0; background: linear-gradient(to top, var(--gs-ground) 24px, #27213f 24px); }
+  .has-spot .winter-scene { bottom: 24px; } .has-spot .home-screen { bottom: calc(24px + var(--scene) * .088); }
+  .has-spot .home-hero-actions { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0; } :root .has-spot .home-hero-actions .catalog-button { min-width: 0; padding-inline: 8px; }
+  .has-spot .home-hero-foot { bottom: 34px; width: calc(100% - 32px); max-width: none; }
+}
+/* The first visit: which of the two layouts it is comes with the answer about the banner, a moment later. */
+.home-hero.is-waiting > * { opacity: 0; animation: home-late .3s 1.5s forwards; } @keyframes home-late { to { opacity: 1; } }

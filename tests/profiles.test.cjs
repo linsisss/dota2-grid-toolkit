@@ -84,11 +84,15 @@ test('avatars: the pattern, a picture of one’s own cut square to 256 px WebP, 
   const pattern = profiles.avatar(user.profile);
   assert.equal(pattern.type, 'image/svg+xml'); assert.match(String(pattern.body), /^<svg[^>]+viewBox="0 0 96 96"/);
   assert.equal(String(profiles.avatar(user.profile).body), String(pattern.body), 'the same pattern each time');
+  // The server's own pictures (server/link-preview.mjs) draw it too: until 2026-12-26 it came out black there.
+  { const { createCanvas, loadImage } = await import('@napi-rs/canvas'), context = createCanvas(96, 96).getContext('2d');
+    context.drawImage(await loadImage(Buffer.from(pattern.body)), 0, 0, 96, 96); assert.ok(Math.max(...context.getImageData(4, 4, 1, 1).data.slice(0, 3)) > 60); }
   const own = await profiles.setAvatar('401', 'custom', await png(400, 300));
-  assert.equal(own.avatarMode, 'custom'); assert.match(own.avatar, /\?v=[0-9a-f]{12}$/);
+  assert.equal(own.avatarMode, 'custom'); assert.match(own.avatar, /\?v=[0-9a-f]{12}&large$/, 'the profile’s own page has the large one'); assert.match(profiles.creator('401').avatar, /\?v=[0-9a-f]{12}$/);
   const picture = profiles.avatar(user.profile);
   assert.equal(picture.type, 'image/webp');
   const image = await loadImage(Buffer.from(picture.body)); assert.equal(image.width, 256); assert.equal(image.height, 256);
+  const large = await loadImage(Buffer.from(profiles.avatar(user.profile, true).body)); assert.equal(large.width, 512); assert.equal(large.height, 512);
   await assert.rejects(profiles.setAvatar('401', 'custom', new TextEncoder().encode('not a picture')), (e) => e.status === 415);
   await assert.rejects(profiles.setAvatar('401', 'custom', null), (e) => e.status === 400);
   await assert.rejects(profiles.setAvatar('401', 'telegram'), (e) => e.status === 409, 'no photo was taken at sign-in');
@@ -160,8 +164,9 @@ test('over HTTP: one’s own profile and its settings, the public page with work
   assert.equal(page.body.nickname, 'Квортеро'); assert.equal(page.body.bio, 'Сетки и фоны'); assert.equal(page.body.telegram, '@user_601');
   assert.equal(page.body.mine, false);
   assert.deepEqual(page.body.stats, { grids: 1, backgrounds: 0, guides: 0, likes: 1, downloads: 0 });
-  assert.equal(page.body.grids[0].id, work.id); assert.equal(page.body.grids[0].liked, true); assert.equal(page.body.grids[0].grid, undefined, 'no grids in the list');
-  assert.deepEqual(page.body.backgrounds, []); assert.deepEqual(page.body.guides, []);
+  assert.equal(page.body.works.total, 1); assert.equal(page.body.works.items.length, 1);
+  const [{ kind, item }] = page.body.works.items;
+  assert.equal(kind, 'grids'); assert.equal(item.id, work.id); assert.equal(item.liked, true); assert.equal(item.likes, 1); assert.equal(item.grid, undefined, 'no grids in the list');
   assert.equal((await author(`/profiles/${mine.key}`)).body.mine, true);
   assert.equal((await guest('/profiles/xxxxxxxxxxxx')).status, 404);
   // «Понравилось»: what one liked, newest first, only for oneself; hidden or deleted works drop out.
@@ -188,6 +193,24 @@ test('over HTTP: one’s own profile and its settings, the public page with work
   assert.deepEqual((await admin(`/admin/profiles/${mine.key}/badges`, 'POST', { badge: 'developer', on: true })).body.badges, ['developer', 'sponsor'], 'twice is once');
   assert.deepEqual((await guest(`/profiles/${mine.key}`)).body.badges, ['developer', 'sponsor']);
   assert.deepEqual((await admin(`/admin/profiles/${mine.key}/badges`, 'POST', { badge: 'sponsor', on: false })).body.badges, ['developer']);
+  // Their owner puts them in another order: the profile and the nickname on the cards follow it.
+  await admin(`/admin/profiles/${mine.key}/badges`, 'POST', { badge: 'idea', on: true });
+  assert.deepEqual((await guest(`/profiles/${mine.key}`)).body.badges, ['developer', 'idea']);
+  assert.equal((await author('/profile', 'PATCH', { badges: ['idea', 'developer'] })).status, 200);
+  assert.deepEqual((await guest(`/profiles/${mine.key}`)).body.badges, ['idea', 'developer']);
+  assert.deepEqual((await guest(`/works/${work.id}`)).body.creator.badges, ['idea', 'developer']);
+  for (const bad of ['idea', ['idea', 'idea'], ['nope'], [5], null]) assert.equal((await author('/profile', 'PATCH', { badges: bad })).status, 400);
+  // One hidden by its owner is nowhere; only they and the admins are told that it is there.
+  assert.equal((await author('/profile', 'PATCH', { hiddenBadges: ['idea'] })).status, 200);
+  const seenBy = async (who) => { const { badges, hiddenBadges } = (await who(`/profiles/${mine.key}`)).body; return [badges, hiddenBadges]; };
+  assert.deepEqual(await seenBy(author), [['developer'], ['idea']]); assert.deepEqual(await seenBy(admin), [['developer'], ['idea']]); assert.deepEqual(await seenBy(fan), [['developer'], undefined]);
+  assert.deepEqual((await fan(`/works/${work.id}`)).body.creator.badges, ['developer']);
+  for (const bad of ['idea', ['idea', 'idea'], ['nope'], null]) assert.equal((await author('/profile', 'PATCH', { hiddenBadges: bad })).status, 400);
+  assert.equal((await author('/profile', 'PATCH', { hiddenBadges: [] })).status, 200);
+  assert.deepEqual(await seenBy(fan), [['idea', 'developer'], undefined], 'back in its place');
+  await author('/profile', 'PATCH', { badges: ['sponsor', 'idea'] });
+  assert.deepEqual((await guest(`/profiles/${mine.key}`)).body.badges, ['idea', 'developer'], 'one they do not have is not shown');
+  await admin(`/admin/profiles/${mine.key}/badges`, 'POST', { badge: 'idea', on: false });
   // The badges show by the name on the author's cards too.
   assert.deepEqual((await guest(`/works/${work.id}`)).body.creator.badges, ['developer']);
   // Following from the profile: the bot will write about the creator's next new grid.
@@ -201,9 +224,20 @@ test('over HTTP: one’s own profile and its settings, the public page with work
   const next = store.save({ title: 'Третья', author: '', tags: ['Аниме'], grid: grid(50) }, identity(1), null, null, null, '601');
   store.moderate(next.id, { action: 'approve', revision: next.revision });
   assert.equal(store.get('SELECT count(*) n FROM notifications WHERE account=? AND work=?', '602', next.id).n, 1);
+  // «Подписки»: the author with the last works, and the newest works of everyone followed.
+  const follows = (await fan('/profile/follows')).body;
+  assert.deepEqual(follows.items.map((item) => [item.key, item.cover, item.works.map((row) => [row.kind, row.id, row.title])]), [[mine.key, null, [['grids', next.id, 'Третья'], ['grids', work.id, 'Сетка']]]]);
+  assert.deepEqual(follows.latest.map((item) => [item.kind, item.id, item.liked, item.grid]), [['grids', next.id, false, undefined], ['grids', work.id, true, undefined]]);
+  // Beside a grid on its page: the author's others and other authors' ones with the same tags, no 18+.
+  const adult = store.save({ title: 'Взрослая', author: '', tags: ['Аниме', '18+'], grid: grid(90) }, identity(1), null, null, null, '601');
+  store.moderate(adult.id, { action: 'approve', revision: adult.revision });
+  const around = (await guest(`/works/${work.id}/around`)).body;
+  assert.deepEqual(around.own.map((item) => item.id), [next.id]); assert.equal(around.total, 3);
+  assert.ok(around.similar.every((item) => item.creator?.key !== mine.key && item.grid === undefined));
+  assert.equal((await guest('/works/00000000-0000-4000-8000-000000000000/around')).status, 404);
   assert.equal((await fan(`/profiles/${mine.key}/subscribe`, 'PUT', { subscribed: false })).body.subscribed, false);
   const journal = (await admin('/admin/journal')).body.items.filter((item) => item.kind === 'profile');
-  assert.deepEqual(journal.map((item) => item.label), ['Значок снят: Поддержавший', 'Значок выдан: Разработчик', 'Значок выдан: Поддержавший'], 'the repeated one is not recorded');
+  assert.deepEqual(journal.map((item) => item.label), ['Значок снят: Автор идей', 'Значок выдан: Автор идей', 'Значок снят: Поддержавший', 'Значок выдан: Разработчик', 'Значок выдан: Поддержавший'], 'the repeated one is not recorded');
   assert.equal(journal[0].title, 'Квортеро'); assert.equal(journal[0].link, `workshop?creator=${mine.key}`);
   // Downloads: one a visitor a day, the author's own not counted; the profile adds them up.
   assert.equal((await fan(`/works/${work.id}/downloaded`, 'POST', {})).body.downloads, 1);
@@ -227,20 +261,16 @@ test('badges: the given ones in order, then only the highest like badge reached'
   assert.deepEqual(profileBadges(['idea'], 1200), ['idea', 'likes500']);
 });
 
-test('badge medals: each badge its own medal, ids of its own, numbers as paths; the rare ones first', async () => {
-  const { BADGES, badgesByWeight } = await import('../scripts/profile-badges.mjs');
-  const { BADGE_MEDALS, badgeMarkInner, badgeMarkSVG } = await import('../scripts/badge-marks.mjs');
-  assert.deepEqual([...BADGE_MEDALS].sort(), BADGES.map((badge) => badge.id).sort());
-  const drawn = new Set();
-  for (const badge of BADGES) {
-    const inner = badgeMarkInner(badge, 'x1');
-    drawn.add(inner);
-    // Every gradient it uses is defined in it, under this drawing's own ids; no text, no outside fonts.
-    for (const [, id] of inner.matchAll(/url\(#([^)]+)\)/g)) assert.ok(inner.includes(`id="${id}"`), `${badge.id}: ${id}`);
-    assert.ok(!/url\(#(?!x1-)/.test(inner) && !/<text/.test(inner), badge.id);
-    assert.match(badgeMarkSVG(badge, 40), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="40" height="40" viewBox="0 0 32 32"/);
-  }
-  assert.equal(drawn.size, BADGES.length, 'no two alike');
+test('badges are words in their own colours; the rare ones first until their owner orders them; what is still ahead', async () => {
+  const { BADGES, BADGES_BY_NAME, badgesAhead, badgesByWeight, orderBadges } = await import('../scripts/profile-badges.mjs');
+  assert.ok(BADGES.every((badge) => badge.word.length <= 7 && /^#[0-9a-f]{6}$/.test(badge.colour)));
+  for (const field of ['word', 'colour']) assert.equal(new Set(BADGES.map((badge) => badge[field])).size, BADGES.length, 'no two alike');
+  assert.equal(BADGES_BY_NAME, 2);
+  const mine = ['developer', 'moderator', 'bughunter', 'likes500'];
+  assert.deepEqual(orderBadges(mine), ['developer', 'likes500', 'moderator', 'bughunter']);
+  assert.deepEqual(orderBadges(mine, 'bughunter likes100 idea'), ['bughunter', 'likes500', 'developer', 'moderator'], '500 likes stand where 100 did, new ones at the end');
+  assert.deepEqual(badgesAhead({ likes: 37, streak: 7 }).map(({ badge, now, goal }) => [badge.id, now, goal]), [['likes100', 37, 100], ['dotadle21', 7, 21]]);
+  assert.deepEqual(badgesAhead({ likes: 900, streak: 30 }), []);
   // Rare first, otherwise as given (the server gives them in the list's order); strangers dropped.
   assert.deepEqual(badgesByWeight(['developer', 'moderator', 'bughunter', 'likes500', 'nope']).map((badge) => badge.id), ['developer', 'likes500', 'moderator', 'bughunter']);
 });
@@ -364,4 +394,34 @@ test('before sending: the published grids and backgrounds a new one looks like, 
   assert.equal(bg.length, 1); assert.equal(bg[0].id, id); assert.equal(bg[0].title, 'Волны');
   assert.equal((await other('/backgrounds/similar', new Uint8Array(10), true)).status, 400);
   assert.ok(BACKGROUND_FRAMES >= 2);
+});
+
+test('all the works of a creator come in parts, ordered over all of them', async (t) => {
+  const [{ CatalogStore }, , , { createCatalogAPI }] = await modules;
+  const store = new CatalogStore(':memory:', 'test-profile-works');
+  const config = { development: true, origin: 'http://127.0.0.1:4173', salt: 'test-profile-works', admins: new Set(), database: ':memory:' };
+  const { server, accounts } = createCatalogAPI(config, { store }); await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => { await new Promise((resolve) => server.close(resolve)); store.close(); });
+  for (const id of ['701', '702']) { const r = accounts.begin(`ip-${id}`, `browser-${id}`); accounts.candidate(r.id, from(id)); accounts.approve(r.id, Number(id), true); accounts.finish(r.id, r.verifier, id); }
+  const key = store.profiles.creator('701').key, ids = [];
+  // An account sends ten a day: these become its own afterwards.
+  const hidden = store.save({ title: 'На проверке', author: '', tags: ['Аниме'], grid: grid(900) }, identity(99), null, null, null, '701');
+  for (let i = 0; i < 30; i++) {
+    const work = store.save({ title: `Сетка ${i}`, author: '', tags: ['Аниме'], grid: grid(10 + i * 7) }, identity(i + 1));
+    store.moderate(work.id, { action: 'approve', revision: work.revision }); store.run('UPDATE works SET created=? WHERE id=?', 1000 + i, work.id); ids.push(work.id);
+  }
+  store.run('UPDATE works SET account=?', '701');
+  // The oldest one is the most liked, the next one the most downloaded.
+  store.like(ids[0], '702', true);
+  store.run('INSERT OR IGNORE INTO downloads(kind,item,who,day) VALUES(?,?,?,?)', 'work', ids[1], 'a:702', 1);
+  const get = async (query = '') => { const response = await fetch(`http://127.0.0.1:${server.address().port}/api/catalog/profiles/${key}${query}`); return { status: response.status, body: await response.json() }; };
+  const newest = [...ids].reverse(), listed = (part) => part.body.items.map(({ item }) => item.id);
+  const page = (await get()).body.works;
+  assert.equal(page.total, 30); assert.deepEqual(page.items.map(({ item }) => item.id), newest.slice(0, 24));
+  assert.deepEqual(listed(await get('/works?offset=24')), newest.slice(24)); assert.deepEqual(listed(await get('/works?offset=30')), []);
+  assert.deepEqual(listed(await get('/works?kind=grids&sort=likes')).slice(0, 3), [ids[0], ids[29], ids[28]], 'the most liked first, then the new ones');
+  assert.equal(listed(await get('/works?sort=downloads'))[0], ids[1]);
+  assert.deepEqual((await get('/works?kind=guides&sort=likes')).body, { total: 0, items: [] }); assert.deepEqual((await get('/works?kind=backgrounds&sort=downloads')).body, { total: 0, items: [] });
+  assert.ok(!newest.includes(hidden.id) && !listed(await get('/works?offset=24')).includes(hidden.id), 'what waits for a check is not there');
+  for (const bad of ['?kind=x', '?sort=x', '?offset=-1', '?offset=1e3']) assert.equal((await get(`/works${bad}`)).status, 400, bad);
 });

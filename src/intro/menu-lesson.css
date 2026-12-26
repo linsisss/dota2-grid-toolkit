@@ -1,0 +1,24 @@
+/* The lesson of «Оформление Dota» (src/intro/MenuLesson.jsx), in the screen's 1920 × 1080. */
+.intro:has(.ml) { --intro-ratio: 1.7778; }
+.ml-main, .ml-match, .ml-tile { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; border-radius: 10px; transition: transform .8s cubic-bezier(.45, .05, .2, 1), opacity .5s; }
+.ml .ml-screen.custom-screen, .ml .ml-match > .custom-screen { width: 1920px; height: 1080px; border-radius: 0; box-shadow: none; pointer-events: none; }
+.ml-screen > img.ml-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s; } .ml-screen > img.ml-cover.is-on { opacity: 1; }
+.ml-dim { position: absolute; inset: 0; background: #000a; }
+.ml-widget { position: absolute; left: 0; top: 0; z-index: 3; transform-origin: 0 0; opacity: 0; transition: transform .8s cubic-bezier(.45, .05, .2, 1), opacity .25s; } .ml-widget.is-in { opacity: 1; }
+.ml-shelf { position: absolute; left: 40px; top: 90px; z-index: 5; display: grid; gap: 22px; width: 400px; padding: 26px; box-sizing: border-box; border-radius: 26px; background: #17171cf2; box-shadow: 0 0 0 2px #2c2c36, 0 40px 90px #000c; opacity: 0; transform: translateX(-480px); transition: transform .7s cubic-bezier(.3, 1, .4, 1), opacity .3s; }
+.ml-shelf.is-on { opacity: 1; transform: none; }
+.ml-shelf span { display: block; height: 196px; border-radius: 14px; background: #2b2b34; overflow: hidden; box-shadow: 0 0 0 0 #c4b5ed; transition: box-shadow .25s; } .ml-shelf span.is-picked { box-shadow: 0 0 0 7px #c4b5ed; }
+.ml-shelf img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ml-shelf.is-tools span { display: flex; align-items: center; gap: 26px; height: 188px; padding: 0 34px; color: #dcdae4; font: 600 34px/1 var(--gs-font, Onest, sans-serif); transition: opacity .3s; } .ml-shelf.is-tools span.is-taken { opacity: .4; }
+.ml-match { z-index: 2; animation: intro-in .6s; } .ml-match:not(.is-full) { transform: translate(980px, 550px) scale(.469); }
+.ml-cursors { position: absolute; left: 50%; top: 340px; z-index: 6; display: flex; gap: 40px; translate: -50% 0; }
+.ml-cursors span { display: grid; place-items: center; width: 210px; height: 210px; border-radius: 30px; background: #17171ce6; box-shadow: 0 0 0 2px #2c2c36, 0 30px 60px #000a; opacity: 0; transform: translateY(50px); transition: opacity .4s, transform .5s cubic-bezier(.3, 1.2, .5, 1); } .ml-cursors span.is-in { opacity: 1; transform: none; } .ml-cursors img { width: 120px; height: 120px; object-fit: contain; }
+.is-screens .ml-main { transform: translate(40px, 20px) scale(.469); }
+.ml-tile { animation: intro-in .6s; } .ml-tile.is-grid { transform: translate(980px, 20px) scale(.469); } .ml-tile.is-loading { transform: translate(40px, 550px) scale(.469); }
+.ml-label { position: absolute; z-index: 7; padding: 12px 24px; border-radius: 12px; background: #17171ce6; color: #f3f2f7; font: 600 30px/1 var(--gs-font, Onest, sans-serif); translate: 0 -30px; animation: intro-in .5s .4s backwards; }
+.is-build .ml-main { transform: translate(70px, 260px) scale(.52); box-shadow: 0 0 0 4px #2c2c36, 0 60px 120px #000; }
+.ml-build { position: absolute; right: 80px; top: 170px; display: grid; gap: 24px; width: 700px; opacity: 0; transform: translateX(120px); transition: transform .7s cubic-bezier(.3, 1, .4, 1), opacity .3s; } .ml-build.is-on { opacity: 1; transform: none; }
+.ml-build span { display: flex; align-items: center; gap: 30px; height: 130px; padding: 0 40px; border-radius: 22px; background: #212128; color: #f3f2f7; font: 600 38px/1 var(--gs-font, Onest, sans-serif); } .ml-build span b { flex: 1; font-weight: 600; }
+.ml-build span svg:last-child { color: #7fd1a0; opacity: 0; scale: .4; transition: opacity .2s, scale .35s cubic-bezier(.3, 1.5, .5, 1); } .ml-build span.is-in svg:last-child { opacity: 1; scale: 1; }
+.ml-build > i { height: 12px; margin-top: 26px; border-radius: 6px; background: linear-gradient(#c4b5ed, #c4b5ed) 0 0 / 0% 100% no-repeat #2b2b34; transition: background-size .9s cubic-bezier(.45, .05, .2, 1); } .ml-build > i.is-full { background-size: 100% 100%; }
+.ml-build strong { justify-self: start; padding: 26px 40px; border-radius: 20px; background: #2f6b4a; color: #f3f2f7; font: 600 38px/1 var(--gs-font, Onest, sans-serif); opacity: 0; transition: opacity .4s; } .ml-build strong.is-in { opacity: 1; }

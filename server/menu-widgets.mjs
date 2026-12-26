@@ -60,6 +60,7 @@ export class MenuWidgets {
     const media = designMedia(design), raw = JSON.stringify(design), hash = createHash('sha256').update(raw).digest('hex');
     return store.tx(() => {
       if (store.paused()) fail(503, 'Приём временно приостановлен. Мастерская доступна.');
+      store.allowed(user.id);
       let bytes = 0;
       for (const key of media) {
         const row = store.get('SELECT size FROM widget_media WHERE hash=?', key);
@@ -145,13 +146,18 @@ export class MenuWidgets {
       const set = (status, why = '') => store.run('UPDATE menu_widgets SET status=?,reason=?,updated=? WHERE id=?', status, why, store.now(), id);
       if (action === 'approve') { need('pending'); set('approved'); }
       else if (action === 'reject') { need('pending'); if (!reason) fail(400, 'Укажи причину отказа.'); set('rejected', reason); }
+      else if (action === 'recheck') {
+        need('rejected');
+        if (store.get("SELECT id FROM menu_widgets WHERE hash=? AND status IN ('pending','approved') AND id<>?", row.hash, id)) fail(409, 'Такой же виджет уже есть или ждёт проверки.');
+        set('pending');
+      }
       else if (action === 'hide') { need('approved'); set('hidden', reason); }
       else if (action === 'restore') {
         need('hidden', 'rejected');
         if (store.get("SELECT id FROM menu_widgets WHERE hash=? AND status IN ('pending','approved') AND id<>?", row.hash, id)) fail(409, 'Такой же виджет уже есть или ждёт проверки.');
         set('approved');
       } else fail(400, 'Неизвестное действие.');
-      store.audit(`widget:${id}`, action, actor);
+      store.audit(`widget:${id}`, action, actor, reason);
       return { id, status: store.get('SELECT status FROM menu_widgets WHERE id=?', id).status };
     });
   }

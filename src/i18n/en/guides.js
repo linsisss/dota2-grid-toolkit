@@ -1,6 +1,13 @@
 // English for «Гайды» (src/guides/): 'Русский текст': 'English text' (scripts/i18n.mjs, docs/i18n.md).
 // The guides themselves are not translated: they are users' texts.
 export default {
+  // The list and a guide in the look of 2026-12-25.
+  'Другие гайды автора': 'More guides by the author',
+  'Скачать файл': 'Download the file',
+  'Жалоба': 'Report',
+  'Меняет файлы игры': 'Changes the game files',
+  'Гайд меняет файлы игры.': 'This guide changes the game files.',
+  'Разделы гайдов': 'Guide sections',
   // The list (GuidesApp.jsx)
   'Гайды — GridStudio': 'Guides — GridStudio',
   'Общие': 'General',
@@ -14,11 +21,11 @@ export default {
   'Лайки': 'Likes',
   'Скрыт модератором': 'Hidden by a moderator',
   'Скрыт модератором: {reason}': 'Hidden by a moderator: {reason}',
-  'Опубликован · изменения на проверке': 'Published · changes under review',
+  'Опубликован, изменения на проверке': 'Published · changes under review',
   'На проверке': 'Under review',
   'Не прошёл проверку': 'Didn’t pass review',
   'Не прошёл проверку: {reason}': 'Didn’t pass review: {reason}',
-  'Опубликован · есть неотправленные правки': 'Published · unsent changes',
+  'Опубликован, есть неотправленные правки': 'Published · unsent changes',
   'Черновик': 'Draft',
   'Опубликован': 'Published',
   'Черновики, гайды на проверке и опубликованные.': 'Drafts, guides under review and published ones.',
@@ -30,7 +37,7 @@ export default {
   'Новые': 'New',
   'Популярные': 'Popular',
   'Поиск гайдов': 'Search guides',
-  'Название или текст': 'Title or text',
+  'Найти гайд': 'Find a guide',
   'Войди, чтобы увидеть свои гайды': 'Sign in to see your guides',
   'Гайды привязаны к аккаунту: так их можно писать и править с любого устройства.': 'Guides are tied to your account, so you can write and edit them from any device.',
   'Загружаем гайды…': 'Loading guides…',
@@ -42,7 +49,6 @@ export default {
   'Попробуй другой запрос.': 'Try another search.',
   'Показать ещё': 'Show more',
   'Войти': 'Sign in',
-
   // A guide (GuidePage.jsx, GuideContent.jsx)
   'Пожаловаться на комментарий': 'Report the comment',
   'Пожаловаться на гайд': 'Report the guide',
@@ -79,7 +85,6 @@ export default {
   'Открыть на YouTube': 'Open on YouTube',
   'Вложение недоступно.': 'Attachment unavailable.',
   'Скачать': 'Download',
-
   // Comments (GuideComments.jsx)
   'Комментарии': 'Comments',
   'Комментарий': 'Comment',
@@ -101,7 +106,6 @@ export default {
   'Отправляем…': 'Sending…',
   'Комментировать можно после входа.': 'Sign in to comment.',
   'Войди, чтобы комментировать.': 'Sign in to comment.',
-
   // The editor (GuideEditor.jsx)
   'Загружаем {name}…': 'Uploading {name}…',
   'Подпись к картинке (необязательно)': 'Picture caption (optional)',
@@ -140,12 +144,10 @@ export default {
   'Файл пустой.': 'The file is empty.',
   'Не удалось загрузить файл.': 'Couldn’t upload the file.',
   'Не удалось загрузить файл. Проверь подключение.': 'Couldn’t upload the file. Check your connection.',
-
   // Writing (GuideWrite.jsx)
   'Правка гайда': 'Editing a guide',
   'Новый гайд': 'New guide',
   'Загружаем…': 'Loading…',
-  'Открываем редактор…': 'Opening the editor…',
   'Дождись, пока загрузятся файлы.': 'Wait for the files to upload.',
   'Назови гайд: от 3 символов.': 'Give the guide a title: 3 characters or more.',
   'Черновик не сохранился. Попробуй ещё раз.': 'The draft didn’t save. Try again.',
@@ -199,5 +201,8 @@ export default {
   'Пометку увидят читатели. После сохранения черновика убрать её сможет только модератор.': 'Readers will see the mark. Once the draft is saved, only a moderator can remove it.',
   'Автор гайда': 'The guide’s author',
   // The page’s title, as people search for it (2026-12-24).
-  'Гайды по оформлению Dota 2 — GridStudio': 'Dota 2 customization guides — GridStudio'
+  'Гайды по оформлению Dota 2 — GridStudio': 'Dota 2 customization guides — GridStudio',
+  'Чего не хватает?': 'What is missing?',
+  'Пока нет гайдов в разделах {names}. Знаешь, как сделать, напиши первый.': 'There are no guides in {names} yet. If you know how it is done, write the first one.',
+  'Пока нет гайдов в разделе {names}. Знаешь, как сделать, напиши первый.': 'There are no guides in {names} yet. If you know how it is done, write the first one.',
 };

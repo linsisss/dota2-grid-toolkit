@@ -19,6 +19,12 @@ export function rememberWorkspace(position, session) {
     else target?.removeItem(SESSION_KEY);
   } catch { /* Restricted browser storage must not block opening or leaving a file. */ }
 }
+// Whether this address leads into a file rather than to the list: known before the files are read.
+export function workspaceRemembered(url = new URL(globalThis.location.href), session) {
+  if (url.searchParams.has('files')) return false;
+  if (url.searchParams.get('new') === '1') return true;
+  try { return !!(session ?? globalThis.sessionStorage)?.getItem(SESSION_KEY); } catch { return false; }
+}
 export async function resumeWorkspace(registry, user, session) {
   let position;
   try { position = JSON.parse((session ?? globalThis.sessionStorage)?.getItem(SESSION_KEY) || 'null'); }

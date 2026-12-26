@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { existsSync, mkdtempSync, rmSync } = require('node:fs');
+const { readFileSync, existsSync, mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -69,6 +69,8 @@ test('shared backgrounds: captcha, ffprobe-checked upload, moderation, gallery, 
   assert.equal(list.total, 1); assert.deepEqual([list.items[0].title, list.items[0].aspect, list.items[0].tags], ['Лес', '16:9', ['Космос', 'Природа']]);
   assert.ok(list.items[0].seconds > 1.5 && list.items[0].seconds < 2.5);
   assert.deepEqual((({ title, aspect }) => ({ title, aspect }))((await call(`/backgrounds/${id}`)).body), { title: 'Лес', aspect: '16:9' });
+  assert.deepEqual((await call(`/backgrounds/${id}/around`)).body, { own: [], similar: [], total: 0 }, 'its page: a guest\'s only background has nothing beside it');
+  assert.equal((await call('/backgrounds/999/around')).status, 404);
   const full = await call(`/backgrounds/${id}/video.webm`);
   assert.equal(full.status, 200); assert.equal(full.body.length, video.length); assert.match(full.headers.get('cache-control'), /immutable/);
   const part = await call(`/backgrounds/${id}/video.webm`, 'GET', null, { Range: 'bytes=10-99' });
@@ -195,6 +197,17 @@ test('background likes, the popular order and reports, moderated in Telegram and
   assert.deepEqual(await order('popular'), [['Старый', 2, true], ['Новый', 0, false]], 'most liked first');
   assert.deepEqual((await call(`/backgrounds/${older}/like`, 'PUT', { liked: false })).body, { likes: 1, liked: false });
   as(null); assert.deepEqual((await call(`/backgrounds/${older}`)).body.liked, false);
+  // The background behind one's own profile (2026-12-26): saved, seen by everyone, taken off.
+  assert.equal((await call('/profile', 'PATCH', { cover: older })).status, 401);
+  as(alice); const own = (await call('/profile', 'PATCH', { cover: older })).body;
+  assert.equal(own.cover.id, older);
+  assert.equal((await call('/profile', 'PATCH', { cover: pending })).status, 404, 'only an approved one');
+  assert.equal((await call('/profile', 'PATCH', { bio: 'Привет' })).body.cover, undefined, 'other settings leave it alone');
+  assert.deepEqual((await call('/profile', 'PATCH', { coverFrame: { id: older, x: 30, y: 10, zoom: 1.4 } })).body.cover.frame, { x: 30, y: 10, zoom: 1.4 });
+  assert.equal((await call('/profile', 'PATCH', { coverFrame: { id: older, x: 30, y: 10, zoom: 40 } })).status, 400);
+  as(null); assert.equal((await call(`/profiles/${own.key}`)).body.cover.title, 'Старый');
+  as(alice); assert.equal((await call('/profile', 'PATCH', { cover: 0 })).body.cover, null);
+  as(null);
 
   // Reports: signed-in only (2026-10-07), one open report per browser, then the Telegram topic and the admin tab.
   assert.equal((await call(`/backgrounds/${newer}/report`, 'POST', { reason: 'Чужое видео' })).status, 401, 'a guest cannot report');
@@ -229,7 +242,7 @@ test('«Мои публикации» of backgrounds, the author seeing their pe
   await call('/backgrounds');  // creates the table
   const add = (title, status, account, reason = '') => Number(store.run("INSERT INTO backgrounds(title,author,tags,aspect,seconds,bytes,hash,status,reason,account,browser,ip,created,updated) VALUES(?,'','[]','16:9',10,1,?,?,?,?,'b','i',1,1)", title, title, status, reason, account).lastInsertRowid);
   const mine = add('Мой на проверке', 'pending', '3001'), refused = add('Мой отклонённый', 'rejected', '3001', 'Не фон'), other = add('Чужой', 'pending', '3002');
-  const { writeFileSync } = require('node:fs'); writeFileSync(join(media, `${mine}.jpg`), 'poster');
+  const { readFileSync, writeFileSync } = require('node:fs'); writeFileSync(join(media, `${mine}.jpg`), 'poster');
 
   assert.equal((await call('/backgrounds/mine')).status, 401, 'needs Telegram');
   signIn(3001);
@@ -250,4 +263,44 @@ test('the workshop\'s screen filter knows the builder\'s screens and this device
   assert.deepEqual(BACKGROUND_SCREENS, Object.keys(MENU_SIZES));
   assert.deepEqual([[1920, 1080], [1366, 768], [2560, 1600], [1440, 900], [3440, 1440], [2560, 1080], [1024, 768], [1080, 1920], [1280, 1024], [0, 0]].map(([w, h]) => deviceScreen(w, h)),
     ['16:9', '16:9', '16:10', '16:10', '21:9', '21:9', '4:3', '16:9', '', '']);
+});
+
+// 2026-12-26: a workshop background behind a profile's head (docs/accounts-workspaces.md).
+test('the background behind a profile: chosen, one’s own by default, none, and gone with the background', { skip: !hasFFmpeg && 'ffmpeg is not installed' }, async t => {
+  const [{ CatalogStore }, { CatalogBackgrounds }, { createCanvas, loadImage }, { Accounts }] = await Promise.all([import('../server/catalog-store.mjs'), import('../server/catalog-backgrounds.mjs'), import('@napi-rs/canvas'), import('../server/accounts.mjs')]);
+  const dir = mkdtempSync(join(tmpdir(), 'gridstudio-backgrounds-')), store = new CatalogStore(':memory:', 'test-cover'); new Accounts(store);
+  const gallery = new CatalogBackgrounds(store, { dir }), poster = new Uint8Array(await createCanvas(320, 180).encode('jpeg', 80));
+  t.after(async () => { await gallery.previews; store.close(); rmSync(dir, { recursive: true, force: true }); });
+  const send = async (title, tags, account, color) => { const { id } = await gallery.submit({ title, author: '', tags, aspect: '16:9' }, poster, webm('1920x1080', 1, color), { browser: account, ip: `ip-${account}` }, account); gallery.moderate(id, { action: 'approve' }); return id; };
+  const cover = (account) => gallery.profileCover(store.profiles.ensure(account)), set = (account, value) => store.profiles.update(account, { cover: value });
+  assert.equal(cover('author'), null, 'a plain strip: nothing chosen, no works');
+  const adult = await send('Взрослый', ['18+'], 'author', '0x802050');
+  assert.equal(cover('author'), null, 'an 18+ background never stands there');
+  const own = await send('Свой', [], 'author', '0x205080'), theirs = await send('Чужой', ['Природа'], 'other', '0x208050');
+  assert.equal(cover('author').id, own, 'one’s own by default');
+  assert.equal(cover('reader'), null);
+  for (const [value, status] of [[adult, 409], [9999, 404], [-1, 400], ['1', 400], [null, 400], [1.5, 400]]) assert.throws(() => set('author', value), (e) => e.status === status, String(value));
+  set('author', theirs);
+  const shown = cover('author');
+  assert.equal(shown.id, theirs); assert.equal(shown.title, 'Чужой'); assert.equal(shown.creator, store.profiles.ensure('other').key, 'its author is named');
+  // It moves at once: the uploaded video itself, with its first frame at the full size before it.
+  assert.equal(shown.video, 'video.webm');
+  assert.equal(await gallery.cover(theirs), true); await gallery.previews;
+  const ready = cover('author'); assert.match(ready.still, /^cover\.jpg\?v=/); assert.equal(ready.video, 'video.webm', 'a light one needs no copy');
+  // How it is placed: kept for this background only.
+  assert.deepEqual(ready.frame, { x: 50, y: 22, zoom: 1 });
+  const place = (value) => store.profiles.update('author', { coverFrame: value });
+  place({ id: theirs, x: 12.345, y: 100, zoom: 1.5 }); assert.deepEqual(cover('author').frame, { x: 12.35, y: 100, zoom: 1.5 });
+  for (const bad of [null, { id: theirs, x: -1, y: 0, zoom: 1 }, { id: theirs, x: 0, y: 101, zoom: 1 }, { id: theirs, x: 0, y: 0, zoom: 9 }, { id: theirs, x: '5', y: 0, zoom: 1 }, { id: 0, x: 5, y: 5, zoom: 1 }]) assert.throws(() => place(bad), (e) => e.status === 400);
+  set('author', own); assert.deepEqual(cover('author').frame, { x: 50, y: 22, zoom: 1 }, 'another background starts anew'); set('author', theirs);
+  // One over 6 MB gets a lighter copy, played when it is there.
+  store.run('UPDATE backgrounds SET bytes=? WHERE id=?', 9_000_000, theirs); const { writeFileSync, statSync } = require('node:fs');
+  writeFileSync(gallery.file(theirs, 'video'), Buffer.concat([readFileSync(gallery.file(theirs, 'video')), Buffer.alloc(6_100_000 - statSync(gallery.file(theirs, 'video')).size)]));
+  assert.equal(cover('author').video, 'video.webm', 'until then the heavy one'); await gallery.makeCover(theirs);
+  assert.match(cover('author').video, /^cover\.webm\?v=/); assert.ok(statSync(gallery.file(theirs, 'cover')).size < 6_000_000);
+  const still = await loadImage(readFileSync(gallery.file(theirs, 'still'))); assert.equal(still.width, 1920);
+  assert.equal(gallery.media(theirs, 'cover').public, true);
+  gallery.moderate(theirs, { action: 'hide', reason: 'Проверка' });
+  assert.equal(cover('author'), null, 'a hidden background leaves the profile');
+  set('author', 0); assert.equal(cover('author'), null, 'taken off: not even one’s own');
 });

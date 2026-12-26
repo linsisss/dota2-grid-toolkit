@@ -82,7 +82,7 @@ function TextArtDialog({ editor, canvas, close }) {
       <header className="art-dialog-heading">
         <span className="win-icon" aria-hidden="true"><Icon name="font"/></span>
         <div><h2 id="textArtTitle">{t('Текст в ASCII')}</h2><span>{t('Надпись из символов и точек — как её покажет Dota')}</span></div>
-        <button className="icon-button" aria-label={t('Закрыть')} onClick={close}>×</button>
+        <button className="icon-button" aria-label={t('Закрыть')} onClick={close}><Icon name="close"/></button>
       </header>
       <div className="text-art-body">
         <textarea className="text-art-input" rows={2} maxLength={TEXT_ART_LIMITS.text} value={text} autoFocus placeholder={t('Напиши текст, например: GG WP')} aria-label={t('Текст')} onChange={(e) => setText(e.target.value)}/>
@@ -111,7 +111,7 @@ function TextArtDialog({ editor, canvas, close }) {
       </div>
       <footer className="art-dialog-footer">
         <div>
-          {art ? <span>{t('{w} × {h} px · {categories} в Dota', { w: Math.round(art.w), h: Math.round(art.h), categories: tn(categories, ['категория', 'категории', 'категорий'], ['category', 'categories']) })}</span> : <span>{t('Кириллицу пишут точечные стили, «Пиксели», Banner и Graceful.')}</span>}
+          {art ? <span>{t('{w} × {h} px, {categories} в Dota', { w: Math.round(art.w), h: Math.round(art.h), categories: tn(categories, ['категория', 'категории', 'категорий'], ['category', 'categories']) })}</span> : <span>{t('Кириллицу пишут точечные стили, «Пиксели», Banner и Graceful.')}</span>}
           {art && (art.w > canvas.w || art.h > canvas.h) && <p className="canvas-size-note">{t('Надпись больше холста. После вставки можно увеличить холст или уменьшить надпись.')}</p>}
         </div>
         <button className="button secondary" onClick={close}>{t('Отмена')}</button>

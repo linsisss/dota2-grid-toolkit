@@ -10,7 +10,7 @@ export function AdminEditButton({ item, onSaved, compact = false }) {
   const auth = useAccount(), [open, setOpen] = useState(false);
   if (!auth.admin) return null;
   return <>
-    <button type="button" className={compact ? 'catalog-icon catalog-admin-edit' : 'catalog-button'} aria-label={`Изменить название, автора и теги «${item.title}»`}
+    <button type="button" className={compact ? 'catalog-icon catalog-admin-edit' : 'catalog-button'} aria-label={!compact ? undefined : `Изменить название, автора и теги «${item.title}»`}
       data-tooltip="Изменить название, автора и теги" onClick={() => setOpen(true)}><Icon name="edit"/>{!compact && 'Изменить данные'}</button>
     {open && <Modal title="Изменить данные сетки" icon="edit" onClose={() => setOpen(false)}><MetaForm item={item} onSaved={value => { onSaved(value); setOpen(false); }}/></Modal>}
   </>;

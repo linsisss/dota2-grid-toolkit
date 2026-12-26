@@ -290,184 +290,45 @@
   height: min(900px, 94dvh);
   max-height: 94dvh;
   padding: 0;
-  border: 1px solid #43505e;
-  border-radius: 16px;
-  background: #181f26;
-  color: #e5eaf0;
-  box-shadow: 0 28px 100px #000b;
   overflow: hidden;
 }
-.drawing-dialog[open] {
-  display: flex;
-  flex-direction: column;
-  animation: drawing-enter 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.drawing-dialog::backdrop {
-  background: #03080dcc;
-  backdrop-filter: blur(8px);
-}
-.drawing-heading {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 18px 24px;
-  border-bottom: 1px solid #35404b;
-}
-.drawing-heading h2 {
-  margin: 4px 0 0;
-  font-size: 22px;
-  letter-spacing: -0.5px;
-}
-.drawing-heading .picker-close {
-  position: static;
-  flex-shrink: 0;
-}
-.drawing-history {
-  margin-left: auto;
-  display: flex;
-  gap: 6px;
-}
-.drawing-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  flex: 1;
-  min-height: 0;
-}
-.drawing-workspace {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  background: #0e151b;
-}
-.drawing-toolbar {
-  display: flex;
-  gap: 3px;
-  padding: 10px 12px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid #283440;
-}
-.drawing-toolbar button {
-  width: 36px;
-  height: 34px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 6px;
-  color: #adbcc9;
-  font-size: 21px;
-  cursor: pointer;
-  transition:
-    background 140ms,
-    color 140ms,
-    transform 140ms;
-}
-.drawing-toolbar button:hover {
-  background: #2b3540;
-  color: #fff;
-  transform: translateY(-1px);
-}
-.drawing-toolbar button.active {
-  background: #493b33;
-  color: #f6bd95;
-  border-color: #79513e;
-}
-.drawing-viewport {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 12px;
-}
-.drawing-viewport canvas {
-  flex-shrink: 0;
-  background: #141b22;
-  outline: 1px solid #354552;
-  touch-action: none;
-}
-.drawing-canvas-frame {
-  position: relative;
-  flex-shrink: 0;
-  line-height: 0;
-}
-.drawing-viewport canvas.drawing-eraser-ring {
-  position: absolute;
-  inset: 0;
-  background: none;
-  outline: none;
-  pointer-events: none;
-}
-.drawing-viewport canvas:focus-visible {
-  outline: 1px solid #b08a6d;
-}
-.drawing-status {
-  padding: 12px 18px;
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  color: #b6c6d7;
-  font-size: 12px;
-  border-top: 1px solid #283440;
-}
-.drawing-status strong {
-  color: #f2ede8;
-}
-.drawing-shortcuts {
-  color: #a0b2c5;
-  font-size: 11px;
-  margin: 0;
-  padding: 0 18px 12px;
-}
-.drawing-settings {
-  padding: 18px;
-  border-left: 1px solid #35404b;
-  overflow-y: auto;
-  min-height: 0;
-  color: #d7e0e8;
-}
-.drawing-settings .field-label {
-  margin-top: 16px;
-}
-.drawing-settings > .field-label:first-child {
-  margin-top: 0;
-}
-.drawing-settings .hint {
-  color: #b0c0d0;
-  line-height: 1.5;
-}
-.draft-symbols {
-  max-height: 116px;
-  overflow: auto;
-  margin-top: 8px;
-}
-.draft-symbols button {
-  color: #d8e3ed;
-}
-.drawing-footer {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 16px 24px;
-  border-top: 1px solid #35404b;
-}
-.drawing-footer > .drawing-error {
-  margin-right: auto;
-}
-.drawing-error {
-  color: #ffb3a1;
-  font-size: 12px;
-}
-@keyframes drawing-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
+.drawing-dialog[open] { display: flex; flex-direction: column; }
+.drawing-heading { display: flex; align-items: center; gap: 12px; }
+.drawing-heading h2 { margin: 0; }
+.drawing-heading .picker-close { position: static; flex-shrink: 0; }
+.drawing-history { display: flex; gap: 6px; margin-left: auto; }
+.drawing-history .button { display: inline-flex; align-items: center; gap: 8px; }
+/* The tools stand in two columns beside the canvas, as in the editor itself; the settings on the right. */
+.drawing-body { display: grid; grid-template-columns: minmax(0, 1fr) 328px; flex: 1; min-height: 0; }
+.drawing-workspace { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; min-width: 0; min-height: 0; padding: 0 0 8px 16px; }
+.drawing-workspace > :not(.drawing-toolbar) { grid-column: 2; }
+.drawing-workspace > .category-warning { grid-row: 1; } .drawing-workspace > .recent-symbols { grid-row: 2; } .drawing-workspace > .drawing-viewport { grid-row: 3; } .drawing-workspace > .drawing-status { grid-row: 4; } .drawing-workspace > .canvas-warning { grid-row: 5; } .drawing-workspace > .drawing-shortcuts { grid-row: 6; }
+.drawing-toolbar { grid-row: 1 / -1; display: grid; grid-template-columns: repeat(2, 40px); align-content: start; gap: 4px; padding: 4px 8px 8px 0; overflow-y: auto; scrollbar-width: none; }
+.drawing-toolbar button { display: grid; place-items: center; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: #c9c7d4; cursor: pointer; transition: background-color .15s, color .15s; }
+.drawing-toolbar button:hover { background: #26262e; color: #f3f2f7; }
+.drawing-toolbar button.active, .drawing-toolbar button.active:hover { background: #c4b5ed !important; color: #1c1728 !important; }
+.drawing-toolbar button:disabled { opacity: .35; cursor: default; }
+.drawing-viewport { display: flex; min-height: 0; align-items: center; justify-content: center; overflow: hidden; margin: 4px 8px; padding: 12px; border-radius: 10px; background: #131317; }
+.drawing-viewport canvas { flex-shrink: 0; border-radius: 4px; background: #1c1c22; touch-action: none; }
+.drawing-canvas-frame { position: relative; flex-shrink: 0; line-height: 0; }
+.drawing-viewport canvas.drawing-eraser-ring { position: absolute; inset: 0; background: none; outline: none; pointer-events: none; }
+:root[data-keys] .drawing-viewport canvas:focus-visible { outline: 1px solid #c4b5ed; }
+.drawing-status { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; padding: 8px 12px 0; color: #c9c7d4; font-size: 14px; }
+.drawing-status strong { color: #f3f2f7; }
+.drawing-shortcuts { margin: 0; padding: 4px 12px 0; color: #a3a1b0; font-size: 13px; }
+.drawing-settings { min-height: 0; padding: 4px 24px 16px 12px; overflow-y: auto; color: #c9c7d4; }
+.drawing-settings .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 8px; padding: 0; color: #f3f2f7; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.drawing-settings > .section-heading:first-child { margin-top: 2px; } .drawing-settings .section-heading label { font: inherit; color: inherit; }
+.drawing-settings .field-label, .drawing-settings .range-label { margin: 16px 0 8px; color: #c9c7d4; font-size: 14px; font-weight: 500; }
+.drawing-settings .range-label output { color: #f3f2f7; font-size: 14px; font-variant-numeric: tabular-nums; }
+.drawing-settings input[type='search'], .drawing-settings #draftCategory { margin-top: 8px; }
+.drawing-settings .check-row { min-height: 34px; margin: 0; font-size: 14px; } .drawing-mirrors { display: grid; }
+.drawing-settings .field-pair > label { font-size: 14px; }
+.drawing-settings .hint { color: #a3a1b0; line-height: 1.5; }
+.draft-symbols { gap: 4px; max-height: 198px; margin-top: 6px; overflow: auto; scrollbar-gutter: stable; } .draft-symbols button { height: 34px; border: 0; border-radius: 6px; background: #26262e; font-size: 17px; } .draft-symbols button:hover { background: #32323d; } .drawing-settings .draft-symbols button.active, .drawing-settings .draft-symbols button.active:hover { background: #c4b5ed !important; color: #1c1728 !important; }
+.drawing-footer { display: flex; align-items: center; gap: 10px; }
+.drawing-footer > .drawing-error { margin-right: auto; }
+.drawing-error { color: #ffb1b8; font-size: 14px; }
 @keyframes notice-enter {
   from {
     opacity: 0;
@@ -476,84 +337,20 @@
     opacity: 1;
   }
 }
+@media (max-width: 900px) {
+  .drawing-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(280px, 1.15fr) minmax(140px, 1fr); }
+  .drawing-workspace { display: flex; flex-direction: column; padding: 0; }
+  .drawing-workspace > .drawing-viewport { flex: 1; }
+  .drawing-toolbar { display: flex; flex: none; gap: 4px; padding: 0 12px 8px; overflow: auto hidden; }
+  .drawing-toolbar button { flex: none; width: 42px; height: 42px; }
+  .drawing-settings { padding: 8px 16px 16px; }
+}
 @media (max-width: 760px) {
-  .drawing-dialog {
-    width: 98vw;
-    max-width: 98vw;
-    height: 97dvh;
-    max-height: 97dvh;
-  }
-  .drawing-heading {
-    padding: 12px;
-    gap: 8px;
-  }
-  .drawing-heading h2 {
-    font-size: 18px;
-  }
-  .drawing-history .button {
-    font-size: 11px;
-    padding: 5px;
-  }
-  .drawing-body {
-    grid-template-columns: minmax(0, 1fr) 200px;
-  }
-  .drawing-settings {
-    padding: 12px;
-  }
-  .drawing-toolbar {
-    gap: 1px;
-    padding: 5px;
-  }
-  .drawing-toolbar button {
-    width: 28px;
-    height: 29px;
-  }
-  .drawing-status {
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    padding: 8px;
-  }
-  .drawing-shortcuts {
-    padding: 0 8px 8px;
-  }
-  .drawing-footer {
-    padding: 10px;
-  }
-  .picker-results-heading {
-    flex-wrap: wrap;
-  }
+  .drawing-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; }
+  .drawing-history .button { width: 40px; height: 40px; padding: 0; justify-content: center; } .drawing-history .button span { display: none; }
+  .drawing-shortcuts { display: none; }
+  .picker-results-heading { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .drawing-dialog[open],
-  .canvas-warning {
-    animation: none;
-  }
-  .drawing-toolbar button {
-    transition: none;
-  }
-}
-@media (max-width: 560px) {
-  .drawing-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(280px, 1.15fr) minmax(140px, 1fr);
-  }
-  .drawing-settings {
-    border-left: 0;
-    border-top: 1px solid #35404b;
-  }
-  .drawing-history {
-    gap: 3px;
-  }
-  .drawing-heading .eyebrow {
-    font-size: 9px;
-  }
-  .drawing-heading h2 {
-    font-size: 16px;
-  }
-  .drawing-status {
-    font-size: 10px;
-  }
-  .drawing-shortcuts {
-    font-size: 10px;
-  }
+  .canvas-warning { animation: none; }
 }

@@ -71,22 +71,17 @@ export function FileNameNote() {
   </div>;
 }
 
-// How the grid gets into Dota, chosen as in the editor's download window (scripts/app.mjs openExport;
-// asked for on 2026-10-02 — the guide with the command on top of the steps was too big): the file
-// with the video and the steps (always first), or a PowerShell command (Windows) that puts the grid
-// into the folder of the account signed in to Steam (server/grid-installs.mjs, scripts/installer.mjs).
-// The command is made only once it is chosen: the grid is kept on the site for it, for a week.
+// How the grid gets into Dota: a PowerShell command (Windows, first there since the redesign of 2026-12-25) that
+// puts the grid into the folder of the account signed in to Steam (server/grid-installs.mjs, scripts/installer.mjs),
+// or the file with the video and the steps. The command keeps the grid on the site for a week; a download is
+// counted when it is copied.
 const openedInEditor = (item) => track('workshop.download', { kind: 'grid', way: 'editor', id: item.id });
 const WINDOWS = /win/i.test(globalThis.navigator?.userAgentData?.platform || globalThis.navigator?.platform || '');
 
 function Methods({ method, onChange }) {
-  const card = (value, icon, title, text, disabled = false) => <label className="choice-card">
-    <input type="radio" name="installMethod" value={value} checked={method === value} disabled={disabled} onChange={() => onChange(value)}/>
-    <span className="choice-icon"><Icon name={icon}/></span><span><strong>{title}</strong><small>{text}</small></span></label>;
-  return <fieldset className="choice-cards install-methods"><legend>{t('Как поставить в Dota')}</legend>
-    {card('file', 'files', t('Файлом вручную'), t('hero_grid_config.json и инструкция с видео'))}
-    {card('command', 'terminal', t('Командой PowerShell'), WINDOWS ? t('Одна команда сама положит сетку в папку твоего аккаунта Steam') : t('Только для Windows'), !WINDOWS)}
-  </fieldset>;
+  const tab = (value, title, note = '', disabled = false) => <button type="button" aria-pressed={method === value} disabled={disabled} title={note || undefined} onClick={() => onChange(value)}>{title}</button>;
+  return <div className="catalog-tabs install-methods" role="group" aria-label={t('Как поставить в Dota')}>
+    {tab('command', t('Командой PowerShell'), WINDOWS ? '' : t('Только для Windows'), !WINDOWS)}{tab('file', t('Файлом'))}</div>;
 }
 
 function CommandSteps({ item, command }) {
@@ -95,29 +90,22 @@ function CommandSteps({ item, command }) {
     try { await navigator.clipboard.writeText(text); setStatus({ text: done }); return true; }
     catch { setStatus({ text: t('Не удалось скопировать. Выдели команду и скопируй вручную.'), error: true }); return false; }
   };
-  const ready = command?.text, keys = { key: <kbd>Win</kbd>, enter: <kbd>Enter</kbd>, paste: <kbd>Ctrl + V</kbd> };
-  return <><ol className="catalog-install is-command">
-    <li><strong>{t('Скопируй команду.')}</strong>
-      <code className="catalog-install-command" data-state={command?.error ? 'error' : ready ? 'ready' : 'busy'}>{command?.error || ready || t('Готовим команду…')}</code>
-      <div className="catalog-install-copy"><button className="catalog-button primary" disabled={!ready} onClick={() => copy(ready, t('Команда скопирована: вставь её в PowerShell')).then((ok) => { if (ok) track('workshop.command-copy', { kind: 'grid', pack: packOf(ready) }); })}>
-        <Icon name="copy"/>{t('Скопировать команду')}</button>
-        {status && <span className="catalog-muted" role={status.error ? 'alert' : 'status'} data-state={status.error ? 'error' : 'ready'}>{status.text}</span>}</div></li>
-    <li><strong>{t('Открой PowerShell.')}</strong> {rich(t('Нажми {key}, набери PowerShell и нажми {enter}.'), keys)}</li>
-    <li><strong>{t('Вставь команду и нажми Enter.')}</strong> {rich(t('Правым кликом или {paste}. Команда сама найдёт папку аккаунта, открытого сейчас в Steam, попросит закрыть Dota 2 и заменит сетки, а прежние сохранит копией.'), keys)}</li>
-    <li>{rich(t('{start}, открой «Герои» и выбери сетку в списке «Сортировка» внизу слева.'), { start: <strong>{t('Запусти Dota 2')}</strong> })}</li>
-  </ol>
-  <div className="catalog-install-notes">
-    <p>{t('Команда работает 7 дней: сетка хранится на сайте только для неё.')} {rich(t('Хочешь оставить свои сетки? {open} — она добавится к твоему файлу, и ты скачаешь всё одним JSON.'), { open: <a href={`${EDITOR_PATH}?catalog=${item.id}`} onClick={() => openedInEditor(item)}>{t('Открой эту сетку в редакторе')}</a> })}</p>
-    <p>{t('Вернуть прежние сетки:')} <code className="catalog-install-command is-small">{gridRestoreCommand()}</code>
-      <button type="button" className="catalog-icon" aria-label={t('Скопировать команду возврата')} onClick={() => copy(gridRestoreCommand(), t('Команда возврата скопирована'))}><Icon name="copy"/></button></p>
-  </div></>;
+  const ready = command?.text;
+  return <><ol className="catalog-install is-command"><li>{t('Закрой Dota 2')}</li><li>{t('Скопируй команду, открой PowerShell, вставь и нажми Enter')}</li><li>{t('В Dota открой «Герои» и выбери сетку в «Сортировке»')}</li></ol>
+    <code className="catalog-install-command" data-state={command?.error ? 'error' : ready ? 'ready' : 'busy'}>{command?.error || ready || t('Готовим команду…')}</code>
+    <div className="catalog-install-copy"><button className="catalog-button primary" disabled={!ready} onClick={() => copy(ready, t('Команда скопирована: вставь её в PowerShell')).then((ok) => { if (ok) { countDownload('work', item.id); track('workshop.download', { kind: 'grid', way: 'command', id: item.id }); track('workshop.command-copy', { kind: 'grid', pack: packOf(ready) }); } })}><Icon name="copy"/>{t('Скопировать команду')}</button>
+      {status && <span className="catalog-muted" role={status.error ? 'alert' : 'status'} data-state={status.error ? 'error' : 'ready'}>{status.text}</span>}</div>
+    <div className="catalog-install-notes"><p>{t('Прежние сетки сохранятся копией. Команда работает 7 дней.')}</p>
+      <p>{rich(t('Хочешь оставить свои сетки? {open} — она добавится к твоему файлу, и ты скачаешь всё одним JSON.'), { open: <a href={`${EDITOR_PATH}?catalog=${item.id}`} onClick={() => openedInEditor(item)}>{t('Открой эту сетку в редакторе')}</a> })}</p>
+      <p>{t('Вернуть прежние сетки:')} <code className="catalog-install-command is-small">{gridRestoreCommand()}</code>
+        <button type="button" className="catalog-icon" aria-label={t('Скопировать команду возврата')} onClick={() => copy(gridRestoreCommand(), t('Команда возврата скопирована'))}><Icon name="copy"/></button></p></div></>;
 }
 
 function FileSteps({ item }) {
   const file = <code>hero_grid_config.json</code>;
-  return <><div className="catalog-install-video"><VideoGuide/></div><ol className="catalog-install">
+  return <>{item && <div className="catalog-install-get"><button className="catalog-button primary" onClick={() => { downloadGrid(item.grid); countDownload('work', item.id); track('workshop.download', { kind: 'grid', way: 'file', id: item.id }); }}><Icon name="download"/>{t('Скачать файл')}</button></div>}
+    <div className="catalog-install-video"><VideoGuide/></div><ol className="catalog-install">
     <li><strong>{t('Скачай сетку.')}</strong> {rich(t('Браузер сохранит файл {file} в «Загрузки».'), { file })}
-      {item && <button className="catalog-button primary" onClick={() => { downloadGrid(item.grid); countDownload('work', item.id); track('workshop.download', { kind: 'grid', way: 'file', id: item.id }); }}><Icon name="download"/>{t('Скачать грид')}</button>}
       <FileNameNote/></li>
     <li><strong>{t('Закрой Dota 2.')}</strong> {rich(t('Если в папке ниже уже есть {file}, сохрани его копию: новый файл заменит все твои сетки.'), { file })}
       <p className="catalog-muted">{rich(t('Хочешь оставить свои сетки? {open} — она добавится к твоему файлу, и ты скачаешь всё одним JSON.'), { open: item ? <a href={`${EDITOR_PATH}?catalog=${item.id}`} onClick={() => openedInEditor(item)}>{t('Открой эту сетку в редакторе')}</a> : t('Открой сетку в редакторе') })}</p></li>
@@ -130,13 +118,13 @@ function FileSteps({ item }) {
 
 // Without a grid (the workshop's header) only the steps by hand.
 export function InstallGuide({ item }) {
-  const [method, setMethod] = useState('file'), [command, setCommand] = useState(null), asked = useRef(false);
+  const [method, setMethod] = useState(() => (item && WINDOWS && !BY_HAND ? 'command' : 'file')), [command, setCommand] = useState(null), asked = useRef(false);
   // Asked once, on the first choice of the command (again after a failure); switching back and forth keeps it.
   useEffect(() => {
     if (method !== 'command' || asked.current || !item) return;
     asked.current = true;
     setCommand(null);
-    gridInstallCommand(item.grid).then(text => { setCommand({ text }); countDownload('work', item.id); track('workshop.download', { kind: 'grid', way: 'command', id: item.id }); }, error => { asked.current = false; setCommand({ error: error.message }); });
+    gridInstallCommand(item.grid).then(text => { setCommand({ text }); }, error => { asked.current = false; setCommand({ error: error.message }); });
   }, [method]);
   const system = BY_HAND && <p className="catalog-install-system">{t('У тебя {system}: команда PowerShell работает только в Windows, поэтому ставь файлом — путь к папке ниже уже для {system}.', { system: SYSTEM_NAMES[SYSTEM] })}</p>;
   if (!item) return <>{system}<FileSteps/></>;
@@ -144,8 +132,10 @@ export function InstallGuide({ item }) {
     {method === 'command' ? <CommandSteps item={item} command={command}/> : <FileSteps item={item}/>}</div>;
 }
 
-export function InstallButton({ item, className = 'catalog-button' }) {
-  const [open, setOpen] = useState(false);
-  return <><button type="button" className={className} onClick={() => { setOpen(true); track('workshop.install-help', { kind: 'grid' }); }}>{t('Как установить')}</button>
-    {open && <Modal title={t('Как установить сетку')} icon="book" size="md" onClose={() => setOpen(false)}><InstallGuide item={item}/></Modal>}</>;
+// «Как установить» in the workshop's header, and a grid's «Скачать сетку» (`item`): both open the window, nothing
+// is downloaded before the way is chosen there (asked for on 2026-12-26).
+export function InstallButton({ item, className = 'catalog-button', icon = '' }) {
+  const [open, setOpen] = useState(false), title = item ? t('Скачать сетку') : t('Как установить сетку');
+  return <><button type="button" className={className} onClick={() => { setOpen(true); if (!item) track('workshop.install-help', { kind: 'grid' }); }}>{icon && <Icon name={icon}/>}{item ? title : t('Как установить')}</button>
+    {open && <Modal title={title} icon="book" size="md" onClose={() => setOpen(false)}><InstallGuide item={item}/></Modal>}</>;
 }

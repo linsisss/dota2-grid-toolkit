@@ -29,16 +29,15 @@ export function Author({ author, children, crown = '' }) {
 
 // «! Используется модификация файлов игры» (asked for on 2026-10-02): the guide changes the game's files
 // (fonts, menu backgrounds, mods). The author can put it, only a moderator can take it off
-// (server/guides.mjs). On the guide's page under the title; on a card (`compact`) a short chip on the cover,
-// opposite the section. A click explains what it means.
+// (server/guides.mjs). On the guide's page in the side column; on a card (`compact`) a short line. A click explains what it means.
 export function ModdingTag({ compact = false }) {
   const [open, setOpen] = useState(false);
   const full = t('Используется модификация файлов игры');
   return <>
     {compact ? <button type="button" className="guide-modding-chip" aria-haspopup="dialog" aria-label={`${full}. ${t('Что это значит?')}`} title={`${full}. ${t('Что это значит?')}`} onClick={() => setOpen(true)}>
-      <Icon name="alert" size={14}/>{t('Модификация файлов')}</button>
+      <Icon name="alert" size={16}/>{t('Меняет файлы игры')}</button>
       : <button type="button" className="guide-modding" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <b aria-hidden="true">!</b><span>{full} <span className="guide-modding-more">{t('Что это значит?')}</span></span></button>}
+        <Icon name="alert" size={18}/><span>{t('Гайд меняет файлы игры.')} <span className="guide-modding-more">{t('Что это значит?')}</span></span></button>}
     {open && <ModdingInfo onClose={() => setOpen(false)}/>}
   </>;
 }
@@ -61,32 +60,39 @@ function ModdingInfo({ onClose }) {
   </Modal>;
 }
 
-export function GuideCard({ item, mine = false }) {
+// `lead`: the first of the list, across the whole row.
+export function GuideCard({ item, mine = false, lead = false }) {
   const href = mine && item.status !== 'approved' && item.status !== 'hidden' ? `${GUIDES_PATH}?write=${item.id}` : guideLink(item.id);
   const state = mine ? guideState(item) : null;
-  return <article className="guide-card">
-    <div className="guide-card-top">
-      <a className="guide-card-cover" href={href} tabIndex={-1} aria-hidden="true">
-        {item.cover ? <img src={item.cover.url} alt="" loading="lazy" decoding="async"/> : <span className="guide-card-blank"><Icon name="guides" size={34}/></span>}
-        <span className="guide-chip">{section(item.category)}</span>
-      </a>
-      {item.modding && <ModdingTag compact/>}
-    </div>
+  return <article className={`guide-card${lead ? ' is-lead' : ''}`}>
+    <a className="guide-card-cover" href={href} tabIndex={-1} aria-hidden="true">
+      {item.cover ? <img src={item.cover.url} alt="" loading={lead ? 'eager' : 'lazy'} decoding="async"/> : <span className="guide-card-blank"><Icon name="guideBook" size={34}/></span>}
+    </a>
     <div className="guide-card-body">
+      <Author author={item.author}>{item.published && <small>{day(item.published)}</small>}</Author>
       <a href={href}><h2>{item.title || t('Без названия')}</h2></a>
       {item.excerpt && <p>{item.excerpt}</p>}
       {state && <p className={`guide-state is-${state.tone}`}><Icon name={state.icon} size={14}/>{state.text}</p>}
-      <div className="guide-card-meta"><Author author={item.author}>{item.published && <small>{day(item.published)}</small>}</Author>
-        <span className="guide-counts"><span title={t('Лайки')}><Icon name="heart" size={15}/>{item.likes}</span><span title={t('Комментарии')}><Icon name="comment" size={15}/>{item.comments}</span></span></div>
+      <div className="guide-card-meta"><span title={t('Лайки')}><Icon name="heart" size={16}/>{item.likes}</span>
+        <a href={`${href}#guideComments`} aria-label={t('Комментарии: {count}', { count: item.comments || 0 })} title={t('Комментарии: {count}', { count: item.comments || 0 })}><Icon name="comment" size={16}/>{item.comments || 0}</a>
+        {item.modding && <ModdingTag compact/>}</div>
     </div>
   </article>;
+}
+// A guide among the other works on its author's profile (src/catalog/CreatorProfile.jsx): the cover, the title, the likes.
+export function GuideTile({ item }) {
+  const href = guideLink(item.id);
+  return <article className="catalog-card work-card is-guide"><a className="guide-tile-art" href={href} tabIndex={-1} aria-hidden="true">{item.cover ? <img src={item.cover.url} alt="" loading="lazy" decoding="async"/> : <Icon name="guideBook" size={40}/>}<span>{t('Гайд')}</span></a>
+    <div className="work-card-body is-bare"><a className="work-card-title" href={href} title={item.excerpt || item.title}><h2>{item.title}</h2></a>
+      <span className="work-card-counts">{item.comments > 0 && <a className="catalog-downloads" href={`${href}#guideComments`} aria-label={t('Комментарии: {count}', { count: item.comments })}><Icon name="comment" size={16}/>{item.comments}</a>}
+        <span className="catalog-downloads" title={t('Лайки')}><Icon name="heart" size={16}/>{item.likes}</span></span></div></article>;
 }
 // What the author sees on their own guide: published, waiting, turned down (why), a draft.
 export function guideState(item) {
   const draft = item.draft;
   if (item.status === 'hidden') return { tone: 'bad', icon: 'eyeOff', text: item.reason ? t('Скрыт модератором: {reason}', { reason: item.reason }) : t('Скрыт модератором') };
-  if (draft?.status === 'pending') return { tone: 'wait', icon: 'clock', text: item.status === 'approved' ? t('Опубликован · изменения на проверке') : t('На проверке') };
+  if (draft?.status === 'pending') return { tone: 'wait', icon: 'clock', text: item.status === 'approved' ? t('Опубликован, изменения на проверке') : t('На проверке') };
   if (draft?.status === 'rejected') return { tone: 'bad', icon: 'alert', text: draft.reason ? t('Не прошёл проверку: {reason}', { reason: draft.reason }) : t('Не прошёл проверку') };
-  if (draft?.status === 'draft') return { tone: 'draft', icon: 'penLine', text: item.status === 'approved' ? t('Опубликован · есть неотправленные правки') : t('Черновик') };
+  if (draft?.status === 'draft') return { tone: 'draft', icon: 'penLine', text: item.status === 'approved' ? t('Опубликован, есть неотправленные правки') : t('Черновик') };
   return { tone: 'ok', icon: 'check', text: t('Опубликован') };
 }

@@ -73,7 +73,7 @@ export function track(name, props = {}) {
   const clean = validateEvent(name, props);
   if (!clean) { if (import.meta.env?.DEV) console.warn(`analytics: unknown event ${name}`); return; }
   if (eventSpec(name).once) {
-    const s = currentSession(), key = `${name}|${eventSpec(name).key ? clean[eventSpec(name).key] ?? '' : ''}`, kept = read(ONCE_KEY);
+    const s = currentSession(), { once, key: by } = eventSpec(name), key = `${name}|${(Array.isArray(once) ? once : by ? [by] : []).map((prop) => clean[prop] ?? '').join('|')}`, kept = read(ONCE_KEY);
     const list = kept?.id === s.id && Array.isArray(kept.keys) ? kept.keys : [];
     if (list.includes(key)) return;
     write(ONCE_KEY, { id: s.id, keys: [...list, key].slice(-300) });
@@ -103,7 +103,8 @@ function trackErrors() {
   addEventListener('error', (event) => { if (event.message) report(event.message, event.filename, event.lineno, event.colno); });
   addEventListener('unhandledrejection', (event) => {
     const reason = event.reason, stack = String(reason?.stack || ''), place = /(https?:\/\/[^\s)]+):(\d+):(\d+)/.exec(stack);
-    if (reason?.name === 'AbortError') return;
+    // A page change's animation the browser gave up is no error: the page itself has opened.
+    if (reason?.name === 'AbortError' || /ViewTransition|Transition was (?:aborted|skipped)/i.test(String(reason?.message || ''))) return;
     report(`Unhandled: ${reason?.message || String(reason)}`, place?.[1] || '', place?.[2] || 0, place?.[3] || 0);
   });
 }
@@ -158,6 +159,8 @@ export function signupSource() {
 export function countVisit(name) {
   if (!name || !ANALYTICS_PAGE.test(name) || !on()) return;
   const count = () => {
+    // The time spent on the page before belongs to it (src/site/Site.jsx changes pages without a reload).
+    if (started && name !== page) flush();
     page = name;
     if (!started) {
       started = true; context = pageContext(); currentSession();

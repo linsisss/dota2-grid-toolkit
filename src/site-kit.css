@@ -1,132 +1,187 @@
-/* The whole site in the editor's look (asked for on 2026-10-02: «сделай теперь в таком стиле весь
-   сайт»; the editor: styles/editor-*.css, the windows: src/window-kit.css). Glass surfaces with a
-   lilac glow in the corner, icon tiles beside page titles, cards for works and files, a glowing main
-   button and glass ones beside it, deep fields that glow on focus, highlights that glide to the
-   chosen tab (scripts/slide-indicator.mjs autoSlides). Imported by every page (src/main.jsx,
-   src/catalog/main.jsx, src/customize/main.jsx, src/landing/home.jsx and main.jsx); the Studio and
-   the workshop come in later chunks, so every rule starts with :root to win whatever the order.
+/* The site's pages in one look (the redesign of 2026-12-25; before it, the lilac glass of 2026-10-02): flat
+   surfaces one step apart, no outlines and no glow, 44 px controls; lilac only for the main action and what
+   is chosen. The frame around them is src/shell/, the windows src/window-kit.css. Imported by every page; the
+   Studio and the workshop come in later chunks, so every rule starts with :root to win whatever the order.
    Layouts stay the pages' own. Reduced motion keeps the look and drops the motion. */
 
 @import './window-kit.css';
 
-/* Buttons: glass, the main one glowing. */
-:root .catalog-button { border-color: #ffffff14; border-radius: 12px; background: #ffffff0a; transition: background-color .2s, border-color .2s, box-shadow .25s, color .2s; }
-:root .catalog-button:not(:disabled):hover { border-color: #ffffff26; background: #ffffff14; }
-:root .catalog-button.primary { border-color: transparent; background: linear-gradient(180deg, #d4c8f5, #bba9ec); color: #231b35; box-shadow: 0 12px 28px -14px #c4b5edcc, inset 0 1px 0 #ffffff59; }
-:root .catalog-button.primary:not(:disabled):hover { background: linear-gradient(180deg, #ddd3f8, #c6b6f0); box-shadow: 0 16px 34px -14px #c4b5ede6, inset 0 1px 0 #ffffff66; }
-:root .catalog-button.primary:disabled { background: #c4b5ed2e; color: #efeaf599; box-shadow: none; }
-:root .catalog-button.danger:not(:disabled):hover { background: #43303a; border-color: #8a5e68; }
-:root .landing-primary { border-radius: 12px; background: linear-gradient(180deg, #d4c8f5, #bba9ec); box-shadow: 0 14px 30px -14px #c4b5edcc, inset 0 1px 0 #ffffff59; }
-:root .landing-primary:hover { background: linear-gradient(180deg, #ddd3f8, #c6b6f0); box-shadow: 0 18px 38px -14px #c4b5ede6, inset 0 1px 0 #ffffff66; }
-:root .landing-catalog { border-color: #ffffff17; border-radius: 12px; background: #ffffff0a; }
-:root .landing-catalog:hover, :root .landing-catalog[aria-expanded='true'] { border-color: #c4b5ed55; background: #ffffff12; }
-:root .landing-support, :root .stage-caption { border: 1px solid #ffffff12; background: #ffffff08; backdrop-filter: blur(8px); }
-:root .landing-support:hover, :root .stage-caption:hover { border-color: #c4b5ed55; background: #ffffff10; }
+:root :is(.catalog-page, .catalog-dialog) {
+  --cat-ground: #1e1e24; --cat-panel: #26262e; --cat-ink: #f3f2f7; --cat-muted: #a3a1b0; --cat-line: #33333e; --cat-accent: #c4b5ed; --cat-field: #131317;
+  font-family: var(--gs-font, 'Onest', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+}
+:root :is(.catalog-page, .catalog-dialog) :is(h1, h2, h3) { letter-spacing: -.01em; }
+:root .catalog-page h1 { font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+:root .catalog-page h2 { font-weight: 700; }
 
-/* Switches: a deep track and a glass thumb with a lilac edge. */
-:root :is(.workshop-switch, .custom-seg) { border-color: #ffffff14; background: #15121b; box-shadow: inset 0 1px 3px #0006; }
-:root .workshop-switch { border-radius: 13px; }
-:root :is(.workshop-switch-thumb, .custom-seg-thumb) { background: linear-gradient(180deg, #3b3449, #2e2939); box-shadow: inset 0 0 0 1px #c4b5ed45, 0 8px 18px -10px #c4b5ed99; }
-:root .custom-toggle input:checked { background: linear-gradient(180deg, #d4c8f5, #bba9ec); box-shadow: 0 6px 16px -8px #c4b5edcc; }
-:root .custom-toggle input { transition: background-color .2s, box-shadow .2s; }
+/* Buttons. */
+:root .catalog-button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #32323d; color: #f3f2f7; font-size: 15px; font-weight: 600; white-space: nowrap; }
+:root .catalog-button:not(:disabled):hover { background: #3b3b47; }
+:root .catalog-button.primary { background: #c4b5ed; color: #1c1728; box-shadow: none; }
+:root .catalog-button.primary:not(:disabled):hover { background: #d5c9f4; box-shadow: none; }
+:root .catalog-button.primary:disabled { background: #4a4163; color: #c9c7d4; }
+:root .catalog-button.danger { background: #4a2a31; color: #ffc3c7; }
+:root .catalog-button.danger:not(:disabled):hover { background: #5b333b; }
+:root .catalog-button svg { flex: none; }
+/* A button with a picture alone names itself in aria-label. */
+/* CSS cannot see bare text beside an icon: a button with words in it gets no aria-label. */
+:root .catalog-button[aria-label]:has(> svg:only-child) { width: 44px; padding: 0; }
+:root .catalog-icon { width: 40px; height: 40px; border-radius: 8px; color: #c9c7d4; }
+:root .catalog-icon:hover { background: #32323d; color: #f3f2f7; }
 
-/* Tabs, previews' backgrounds and the Studio's menu: the chosen one's glass pill glides to it. */
+/* Switches: a deep track and a lighter thumb. */
+:root :is(.workshop-switch, .custom-seg) { border: 0; background: #131317; box-shadow: none; }
+:root .workshop-switch { border-radius: 10px; }
+:root :is(.workshop-switch-thumb, .custom-seg-thumb) { background: #32323d; box-shadow: none; }
+:root .custom-toggle input:checked { background: #3f8f63; box-shadow: none; }
+:root .custom-toggle input { transition: background-color .2s; }
+
+/* Tabs, previews' backgrounds: the chosen one's background glides to it. */
+:root .catalog-tabs { gap: 4px; }
+:root .catalog-tabs button { min-height: 38px; padding: 0 14px; border-radius: 8px; color: #c9c7d4; font-size: 15px; font-weight: 500; }
+:root .catalog-tabs button:hover { color: #f3f2f7; }
+:root .catalog-tabs button[aria-pressed=true] { background: #32323d; color: #f3f2f7; font-weight: 600; }
+:root .catalog-tabs button::after { display: none; }
 :root :is(.catalog-tabs, .catalog-background-switch, .workspace-sidebar nav)[data-indicator] { position: relative; }
 :root :is(.catalog-tabs, .catalog-background-switch, .workspace-sidebar nav)[data-indicator]::before {
   content: ''; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
-  width: var(--ind-w); height: var(--ind-h); translate: var(--ind-x) var(--ind-y); border-radius: 10px;
-  background: linear-gradient(180deg, #ffffff14, #ffffff08); box-shadow: inset 0 0 0 1px #c4b5ed45, 0 8px 20px -12px #c4b5ed99;
+  width: var(--ind-w); height: var(--ind-h); translate: var(--ind-x) var(--ind-y); border-radius: 8px; background: #32323d;
 }
 :root .catalog-background-switch[data-indicator]::before { border-radius: 6px; }
-:root :is(.catalog-tabs, .catalog-background-switch, .workspace-sidebar nav)[data-indicator='ready']::before { transition: translate .42s cubic-bezier(.3, 1.3, .45, 1), width .3s cubic-bezier(.2, .8, .2, 1), height .3s cubic-bezier(.2, .8, .2, 1); }
+/* On a phone what is chosen looks the same everywhere: the tabs as the tags. */
+@media (max-width: 760px) { :root :is(.catalog-tabs, .workspace-sidebar nav)[data-indicator]::before, :root .catalog-tabs:not([data-indicator]) button[aria-pressed=true] { background: #4a4163; } }
+:root :is(.catalog-tabs, .catalog-background-switch, .workspace-sidebar nav)[data-indicator='ready']::before { transition: translate .38s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1), height .3s cubic-bezier(.2, .8, .2, 1); }
 :root :is(.catalog-tabs, .catalog-background-switch, .workspace-sidebar nav)[data-indicator] > :is(button, a) { position: relative; z-index: 1; }
 :root .catalog-tabs[data-indicator] button[aria-pressed=true], :root .catalog-background-switch[data-indicator] button[aria-pressed=true],
 :root .workspace-sidebar nav[data-indicator] [aria-current=page] { background: transparent; }
-:root .catalog-tabs[data-indicator] button::after { display: none; }
-:root .workspace-sidebar nav [aria-current=page] svg { color: var(--cat-accent, #c4b5ed); }
-:root .workspace-sidebar nav :is(a, button) { border-radius: 10px; transition: background-color .2s, color .2s; }
-:root .workspace-sidebar nav :is(a, button):not([aria-current=page]):hover { background: #ffffff08; }
+:root .workspace-sidebar nav :is(a, button) { border-radius: 8px; transition: background-color .16s, color .16s; }
+:root .catalog-background-switch { padding: 3px; border: 0; border-radius: 8px; background: #17171c; font-size: 13px; }
+:root .catalog-background-switch button { font-size: 13px; }
+:root button.catalog-hide-adult { border: 0; background: #26262e; font-size: 13px; }
 
-/* Tags: glass pills, the chosen ones lit. */
-:root .catalog-tags :is(button, span) { border-color: #ffffff14; background: #ffffff06; transition: background-color .2s, border-color .2s, color .2s, box-shadow .25s; }
-:root .catalog-tags button:hover { border-color: #ffffff2a; background: #ffffff0d; color: #efeaf5; }
-:root .catalog-tags button[aria-pressed=true] { border-color: #c4b5ed80; background: radial-gradient(120% 140% at 0% 0%, #c4b5ed2b, transparent 70%), #c4b5ed12; color: #efeaf5; box-shadow: 0 6px 16px -10px #c4b5edcc; }
+/* Tags. */
+:root .catalog-tags :is(button, span) { min-height: 34px; padding: 6px 12px; border: 0; border-radius: 8px; background: #26262e; color: #c9c7d4; font-size: 14px; transition: background-color .16s, color .16s; }
+:root .catalog-tags button:hover { background: #32323d; color: #f3f2f7; }
+:root .catalog-tags button[aria-pressed=true] { background: #4a4163; color: #f3f2f7; box-shadow: none; }
+:root .catalog-dialog .catalog-tags :is(button, span) { background: var(--win-raise); }
+:root .catalog-dialog .catalog-tags button[aria-pressed=true] { background: #4a4163; }
 
-/* Fields: deep, rounded, a soft glow instead of the ring. */
-:root :is(.catalog-page, .catalog-dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select) {
-  border-color: #ffffff17; border-radius: 12px; background-color: #15121b; transition: border-color .2s, box-shadow .2s, background-color .2s;
+/* Fields: deep, a lilac edge on focus from the keyboard. */
+:root :is(.catalog-page, .catalog-dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), textarea, select) {
+  min-height: 44px; border: 1px solid transparent; border-radius: 8px; background-color: #131317; font-size: 15px; transition: border-color .16s, background-color .16s;
 }
-:root :is(.catalog-page, .catalog-dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select):focus-visible { outline: none; border-color: #c4b5ed99; box-shadow: 0 0 0 4px #c4b5ed1f; }
-:root :is(.catalog-search, .workspace-search) { min-height: 44px; padding: 0 14px; border: 1px solid #ffffff14; border-radius: 12px; background: #15121b; transition: border-color .2s, box-shadow .2s; }
-:root :is(.catalog-search, .workspace-search):hover { border-color: #ffffff26; }
-:root :is(.catalog-search, .workspace-search):focus-within { outline: none; border-color: #c4b5ed99; box-shadow: 0 0 0 4px #c4b5ed1f; }
-:root :is(.catalog-search, .workspace-search) svg { color: var(--cat-accent, #c4b5ed); }
+:root .catalog-dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), textarea, select) { background-color: var(--win-field); }
+:root[data-keys] :is(.catalog-page, .catalog-dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select):focus-visible { outline: none; border-color: #c4b5ed; box-shadow: none; }
+:root :is(.catalog-search, .workspace-search) { min-height: 44px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px; background: #131317; transition: border-color .16s; }
+:root[data-keys] :is(.catalog-search, .workspace-search):focus-within { outline: none; border-color: #c4b5ed; }
+:root .catalog-search input, :root .workspace-search input { min-height: 0 !important; }
+:root :is(.catalog-search, .workspace-search) svg { flex: none; color: #a3a1b0; }
 
-/* Page titles with their tile. */
+/* Page titles: a word, without a tile beside it. */
 :root .catalog-title, :root .files-title { align-items: center; }
-:root .win-icon.page-icon { width: 52px; height: 52px; border-radius: 16px; }
-:root .win-icon.page-icon svg { width: 26px; height: 26px; }
+:root .win-icon.page-icon { display: none; }
 :root .catalog-title h1, :root .files-title h1 { margin-bottom: 0; }
-:root .catalog-heading p, :root .files-heading p { margin-top: 10px; }
+:root .catalog-heading { margin-bottom: 20px; }
+:root .catalog-heading p, :root .files-heading p { margin-top: 6px; font-size: 15px; }
+:root .catalog-toolbar { flex-wrap: wrap; gap: 12px 20px; border-bottom: 0; padding-bottom: 0; }
 
-/* Works, backgrounds and files as cards: glass under the picture, lit at the edge on hover. */
-:root :is(.catalog-card, .background-card, .workspace-file) {
-  padding: 10px 10px 12px; border: 1px solid #ffffff0d; border-radius: 18px;
-  background: radial-gradient(120% 60% at 0% 0%, #c4b5ed0d, transparent 60%), #1b1922;
-  transition: border-color .25s, box-shadow .3s, background-color .25s;
-}
-:root :is(.catalog-card, .background-card, .workspace-file):hover { border-color: #c4b5ed40; box-shadow: 0 24px 46px -30px #c4b5ed80; }
-:root .catalog-card-art, :root .workspace-file-preview, :root .background-card-picture { border-radius: 12px; }
+/* Works, backgrounds and files as cards: the picture to the edges, the rest on the surface under it. */
+:root :is(.catalog-card, .background-card, .workspace-file) { padding: 0 0 14px; border: 0; border-radius: 10px; background: #26262e; transition: background-color .2s, translate .35s cubic-bezier(.2, .8, .2, 1); }
+:root :is(.catalog-card, .background-card, .workspace-file):hover { background: #2b2b34; box-shadow: none; }
+:root .catalog-card-art, :root .workspace-file-preview, :root .background-card-picture { border-radius: 10px 10px 0 0; }
 :root .catalog-card-art:hover, :root .workspace-file-preview:hover:not(:disabled) { outline: none; }
-:root .catalog-card-info, :root .background-card > :is(.background-card-title, .background-card-author, .background-card-actions, .background-card-status) { margin-inline: 4px; }
-:root .catalog-card-meta { margin-inline: 4px; }
-:root .workspace-file-info { margin-inline: 4px; }
-:root .catalog-grid { gap: 24px; }
-:root .workspace-files { gap: 22px; }
+:root .catalog-grid { gap: 16px; }
+:root .workspace-files { gap: 16px; }
+:root .catalog-like { min-height: 36px; padding: 0 12px; border-radius: 8px; background: #32323d; color: #f3f2f7; font-size: 15px; font-weight: 600; }
+:root .catalog-like:hover { background: #3b3b47; }
+:root .catalog-like.is-liked { background: #4a4163; color: #f3f2f7; }
+:root .catalog-like.is-liked svg * { fill: #c4b5ed; stroke: #c4b5ed; }
+:root .catalog-like.is-own { background: none; padding: 0 4px; color: #a3a1b0; }
+:root .catalog-downloads { color: #c9c7d4; font-size: 15px; }
 
-/* A work's page: its numbers as cards, the side as glass. */
-:root .catalog-stats { gap: 10px; }
-:root .catalog-stats > div { flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid #ffffff10; border-radius: 14px; background: radial-gradient(120% 120% at 0% 0%, #c4b5ed14, transparent 60%), #ffffff05; }
-:root .catalog-stats dd { font-weight: 650; }
+/* Empty pages. */
+:root :is(.workspace-empty, .catalog-empty) { border-radius: 14px; background: #26262e; }
+:root :is(.workspace-empty, .catalog-empty) > svg { box-sizing: border-box; width: 64px; height: 64px; margin-bottom: 14px; padding: 18px; border-radius: 16px; background: #3a315f; color: #dcd2f6; }
 
-/* Empty pages: a glowing tile that floats. */
-:root :is(.workspace-empty, .catalog-empty) > svg { box-sizing: border-box; width: 72px; height: 72px; margin-bottom: 22px; padding: 20px; border-radius: 22px; color: var(--cat-accent, #c4b5ed);
-  background: radial-gradient(circle at 30% 25%, #c4b5ed40, #c4b5ed12 70%); box-shadow: inset 0 0 0 1px #c4b5ed3d, 0 16px 36px -16px #c4b5ed80; }
+/* Notices. */
+/* What did not load, what was not found, what is still empty (src/StateBlock.jsx): the block above with a row of buttons. */
+:root .state-block { min-height: 340px; gap: 0; } :root .state-block :is(h1, h2) { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+:root .state-block > p { max-width: 46ch; margin: 8px 0 0; color: #c9c7d4; font-size: 16px; line-height: 1.5; }
+:root .state-block > .catalog-actions { justify-content: center; gap: 10px; margin: 20px 0 0; } :root .state-block .community-report-link { min-height: 44px; margin: 0 6px; }
+:root .state-block.is-error > svg { background: #4a2a31; color: #ffd1d4; }
+:root .page-guard { display: grid; align-content: center; justify-items: center; box-sizing: border-box; min-height: 100dvh; padding: 24px; background: #1e1e24; } .page-guard > .state-block { width: min(640px, 100%); box-sizing: border-box; }
+@media (max-width: 760px) { :root .state-block { min-height: 280px; padding: 32px 20px; } :root .state-block :is(h1, h2) { font-size: 20px; } }
+:root .catalog-notice { border: 0; border-radius: 10px; background: #32323d; color: #e6e4ee; }
+:root .catalog-notice > :is(button, a) { margin-left: 10px; }
+:root .catalog-notice.is-error { background: #4a2a31; color: #ffd1d4; }
+:root .workspace-storage-note { padding: 14px; border: 0; border-radius: 10px; background: #26262e; }
 
-/* Notices and the Studio's storage note: glass with a lilac or red edge. */
-:root .catalog-notice { border: 1px solid #c4b5ed33; border-radius: 12px; background: radial-gradient(120% 140% at 0% 0%, #c4b5ed17, transparent 60%), #ffffff06; }
-:root .catalog-notice.is-error { border-color: #ff8a9555; background: radial-gradient(120% 140% at 0% 0%, #ff8a951c, transparent 60%), #2a1d24; }
-:root .workspace-storage-note { padding: 14px; border: 1px solid #ffffff10; border-radius: 14px; background: #ffffff05; }
+/* The Dota customization page: the panel as the editor's. */
+:root .custom-panel { border-left-color: #33333e; background: #1b1b21; }
+:root .custom-panel-foot { border-top-color: #33333e; background: none; }
+:root .custom-file-empty { border-color: #4a4a57; border-radius: 10px; background: #26262e; }
+:root .custom-file-empty:hover { border-color: #c4b5ed; background: #2b2b34; }
+:root .custom-file-card { border-color: transparent; border-radius: 10px; background: #26262e; }
+:root .custom-drop-sources a { border-color: transparent; background: #32323d; }
+:root .custom-drop-sources a:hover { background: #3b3b47; }
 
-/* The background builder: the panel as the editor's, its file and source cards lit. */
-:root .custom-panel { border-left-color: #ffffff12; background: radial-gradient(130% 30% at 0% 0%, #c4b5ed12, transparent 60%), #1b1922; }
-:root .custom-panel-foot { border-top-color: #ffffff0f; background: linear-gradient(180deg, transparent, #0000001f); }
-:root .custom-file-empty { border-color: #c4b5ed40; border-radius: 12px; background: radial-gradient(120% 140% at 50% 0%, #c4b5ed12, transparent 65%), #ffffff04; }
-:root .custom-file-empty:hover { border-color: #c4b5ed99; background: radial-gradient(120% 140% at 50% 0%, #c4b5ed24, transparent 65%), #ffffff06; }
-:root .custom-file-card { border-color: #ffffff14; border-radius: 12px; background: #ffffff06; }
-:root .custom-drop-sources a { border-color: #ffffff17; background: #ffffff0a; backdrop-filter: blur(6px); }
-:root .custom-drop-sources a:hover { border-color: #c4b5ed80; background: #c4b5ed1a; }
+/* «Что нового» and the windows: the dark of the site's menu (src/window-kit.css); what lies on them is a step lighter. */
+:root :is(.changelog-dialog, .catalog-dialog) { border: 0; border-radius: 14px; background: var(--win-bg); box-shadow: var(--win-shadow); }
+:root .catalog-dialog { --cat-ground: var(--win-bg); --cat-panel: var(--win-raise); --cat-line: var(--win-line); --cat-field: var(--win-field); }
+:root :is(.changelog-dialog, .catalog-dialog)::backdrop { background: #08080bc7; backdrop-filter: none; }
+:root .catalog-dialog .catalog-button:not(.primary, .danger) { background: var(--win-control); }
+:root .catalog-dialog .catalog-button:not(.primary, .danger, :disabled):hover { background: var(--win-hover); }
+:root .catalog-dialog .catalog-icon:hover { background: var(--win-control); }
+:root .catalog-dialog .catalog-notice:not(.is-error) { background: var(--win-raise); }
+:root .catalog-dialog :is(.workshop-switch, .custom-seg) { background: var(--win-raise); }
+:root .catalog-dialog :is(.workshop-switch-thumb, .custom-seg-thumb) { background: var(--win-hover); }
+:root .catalog-dialog kbd { padding: 0 6px; border-radius: 6px; background: var(--win-control); color: #f3f2f7; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.6; }
 
-/* «Что нового»: the site's window glass. */
-:root .changelog-dialog { border: 1px solid var(--win-line, #3d3747); border-radius: 20px; background: var(--win-glass); box-shadow: var(--win-shadow); }
-:root .changelog-dialog::backdrop { background: #08060dc4; backdrop-filter: blur(5px); }
+/* The account's menu. */
+:root .account-menu { border: 0; border-radius: 12px; background: var(--win-bg); box-shadow: var(--win-menu-shadow); }
+:root .account-button { max-width: 220px; padding: 0 14px; }
+:root .account-button:has(.account-avatar) { padding: 0 12px 0 6px; }
+:root .season-switch { width: 44px; height: 44px; border: 0; border-radius: 8px; background: #26262e; }
+:root .season-switch:hover { background: #32323d; }
 
-:root .catalog-dialog kbd { padding: 0 6px; border-radius: 6px; background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff1c, inset 0 -2px 0 #00000059; color: #efeaf5; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.6; }
-/* Windows of the site: their glass over the pages' own surface (src/window-kit.css). */
-:root .catalog-dialog { border-color: var(--win-line); border-radius: 20px; background: var(--win-glass); box-shadow: var(--win-shadow); }
+/* The place for a partner's banner (src/Spot.jsx). */
+:root .gs-spot-frame { border: 0; border-radius: 10px; background: #17171c; }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root .page-icon { animation: win-pop .55s 80ms var(--win-spring) both; }
-  :root :is(.workspace-empty, .catalog-empty) > svg { animation: site-float 3.6s ease-in-out .6s infinite; }
-  :root .catalog-stats > div { animation: win-rise .45s var(--win-ease) both; }
-  :root .catalog-stats > div:nth-child(2) { animation-delay: 60ms; }
-  :root .catalog-stats > div:nth-child(3) { animation-delay: 120ms; }
+  /* A card lifts and its picture comes a little closer. */
+  :root :is(.catalog-card, .background-card, .workspace-file, .guide-card):hover { translate: 0 -3px; }
+  :root :is(.catalog-card-art, .background-card-picture, .workspace-file-preview, .guide-card-cover) > * { transition: scale .6s cubic-bezier(.2, .8, .2, 1); }
+  :root :is(.catalog-card, .background-card, .guide-card):hover :is(.catalog-card-art, .background-card-picture, .guide-card-cover) > :is(.catalog-preview, img, video) { scale: 1.035; }
+  /* A like: the heart jumps. */
+  :root .catalog-like.is-liked svg { animation: site-heart .45s cubic-bezier(.3, 1.6, .5, 1); }
 }
-@keyframes site-float { 50% { translate: 0 -5px; } }
-@media (max-width: 760px) {
-  :root .win-icon.page-icon { width: 42px; height: 42px; border-radius: 13px; }
-  :root .win-icon.page-icon svg { width: 21px; height: 21px; }
-}
+@keyframes site-heart { 0% { scale: .6; } 55% { scale: 1.3; } }
 @media (prefers-reduced-motion: reduce) {
   :root :is(.catalog-tabs, .catalog-background-switch, .workspace-sidebar nav)[data-indicator]::before { transition: none !important; }
 }
+
+/* Under a finger: small controls answer a little outside their edges, hints about keys are gone, and a field's
+   letters are never under 16px (Safari zooms the page in on smaller ones). */
+@media (pointer: coarse) {
+  .catalog-like, .work-card-title, .guide-comment-reply { position: relative; }
+  .catalog-like::after, .work-card-title::after, .guide-comment-reply::after { content: ''; position: absolute; inset: -8px -4px; }
+  .is-key-hint { display: none; }
+  .catalog-page :is(input:not([type=range], [type=checkbox], [type=radio]), textarea, select), dialog :is(input:not([type=range], [type=checkbox], [type=radio]), textarea, select) { font-size: max(16px, 1em); }
+}
+
+/* The list of a select, one for the whole site and the editor: a menu as the site's others (2026-12-26). */
+:root select option { background-color: #17171c; color: #d6d4df; }
+@supports (appearance: base-select) {
+  :root select::picker(select) { box-sizing: border-box; max-height: min(340px, 60dvh); margin-block: 6px; padding: 6px; border: 0; border-radius: 12px; background: #17171c; color: #d6d4df; box-shadow: 0 0 0 1px #2c2c36, 0 18px 44px -10px #000000d9; font: 500 15px/1.4 var(--gs-font, 'Onest', sans-serif); letter-spacing: normal; scrollbar-width: thin; scrollbar-color: #4a4a57 transparent; }
+  :root select option { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 38px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+  :root select option:is(:hover, :focus) { outline: none; background: #2b2b34; color: #f3f2f7; }
+  :root select option:checked { background: #32323d; color: #f3f2f7; font-weight: 600; }
+  :root select option:disabled { background: none; color: #8b8998; cursor: default; }
+  :root select option::checkmark { order: 1; flex: none; width: 14px; height: 14px; margin-left: auto; content: ''; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='%23c4b5ed' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat; }
+}
+@keyframes select-open { from { opacity: 0; translate: 0 -6px; } }
+@media (prefers-reduced-motion: no-preference) { :root select:open::picker(select) { animation: select-open .16s ease-out; } }
+
+/* No frame around anything in focus until Tab is pressed (src/focus-ring.js), a field or what holds it included. Every rule
+   that draws a frame on focus starts with :root[data-keys]; tests/focus-frames.test.cjs looks after that. */
+:root:not([data-keys]) :is(:focus, :focus-visible, :focus-within) { outline: none !important; }

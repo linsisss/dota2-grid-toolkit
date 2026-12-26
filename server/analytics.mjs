@@ -130,6 +130,7 @@ export class Analytics {
         this.q('INSERT INTO an_events(at, day, name, session, visitor, account, page, props, device, source) VALUES(?,?,?,?,?,?,?,?,?,?)')
           .run(at, mskDay(at), name, id, who, account, name === 'page.view' ? clean.page : page, JSON.stringify(clean), session.device, session.source);
         this.legacy(name, clean, who);
+        if (name.startsWith('spot.')) this.spot?.count(name, clean, session.device, mskDay(at)); // Set by server/catalog-api.mjs.
         kept += 1;
       }
       if (engaged && page && !views) this.visit(page, who, { account, ping: true, now });
@@ -329,7 +330,7 @@ export class Analytics {
   }
   report(tab, p, f = {}) {
     const run = { overview: () => this.overview(p, f), sources: () => this.sources(p, f), audience: () => this.audience(p, f), tools: () => this.tools(p, f), funnels: () => this.funnels(p, f),
-      content: () => this.content(p), errors: () => this.errors(p), ads: () => this.ads(p, f) }[tab];
+      content: () => this.content(p), errors: () => this.errors(p) }[tab];
     if (!run) return null;
     this.fresh();
     return this.cached(`${tab}:${p.from}:${p.to}:${f.device || ''}:${f.source || ''}`, () => ({ tab, from: p.from, to: p.to, span: p.span, prevFrom: p.prevFrom, prevTo: p.prevTo, today: p.today,
@@ -465,7 +466,10 @@ export class Analytics {
     const pageSessions = (pages) => this.q(`SELECT coalesce(sum(sessions),0) n FROM an_daily WHERE name='page.view' AND key IN (${pages.map(() => '?').join(',')}) AND day BETWEEN ? AND ?${w.sql}`).get(...pages, p.from, p.to, ...w.args).n;
     const installs = this.q('SELECT kind, result, count(*) n FROM an_installs WHERE day BETWEEN ? AND ? GROUP BY kind, result').all(p.from, p.to);
     const failures = this.q("SELECT kind, error, count(*) n FROM an_installs WHERE result='fail' AND day BETWEEN ? AND ? GROUP BY kind, error ORDER BY n DESC LIMIT 20").all(p.from, p.to);
-    return { days: this.days(p), counts: this.eventCounts(p, f, names), searches, avgBuildMb: sizes.mb, rawFrom,
+    const counts = this.eventCounts(p, f, names);
+    // «Готовые варианты»: a background of the workshop by its name, not its number.
+    if (this.has('backgrounds')) for (const row of counts['customize.preset'] || []) { const id = /^workshop:(\d{1,12})$/.exec(row.key)?.[1], title = id && this.store.get('SELECT title FROM backgrounds WHERE id=?', Number(id))?.title; if (title) row.label = `Фон «${title}»`; }
+    return { days: this.days(p), counts, searches, avgBuildMb: sizes.mb, rawFrom,
       base: { customize: pageSessions(['customize', 'background', 'font']), editor: pageSessions(['editor', 'studio']), workshop: pageSessions(['workshop', 'workshop:backgrounds', 'workshop:arts']), guides: pageSessions(['guides']) },
       guideViews: this.q(`SELECT coalesce(sum(events),0) n FROM an_daily WHERE name='page.view' AND key LIKE 'guide:%' AND day BETWEEN ? AND ?${w.sql}`).get(p.from, p.to, ...w.args).n,
       installs, installFailures: failures,
@@ -625,19 +629,9 @@ export class Analytics {
     const rows = this.q(`SELECT kind, key, message, place, page, max(last_at) last, version, sum(count) count, sum(visitors) visitors, min(first_at) first FROM an_errors
       WHERE day BETWEEN ? AND ? GROUP BY kind, key ORDER BY count DESC LIMIT 300`).all(p.from, p.to);
     const series = (kind) => this.series(p, this.q('SELECT day d, sum(count) n FROM an_errors WHERE kind=? AND day BETWEEN ? AND ? GROUP BY day').all(kind, p.from, p.to));
-    const list = (kind) => rows.filter((row) => row.kind === kind).map(({ kind: _, ...row }) => row);
+    const list = (kind) => rows.filter((row) => row.kind === kind).map(({ kind: _, ...row }) => ({ ...row, pageLabel: this.stats.pageLabel(row.page) }));
     const sessions = this.sessionTotals(p.from, p.to).sessions;
     return { days: this.days(p), js: list('js'), api: list('api'), server: list('server'), sessions, series: { js: series('js'), api: series('api'), server: series('server') } };
-  }
-  ads(p, f) {
-    const counts = this.eventCounts(p, f, ['spot.view', 'spot.click']), places = {};
-    for (const [name, list] of Object.entries(counts)) for (const row of list) if (row.key !== '*') (places[row.key] ||= { place: row.key, views: 0, clicks: 0, viewers: 0 })[name === 'spot.view' ? 'views' : 'clicks'] += row.events;
-    for (const row of counts['spot.view'] || []) if (places[row.key]) places[row.key].viewers = row.visitors;
-    const w = this.filters(f);
-    const banner = this.q(`SELECT json_extract(props, '$.target') target, count(*) n FROM an_events WHERE name='spot.click' AND day BETWEEN ? AND ?${w.sql} GROUP BY target`).all(Math.max(p.from, p.today - ANALYTICS_KEEP.raw + 1), p.to, ...w.args);
-    return { days: this.days(p), places: Object.values(places).map((row) => ({ ...row, ctr: row.views ? row.clicks / row.views : 0 })).sort((a, b) => b.views - a.views),
-      targets: Object.fromEntries(banner.map((row) => [row.target || '', row.n])),
-      series: { views: this.dailySeries(p, 'spot.view', f), clicks: this.dailySeries(p, 'spot.click', f) } };
   }
 }
 export { ENGAGED_BUCKETS };

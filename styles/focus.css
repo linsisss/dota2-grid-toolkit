@@ -1,19 +1,19 @@
 /* Selected Focus direction. Imported last; the document/canvas model stays unchanged. */
 :root {
-  --bg: #15141a;
-  --panel: #211e29;
-  --panel-raised: #2c2935;
-  --line: #383340;
+  --bg: #1e1e24;
+  --panel: #26262e;
+  --panel-raised: #32323d;
+  --line: #33333e;
   --line-soft: #2d2935;
-  --text: #efeaf5;
-  --muted: #afa7bf;
+  --text: #f3f2f7;
+  --muted: #aaa8b8;
   --subtle: #a39aaf;
   --accent: #c4b5ed;
   --accent-strong: #d6c8f7;
   --accent-soft: #c4b5ed18;
-  --accent-ink: #231b35;
-  --field: #19171f;
-  --surround: #121117;
+  --accent-ink: #1c1728;
+  --field: #17171c;
+  --surround: #17171c;
   --radius: 8px;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -23,7 +23,7 @@
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: #51495f transparent;
+  scrollbar-color: #4a4a57 transparent;
 }
 input,
 textarea {
@@ -778,7 +778,7 @@ body.show-library .app-layout > .library-panel {
 .modal::backdrop,
 .hero-picker::backdrop,
 .drawing-dialog::backdrop {
-  background: #0b0912b8;
+  background: #0f0f13b8;
 }
 .modal-header,
 .modal-footer,
@@ -799,7 +799,7 @@ body.show-library .app-layout > .library-panel {
   border-color: var(--line);
   color: var(--muted);
 }
-.picker-search:focus-within,
+:root[data-keys] .picker-search:focus-within,
 .picker-hero:hover {
   border-color: var(--accent);
   box-shadow: none;

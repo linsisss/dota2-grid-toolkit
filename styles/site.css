@@ -1,5 +1,5 @@
 /* Replace native focus outlines without hiding keyboard focus on controls. */
-:focus-visible { outline:2px solid var(--accent, #c4b5ed); outline-offset:3px; }
+:root[data-keys] :focus-visible { outline:2px solid var(--accent, #c4b5ed); outline-offset:3px; }
 :focus:not(:focus-visible), dialog:focus { outline:none; }
 
 /* SF Pro Display is loaded as a web font; font binaries are not redistributed. */
@@ -391,7 +391,7 @@ body {
 .hero-slot-add:hover path {
   stroke: #b7bcc3;
 }
-.hero-slot-add:focus-visible {
+:root[data-keys] .hero-slot-add:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -425,8 +425,7 @@ body {
   border: 1px solid #42454b;
   border-radius: 20px;
   box-shadow:
-    0 35px 130px #0009,
-    0 0 0 1px #ffffff03 inset;
+    0 35px 130px #0009, 0 0 0 1px #ffffff03 inset;
   overflow: hidden;
 }
 .hero-picker[open] {
@@ -505,7 +504,7 @@ body {
     border-color 180ms,
     box-shadow 180ms;
 }
-.picker-search:focus-within {
+:root[data-keys] .picker-search:focus-within {
   border-color: #b28165;
   box-shadow: 0 0 0 3px #e5ad8910;
 }

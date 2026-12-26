@@ -5,9 +5,13 @@ import { basename } from 'node:path';
 import { editorRoute } from './scripts/editor-route.mjs';
 import { OG_PAGES, ogTags, pageMeta } from './scripts/og-pages.mjs';
 import { withMetrika } from './scripts/metrika.mjs';
+import { shellBoot } from './scripts/shell-boot.mjs';
 
 // Each page's link preview tags (scripts/og-pages.mjs) by its HTML file.
 const OG_ENTRIES = new Map(Object.entries(OG_PAGES).filter(([, page]) => page.entry).map(([key, page]) => [page.entry, key]));
+
+// The pages with the site's menu; the editor and the Dota customization page have their own way in.
+const SHELL_PAGES = new Set(['index.html', 'catalog.html', 'guides.html', 'dotadle.html', 'minigames.html']);
 
 // The build's version, in the pages and in version.json.
 const APP_VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version + (process.env.GRIDSTUDIO_BUILD_LABEL ? `-${process.env.GRIDSTUDIO_BUILD_LABEL}` : '');
@@ -17,7 +21,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   base: './',
   build: {
-    rollupOptions: { input: { home: 'index.html', studio: 'editor.html', catalog: 'catalog.html', customize: 'customize.html', guides: 'guides.html', dotadle: 'dotadle.html', design: 'design.html', landing: 'landing.html', minigames: 'minigames.html' } }
+    rollupOptions: { input: { home: 'index.html', studio: 'editor.html', catalog: 'catalog.html', customize: 'customize.html', guides: 'guides.html', dotadle: 'dotadle.html', minigames: 'minigames.html' } }
   },
   server: {
     proxy: { '/api/catalog': { target: `http://127.0.0.1:${process.env.CATALOG_PORT || 4174}` } },
@@ -31,6 +35,11 @@ export default defineConfig({
       name: 'studio-editor-route',
       configureServer(server) { server.middlewares.use(editorRoute); },
       configurePreviewServer(server) { server.middlewares.use(editorRoute); }
+    },
+    {
+      // The menu of the page before, shown at once until this page's own is drawn (src/shell/shell-snapshot.js).
+      name: 'studio-shell',
+      transformIndexHtml(html, { filename }) { return SHELL_PAGES.has(basename(filename)) ? html.replace(/(<div id="(?:catalog|landing)-root">)<\/div>/, `$1</div>${shellBoot}`) : html; }
     },
     {
       // Open Graph / Twitter tags and the canonical address of every page; the API replaces them for a
@@ -62,6 +71,8 @@ export default defineConfig({
         cpSync('tools', 'dist/tools', { recursive: true });
         // Link preview pictures (Open Graph) need a stable address.
         cpSync('assets/og', 'dist/assets/og', { recursive: true });
+        // The lights and the snow of the search pages (server/seo-shell.mjs).
+        cpSync('assets/season', 'dist/assets/season', { recursive: true });
         // Pictures of the bot's quick answers (server/telegram-faq.mjs).
         cpSync('assets/faq', 'dist/assets/faq', { recursive: true });
         // The minigames' Valve files (scripts/make-minigame-assets.mjs), loaded by the games at run time.

@@ -1,5 +1,40 @@
 // English for shared parts: catalog/Common.jsx, account, footers, the language switch, «Что нового»: 'Русский текст': 'English text' (scripts/i18n.mjs, docs/i18n.md).
 export default {
+  // The site’s frame (src/shell/SiteShell.jsx).
+  'Меню сайта': 'Site menu',
+  'Свернуть меню': 'Collapse menu',
+  'Развернуть меню': 'Expand menu',
+  'Раскрыть': 'Expand',
+  'Главная': 'Home',
+  'Сделать своё': 'Make your own',
+  'Поиграть': 'Play',
+  'Ещё': 'More',
+  'Моё': 'Mine',
+  'Подписки': 'Following',
+  'Поддержать': 'Support us',
+  'Есть несохранённые изменения. Уйти со страницы?': 'There are unsaved changes. Leave the page?',
+  'Студия — GridStudio': 'Studio — GridStudio',
+  'Правила': 'Rules',
+  'Вход': 'Sign in',
+  'Нажми «Перейти в бота»': 'Press “Go to the bot”',
+  'Нажми в нём «Войти» и вернись сюда': 'Press “Войти” in it and come back here',
+  'Пароль, почта и номер не нужны. Сайт увидит имя, ник и аватар.': 'No password, email or phone number. The site sees your name, username and avatar.',
+  'Без входа': 'Continue without',
+  'Подписка есть': 'Following',
+  'Подписаться': 'Follow',
+  'Случайная сетка': 'Random grid',
+  'случайная сетка': 'random grid',
+  'Разделы': 'Sections',
+  'Сетки': 'Grids',
+  'Фоны': 'Backgrounds',
+  'Студия': 'Studio',
+  'Оформление Dota': 'Dota customization',
+  'Оформление': 'Look', 'Мои сетки': 'My grids', 'Мои фоны': 'My backgrounds', 'Моё оформление': 'My looks',
+  'Мини-игры': 'Minigames',
+  'Мой профиль': 'My profile',
+  'Профиль': 'Profile',
+  'Понравилось': 'Liked',
+  'Мастерская': 'Workshop',
   // The site was updated while the page is open (src/update-notice.js).
   'Вышла новая версия GridStudio': 'A new version of GridStudio is out', 'Обнови страницу, чтобы не было ошибок.': 'Reload the page to avoid errors.',
   'Обновить': 'Reload', 'Позже': 'Later',
@@ -59,7 +94,10 @@ export default {
   'Сейчас на сайте — версия {version}': 'The site is on version {version}',
   'Не удалось загрузить список изменений.': 'Couldn’t load the list of changes.',
   'Загружаем…': 'Loading…',
-  'Полный список изменений на GitHub ↗': 'Full changelog on GitHub (in Russian) ↗',
+  'Полный список изменений на GitHub': 'Full changelog on GitHub (in Russian)',
+  // src/StateBlock.jsx, src/PageGuard.jsx
+  'Не получилось загрузить': 'Could not load', 'Попробовать снова': 'Try again', 'Страница сломалась': 'This page broke', 'Открываем редактор…': 'Opening the editor…', 'Обновить страницу': 'Reload the page', 'На главную': 'Home',
+  'Обнови страницу. Если не поможет, напиши нам: текст ошибки уже в сообщении.': 'Reload the page. If that does not help, write to us: the error text is already in the message.',
   // Scripts that also run outside the editor (the workshop's install guide and account, the builder's grid
   // picker, art submissions): the same entries as src/i18n/en/editor.js.
   "Steam сейчас недоступен. Попробуй ещё раз или введи код друга.": "Steam is unavailable right now. Try again or enter your Friend Code.",
@@ -205,4 +243,19 @@ export default {
   'Прислать': 'Send',
   // A «Студия» background built before the smoothness fix of 22.10.2026 (src/studio-rebuild.js), on /editor and /background
   'Этот фон собран старой версией и может дёргаться в Dota — открой его и выбери исходный файл, чтобы пересобрать': 'This background was built by an older version and may stutter in Dota — open it and choose the source file to rebuild it',
+  // The lessons (src/intro/), the account menu
+  'Пройти обучение': 'Take the lesson',
+  'Шаги обучения': 'Lesson steps',
+  '{step} из {count}': '{step} of {count}',
+  'Файлы сохранены в аккаунте': 'Files are saved to your account',
+  'КЕРРИ': 'CARRY',
+  'МИД': 'MID',
+  'ОФФЛЕЙН': 'OFFLANE',
+  'ПОДДЕРЖКА': 'SUPPORT',
+  'Пропустить': 'Skip',
+  'Показать кнопки': 'Show me the buttons',
+  'Настройки': 'Settings',
+  'Сохранить': 'Save',
+  'Сохраняем…': 'Saving…',
+  'Вписать в окно': 'Fit to window'
 };

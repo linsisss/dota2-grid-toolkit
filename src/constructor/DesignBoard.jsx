@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { onTap, pinchZoom } from './compact.js';
 import { Icon } from '../catalog/Common.jsx';
 import { t } from '../../scripts/i18n.mjs';
 import { BLOCK_LIMITS } from '../../scripts/menu-widgets.mjs';
@@ -33,7 +34,7 @@ const DesignBoard = forwardRef(function DesignBoard({ design, zoom, onZoom, onSc
   const k = backdrop ? backdrop.place.w / W : 1;
   const fitScale = !box.w || !box.h ? 0 : backdrop ? Math.min(box.w / backdrop.dims.W, box.h / backdrop.dims.H) * k : clamp(Math.min(box.w / W, box.h / H), 0.1, 2);
   const scale = zoom || fitScale;
-  const latest = useRef({}); latest.current = { design, scale, snap, locked, onCommit, live };
+  const latest = useRef({}); latest.current = { fitScale, design, scale, snap, locked, onCommit, live };
 
   // The area's free room (without its padding) → the scale that fits the design.
   useLayoutEffect(() => {
@@ -53,7 +54,8 @@ const DesignBoard = forwardRef(function DesignBoard({ design, zoom, onZoom, onSc
     const node = area.current;
     const wheel = (event) => { if (!(event.ctrlKey || event.metaKey)) return; event.preventDefault(); onZoom(clamp(latest.current.scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1), 0.1, 4)); };
     node.addEventListener('wheel', wheel, { passive: false });
-    return () => node.removeEventListener('wheel', wheel);
+    const still = pinchZoom(node, { scale: () => latest.current.scale, fit: () => latest.current.fitScale, canvas: () => canvas.current, onZoom, max: 4 });
+    return () => { node.removeEventListener('wheel', wheel); still(); };
   }, [onZoom]);
   // A new zoom, or the menu around: the canvas in the middle of what is seen.
   useLayoutEffect(() => {
@@ -99,7 +101,7 @@ const DesignBoard = forwardRef(function DesignBoard({ design, zoom, onZoom, onSc
       const [w, h] = latest.current.design.size;
       const res = snapped({ ...start, x: start.x + dx, y: start.y + dy }, 'move', ev, block.id);
       const r = round({ ...res.rect, x: clamp(res.rect.x, 0, w - start.w), y: clamp(res.rect.y, 0, h - start.h) });
-      show({ id: block.id, how: 'move', rect: r, guides: res.guides, tag: `X ${r.x} · Y ${r.y}` });
+      show({ id: block.id, how: 'move', rect: r, guides: res.guides, tag: `X ${r.x}, Y ${r.y}` });
     }, finish);
   }
   function startResize(event, block, mode) {
@@ -137,6 +139,7 @@ const DesignBoard = forwardRef(function DesignBoard({ design, zoom, onZoom, onSc
   // ——— A block dragged in from the palette: spec { block (its type, size, props), drop(rect), click() } ———
   function paletteDrag(event, spec) {
     if (event.button !== 0) return;
+    if (event.pointerType === 'touch') { onTap(event, () => spec.click?.()); return; }
     const source = event.currentTarget, from = source.getBoundingClientRect(), px = event.clientX, py = event.clientY, width = Math.min(from.width, 200);
     let card = null, over = false, last = null;
     const move = (ev) => {

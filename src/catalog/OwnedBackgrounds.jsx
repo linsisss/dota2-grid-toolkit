@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { listBackgrounds } from '../../scripts/background-library.mjs';
 import { publicationStatus } from '../studio-backgrounds.js';
 import { BackgroundCard } from './BackgroundGallery.jsx';
@@ -6,6 +6,7 @@ import { Icon, Notice } from './Common.jsx';
 import { catalogAPI, CUSTOMIZE_PATH, STUDIO_PATH } from './api.js';
 import { t, translateMessage } from '../../scripts/i18n.mjs';
 
+const FirstPublication = lazy(() => import('./FirstPublication.jsx'));
 const STATUS = () => ({ approved: t('Опубликован'), pending: t('На проверке'), rejected: t('Отклонён'), hidden: t('Скрыт из мастерской') });
 const STATUS_CLASS = { approved: 'approved', pending: 'pending', rejected: 'rejected', hidden: 'blocked' };
 
@@ -39,13 +40,13 @@ export default function OwnedBackgrounds({ auth }) {
   if (!remote || !local) return <p role="status">{t('Загружаем публикации…')}</p>;
   const items = [...remote, ...local.filter((item) => !remote.some((own) => own.id === item.id))];
   return <section className="catalog-owned" aria-label={t('Мои фоны')}>
-    <div className="catalog-results publication-summary"><span>{t('Публикаций: {count}', { count: items.length })}</span>
+    {(items.length > 0 || !auth.user) && <div className="catalog-results publication-summary">{items.length > 0 && <span>{t('Публикаций: {count}', { count: items.length })}</span>}
       {!auth.user && <p>{t('Без входа видны фоны, опубликованные из этого браузера.')} <button className="catalog-link" onClick={() => auth.requestLogin('', 'mine')}>{t('Войти')}</button></p>}
-    </div>
+    </div>}
     {error && <Notice error report>{error}<button className="catalog-link" onClick={() => setRetry((x) => x + 1)}>{t('Попробовать снова')}</button></Notice>}
     {items.length ? <div className="background-grid">{items.map((item) => {
       const approved = item.status === 'approved';
-      return <BackgroundCard key={`${item.local ? 'local' : 'own'}:${item.id}`} item={item} poster={approved ? null : item.poster} playable={approved || !item.local}
+      return <BackgroundCard key={`${item.local ? 'local' : 'own'}:${item.id}`} item={item} poster={approved ? null : item.poster} playable={approved || !item.local} link={approved}
         footer={<div className="background-card-status"><span className={`publication-status status-${STATUS_CLASS[item.status] || 'loading'}`}><i aria-hidden="true"/>{STATUS()[item.status] || t('Не удалось узнать статус')}</span>
           {item.reason && <p className="publication-reason">{translateMessage(item.reason)}</p>}</div>}>
         <div className="background-card-actions">
@@ -53,6 +54,6 @@ export default function OwnedBackgrounds({ auth }) {
           {approved && <a className="catalog-button" href={`${CUSTOMIZE_PATH}?background=${item.id}`}>{t('Использовать')}</a>}
         </div>
       </BackgroundCard>;
-    })}</div> : <div className="catalog-empty"><Icon name="image"/><h2>{t('Публикаций пока нет')}</h2><p>{t('Собери фон и нажми «Опубликовать в мастерскую».')}</p><a className="catalog-button" href={CUSTOMIZE_PATH}>{t('Собрать фон')}</a></div>}
+    })}</div> : !error && <Suspense fallback={null}><FirstPublication kind="backgrounds" auth={auth}/></Suspense>}
   </section>;
 }

@@ -1,25 +1,45 @@
-/* Profile badges (src/catalog/Badges.jsx, BadgeMark.jsx): small medals from scripts/badge-marks.mjs
-   («Медали Dota», 2026-10-18). The medal's shadow sits a unit below its square, so it may overflow. */
-.badge-mark { flex:none; display:block; overflow:visible; }
+/* Profile badges (src/catalog/Badges.jsx, BadgeWord.jsx): a short word in the badge's colour (scripts/profile-badges.mjs). */
+.badge-word { flex:none; display:inline-flex; align-items:center; gap:.28em; box-sizing:border-box; height:var(--badge-size); padding:0 calc(var(--badge-size) * .32); border-radius:calc(var(--badge-size) * .26); background:color-mix(in srgb, var(--badge) 16%, transparent); color:var(--badge); font-size:calc(var(--badge-size) * .6); font-weight:700; font-style:normal; line-height:1; white-space:nowrap; }
+.badge-word svg { flex:none; width:.86em; height:.86em; fill:currentColor; }
 
-/* Under the nickname on a profile: the first ones named, the rest as medals alone, «Все значки» opens the list. */
-.profile-badges { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:0 0 12px; }
-.profile-badge { display:inline-flex; align-items:center; gap:8px; min-height:28px; padding:0; border:0; background:none; color:var(--cat-muted, #afa7bf); font:inherit; font-size:13.5px; font-weight:500; line-height:1.3; cursor:pointer; }
-.profile-badge.is-rare { color:var(--cat-ink, #efeaf5); }
-.profile-badge.is-mark { margin-right:-8px; }
-.profile-badge:hover > span { text-decoration:underline; text-decoration-color:#ffffff40; text-underline-offset:3px; }
-.profile-badge:focus-visible, .profile-badges-all:focus-visible { outline:2px solid var(--cat-accent, #c4b5ed); outline-offset:3px; border-radius:4px; }
-.profile-badges-all { padding:0; border:0; background:none; color:var(--cat-accent, #c4b5ed); font:inherit; font-size:13.5px; cursor:pointer; }
-.profile-badges-all:hover { text-decoration:underline; text-underline-offset:3px; }
-.badge-popover { position:absolute; z-index:20; top:calc(100% + 8px); left:-10px; width:min(400px, calc(100vw - 32px)); padding:6px; border:1px solid #ffffff24; border-radius:12px; background:#1e1c24; box-shadow:0 18px 40px -12px #000c; }
-.badge-popover > header { display:flex; align-items:baseline; gap:8px; padding:8px 10px 6px; font-size:14px; }
-.badge-popover > header span { color:var(--cat-muted, #afa7bf); font-size:13px; }
-.badge-popover ul { display:grid; margin:0; padding:0; list-style:none; }
-.badge-popover li { display:grid; grid-template-columns:auto 1fr; gap:12px; align-items:center; padding:8px 10px; border-radius:8px; }
-.badge-popover b { display:block; font-size:14px; font-weight:600; }
-.badge-popover small { display:block; color:var(--cat-muted, #afa7bf); font-size:12.5px; line-height:1.4; }
+/* A named badge in a line: the support window, the admins' window. */
+.profile-badge { display:inline-flex; align-items:center; gap:8px; min-height:28px; padding:0; border:0; background:none; color:var(--cat-ink, #f3f2f7); font:inherit; font-size:14px; font-weight:500; line-height:1.3; }
 
-/* After a nickname (cards, a grid's page, guides, comments): at most two medals, the names in the tooltip. */
-.badge-icons { display:inline-flex; align-items:center; gap:3px; margin-left:5px; flex:none; vertical-align:middle; cursor:default; }
+/* After a nickname (cards, a grid's page, guides, comments): the first two, the names in the tooltip. */
+.badge-icons { display:inline-flex; align-items:center; gap:4px; margin-left:3px; flex:none; vertical-align:middle; cursor:default; }
 
-@media (max-width:560px) { .badge-popover { left:0; width:calc(100vw - 80px); } }
+/* Beside the nickname on a profile, all of them; what each one is for shows under it: pointed at, tapped or focused. */
+.badge-row { position:relative; display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.badge-row > span { position:relative; display:block; }
+.badge-row > span > button { display:block; padding:4px 0; border:0; border-radius:8px; background:none; cursor:default; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.badge-row > span > button:focus { outline:none; }
+.badge-item > button .badge-word { transition:background-color .15s, scale .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, opacity .2s; }
+.badge-item:is(:hover, :focus-within) > button .badge-word { background:color-mix(in srgb, var(--badge) 26%, transparent); }
+:root[data-keys] .badge-item > button:focus-visible .badge-word { outline:2px solid #c4b5ed; outline-offset:2px; }
+/* The owner's: dragged into another order. The held one is over the rest; those not shown by the nickname elsewhere are dim. */
+.badge-row.is-movable .badge-item > button { cursor:grab; touch-action:none; }
+.badge-row.is-dragging, :root .badge-row.is-dragging .badge-item > button { cursor:grabbing; }
+.badge-row.is-dragging .is-rest .badge-word { opacity:.45; }
+.badge-row .is-held { z-index:5; }
+:root .badge-row .is-held > button .badge-word { scale:1.08; background:color-mix(in srgb, var(--badge) 30%, #1e1e24); box-shadow:0 6px 18px #0009; }
+/* How many the owner hid, for their eyes only. */
+.badge-off { color:#a3a1b0; } :root .badge-off > button { display:flex; align-items:center; gap:6px; box-sizing:content-box; height:28px; min-height:0; padding:4px 0; color:inherit; font-family:inherit; font-size:14px; font-weight:600; line-height:1; cursor:pointer; }
+.badge-off:is(:hover, :focus-within) { color:#f3f2f7; } :root[data-keys] .badge-off > button:focus-visible { box-shadow:0 0 0 2px #c4b5ed; }
+.badge-off-list { display:grid; gap:4px; margin-top:8px; } .badge-off-list > span { display:flex; align-items:center; justify-content:space-between; gap:24px; }
+
+
+.badge-tip { position:absolute; z-index:20; top:calc(100% + 6px); left:0; width:max-content; max-width:min(320px, calc(100vw - 48px)); box-sizing:border-box; padding:12px 16px; border-radius:12px; background:var(--win-bg, #17171c); box-shadow:var(--win-menu-shadow);
+  color:#f3f2f7; font-size:15px; font-weight:600; line-height:1.35; text-align:left; cursor:default; opacity:0; visibility:hidden; translate:0 -4px; transition:opacity .14s, translate .2s cubic-bezier(.2,.8,.2,1), visibility .14s; }
+/* The way to it from the badge. */
+.badge-tip::before { content:''; position:absolute; inset:-8px 0 auto; height:8px; }
+.badge-row > span:is(:hover, :focus-within) > .badge-tip { opacity:1; visibility:visible; translate:none; z-index:21; }
+.badge-row:hover > span:focus-within:not(:hover) > .badge-tip, .badge-row.is-dragging > span > .badge-tip { opacity:0; visibility:hidden; }
+.badge-tip small { display:block; margin-top:2px; color:#c9c7d4; font-size:14px; font-weight:400; }
+.badge-tip .badge-tip-move { display:flex; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid #33333e; color:#a3a1b0; } .badge-tip-move svg { flex:none; margin-top:2px; }
+:root .badge-tip-button { display:flex; align-items:center; gap:8px; min-height:36px; margin:8px -8px -4px; padding:0 8px; border:0; border-radius:8px; background:none; color:#c9c7d4; font:inherit; font-size:14px; cursor:pointer; }
+:root .badge-tip-button:is(:hover, :focus-visible) { background:#26262e; color:#f3f2f7; } :root[data-keys] .badge-tip-button:focus-visible { outline:2px solid #c4b5ed; outline-offset:-2px; }
+:root .badge-off-list .badge-tip-button { margin:0 -8px 0 0; }
+/* A narrower window: under the whole line of the nickname, so it stays on the screen. */
+@media (max-width:1100px) { .creator-name-line { position:relative; } .badge-row, .badge-row > span { position:static; } .badge-row .is-held { position:relative; } }
+@media (max-width:760px) { .badge-row { gap:0 6px; } .badge-row > span > button { padding:5px 0; } :root .badge-tip-button { min-height:44px; } }
+@media (prefers-reduced-motion:reduce) { .badge-row .badge-word, .badge-tip { transition:none; } }

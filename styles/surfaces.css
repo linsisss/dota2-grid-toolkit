@@ -22,7 +22,7 @@
 .hero-picker::backdrop,
 .art-dialog::backdrop,
 .artwork-optimizer::backdrop {
-  background: #0b0912a6;
+  background: #0f0f13a6;
   backdrop-filter: blur(6px);
 }
 
@@ -93,7 +93,7 @@
 }
 
 /* Fields in windows: a soft accent edge instead of a floating ring. */
-.modal :is(input:not([type='checkbox']):not([type='radio']), textarea, select):focus-visible {
+:root[data-keys] .modal :is(input:not([type='checkbox']):not([type='radio']), textarea, select):focus-visible {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px #c4b5ed29;

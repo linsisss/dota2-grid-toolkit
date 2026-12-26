@@ -8,7 +8,8 @@
 // Property types: id — [A-Za-z0-9_.:-], up to `max` (40); int — a whole number in [min, max], clamped;
 // enum — one of `values`; bool; text — letters, digits, spaces and a little punctuation, up to `max`;
 // ids — a list of ids (up to 24). `key`: the property the daily rollup counts by (one row per value; for
-// `ids`, one per item). `once`: the page sends it once per session per key (src/site-stats.js trackOnce).
+// `ids`, one per item). `once`: the page sends it once per session per key, or per
+// the properties it names (src/site-stats.js trackOnce).
 // `area`: the admin tab group.
 const id = (max = 40) => ({ t: 'id', max });
 const int = (min, max) => ({ t: 'int', min, max });
@@ -96,15 +97,17 @@ export const ANALYTICS_EVENTS = Object.freeze({
 
   // Profiles (/workshop?creator=).
   'profile.follow': { area: 'community', props: { on: bool } },
+  'profile.cover': { area: 'community', props: { on: bool } },
 
   // Sign-in (src/catalog/Account.jsx). The server adds its own 'auth.login' when one finishes.
   'auth.login-start': { area: 'auth', props: { from: id() }, key: 'from' },
   'auth.login-done': { area: 'auth', props: {} },
   'auth.logout': { area: 'auth', props: {} },
 
-  // The advertising place (src/Spot.jsx): shown (half of it in view), clicked.
-  'spot.view': { area: 'spot', props: { place: id() }, key: 'place', once: true },
-  'spot.click': { area: 'spot', props: { place: id(), target: oneOf('banner', 'offer') }, key: 'place' },
+  // The advertising places (src/Spot.jsx): a banner shown (half of it in view), once per session on a page; clicked.
+  // `item`: which one. Counted for good in spot_daily (server/site-spot.mjs), read in «Реклама».
+  'spot.view': { area: 'spot', props: { place: id(), item: int(1, 1e9) }, key: 'place', once: ['place', 'item'] },
+  'spot.click': { area: 'spot', props: { place: id(), item: int(1, 1e9), target: oneOf('banner', 'offer') }, key: 'place' },
 
   // Errors (src/site-stats.js): a script error or a failed API call; kept apart (server/analytics.mjs errors).
   'error.js': { area: 'errors', props: { message: text(200), at: id(16), file: id(80), line: int(0, 10_000_000) } },

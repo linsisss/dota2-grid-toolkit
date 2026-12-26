@@ -80,11 +80,15 @@ if (typeof window !== 'undefined') window.gridstudioMissingTranslations = missin
 // Before an entry draws anything: for English, its dictionaries; in Chromium, the current keyboard
 // layout (a Cyrillic one turns an undecided English to Russian). The page's texts are made when it
 // draws (never when a module loads), so a later switch redraws them in the other language.
-let loaders = [], loaded = false;
+let loaders = [];
+const loaded = new Set();
 async function loadDictionaries() {
-  if (loaded) return;
-  await Promise.all(loaders.map((load) => load().then((module) => addTranslations(module.default, module.patterns)).catch(() => {})));
-  loaded = true;
+  await Promise.all(loaders.filter((load) => !loaded.has(load)).map((load) => load().then((module) => { if (loaded.has(load)) return; loaded.add(load); addTranslations(module.default, module.patterns); }).catch(() => {})));
+}
+// Another page in the same document (src/site/Site.jsx): its dictionaries join, at once if the site is English.
+export async function needLanguage(...pageLoaders) {
+  loaders = [...new Set([...loaders, ...pageLoaders])];
+  if (lang === 'en') await loadDictionaries();
 }
 export async function languageReady(...pageLoaders) {
   loaders = pageLoaders;

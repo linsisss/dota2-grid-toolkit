@@ -158,13 +158,12 @@ export class CatalogGuides {
     if (!row) fail(404, 'Нет фото.');
     return this.store.profiles.avatar(this.store.profiles.ensure(row.account).key);
   }
-  // A creator's published guides, newest first (the profile page).
-  byAccount(account, limit = 60) {
-    const rows = this.store.all(`SELECT g.id, g.account, g.published, g.updated, g.modding, r.title, r.category, r.cover, r.text,
+  // One published guide as a card (the profile page).
+  publicCard(id) {
+    const row = this.store.get(`SELECT g.id, g.account, g.published, g.updated, g.modding, r.title, r.category, r.cover, r.text,
       (SELECT count(*) FROM guide_likes l WHERE l.guide=g.id) likes, (SELECT count(*) FROM guide_comments c WHERE c.guide=g.id AND c.state='visible') comments
-      FROM guides g JOIN guide_revisions r ON r.id=g.public_revision WHERE g.account=? AND g.status='approved' ORDER BY g.published DESC LIMIT ?`, account, limit);
-    const people = this.people([account]);
-    return rows.map((row) => this.card(row, people));
+      FROM guides g JOIN guide_revisions r ON r.id=g.public_revision WHERE g.id=? AND g.status='approved'`, id);
+    return this.card(row, this.people([row.account]));
   }
 
   // The published guides an account liked, the latest like first.
@@ -604,7 +603,7 @@ export class CatalogGuides {
     return { items, total: store.get(`SELECT count(*) n FROM guide_revisions r JOIN guides g ON g.id=r.guide WHERE ${where}`, ...args).n, counts };
   }
   // approve / reject (a waiting version), hide / restore (the published guide), resolve (its reports).
-  moderate(revisionId, { action, reason = '' }, { transaction = true, actor = null } = {}) {
+  moderate(revisionId, { action, reason = '', quiet = false }, { transaction = true, actor = null } = {}) {
     const store = this.store;
     const apply = () => {
       const revision = this.revision(Number(revisionId));
@@ -626,7 +625,12 @@ export class CatalogGuides {
         if (!reason) fail(400, 'Укажи причину отказа.');
         store.run("UPDATE guide_revisions SET status='rejected', reason=?, updated=? WHERE id=?", reason, at, revision.id);
         store.run("UPDATE guides SET status=CASE WHEN public_revision IS NULL THEN 'rejected' ELSE status END, updated=? WHERE id=?", at, guide.id);
-        store.rejectNotice('guide', revision.id, guide.account);
+        store.rejectNotice('guide', revision.id, guide.account, quiet);
+      } else if (action === 'recheck') {
+        need(revision.status === 'rejected' && guide.draft_revision === revision.id && guide.status !== 'hidden');
+        store.run("UPDATE guide_revisions SET status='pending', reason='', updated=? WHERE id=?", at, revision.id);
+        store.run("UPDATE guides SET status=CASE WHEN public_revision IS NULL THEN 'pending' ELSE status END, updated=? WHERE id=?", at, guide.id);
+        store.checkAgain('guide', revision.id, 'guide', revision.id);
       } else if (action === 'hide') {
         need(guide.status === 'approved' && guide.public_revision === revision.id);
         store.run("UPDATE guides SET status='hidden', reason=?, updated=? WHERE id=?", reason, at, guide.id);
@@ -637,7 +641,7 @@ export class CatalogGuides {
       } else if (action === 'resolve') {
         store.run('UPDATE guide_reports SET resolved=1 WHERE guide=? AND resolved=0', guide.id);
       } else fail(400, 'Неизвестное действие.');
-      store.audit(guideKey(guide.id), action, actor);
+      store.audit(guideKey(guide.id), action, actor, reason);
       return { id: guide.id, revision: revision.id };
     };
     return transaction ? store.tx(apply) : apply();

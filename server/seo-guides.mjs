@@ -1,137 +1,99 @@
-import { STYLE, counter, escape, seoItems } from './seo-pages.mjs';
-import { SAFE, SEO_TOPICS } from './seo-topics.mjs';
-import { METRIKA_ORIGIN, withMetrika } from '../scripts/metrika.mjs';
+import { DOTA_MENU, MAX_CHOICES, SEO_PICTURES, chips, collect, escape, icon, picture, radio, seoDocument, stage, stepList, workHref, workPicture } from './seo-shell.mjs';
+import { totalsOf } from './seo-pages.mjs';
+import { SEO_GUIDES } from './seo-topics.mjs';
+import { d2pfxPreview } from '../scripts/d2pfx.mjs';
 
 // Answers to what people search (asked for on 2026-10-08: «создать сетку дота 2» and the like found only
-// articles and forums): a page per question, drawn here as plain HTML like the workshop's search pages
-// (server/seo-pages.mjs) — what the tool does, the steps, the answers to the usual questions (FAQ and HowTo
-// structured data) and a big button into the tool. The texts say only what the site really does
-// (the install guides: src/catalog/InstallGuide.jsx, src/customize/BackgroundSteps.jsx, FontPicker.jsx).
-const FIRST_GUIDES = {
-  'sozdat-setku-geroev': {
-    title: 'Редактор сетки героев Dota 2 онлайн — создать свою сетку бесплатно',
-    h1: 'Создать сетку героев Dota 2 онлайн',
-    lead: 'GridStudio — бесплатный редактор сеток героев Dota 2 прямо в браузере. Расставь героев по группам, нарисуй арт из символов или преврати картинку в ASCII-арт, собери сетку по текущей мете — и поставь её в игру одним файлом.',
-    image: 'editor', cta: { href: '/editor', text: 'Открыть редактор' }, more: { href: '/grids', text: 'Готовые сетки' },
-    features: [
-      ['Холст как в игре', 'Размер 1193 × 593 и те же портреты: что видишь в редакторе, то и будет на экране выбора героя.'],
-      ['Группы героев', 'Создавай категории — «Керри», «Мид», «Мои мейны» — и перетаскивай героев мышью.'],
-      ['Арты из символов', 'Рисуй прямо на сетке символами, которые Dota действительно показывает, или вставь готовый арт из библиотеки.'],
-      ['Картинка в ASCII-арт', 'Загрузи любую картинку — редактор сам переведёт её в символы для сетки.'],
-      ['Сетка «По мете»', 'Герои по ролям и винрейту текущего патча по данным STRATZ — за один клик.'],
-      ['Без установки', 'Всё работает в браузере, файлы сохраняются в «Студии», а со входом — в аккаунте на любом устройстве.'],
-    ],
-    steps: ['Открой редактор и создай файл в «Студии» (или открой готовую сетку из мастерской).', 'Добавь группы, перетащи героев, при желании — арт из символов.', 'Нажми «Экспортировать» — скачается файл hero_grid_config.json. Как положить его в игру — в инструкции «Как поставить сетку героев в Dota 2».', 'В Dota 2 открой «Герои» и выбери свою сетку в списке «Сортировка» внизу слева.'],
-    faq: [
-      ['Это бесплатно?', 'Да, полностью: редактор, мастерская и установка — без оплаты и без регистрации. Вход нужен только чтобы публиковать работы и хранить файлы в аккаунте.'],
-      ['Нужно что-то скачивать?', 'Нет, редактор работает в браузере. Скачивается только сам файл сетки hero_grid_config.json.'],
-      ['Можно ли сделать несколько сеток?', 'Да: в одном файле может быть сколько угодно сеток, в игре они переключаются в списке «Сортировка».'],
-      ['Забанят ли за свою сетку?', 'Нет. Сетка героев — встроенная функция Dota 2, редактор лишь собирает тот же файл, который игра пишет сама.'],
-      ['Где взять готовые сетки?', 'В мастерской GridStudio сотни сеток от пользователей: любую можно скачать или открыть в редакторе и переделать под себя.'],
-    ],
-  },
-  'kak-postavit-setku-geroev': {
-    title: 'Как поставить сетку героев в Dota 2 — папка, файл и команда',
-    h1: 'Как поставить сетку героев в Dota 2',
-    lead: 'Сетка героев хранится в одном файле — hero_grid_config.json в папке твоего аккаунта Steam. Поставить её можно вручную или одной командой PowerShell, которая всё сделает сама.',
-    image: 'workshop', cta: { href: '/grids', text: 'Выбрать сетку' }, more: { href: '/editor', text: 'Сделать свою' },
-    sections: [
-      ['Способ 1. Командой PowerShell (Windows)', ['На странице сетки нажми «Как поставить в Dota» → «Командой PowerShell» и скопируй команду.', 'Нажми Win, набери PowerShell и нажми Enter.', 'Вставь команду и нажми Enter. Она сама найдёт папку аккаунта, открытого сейчас в Steam, попросит закрыть Dota 2 и заменит сетки, а прежние сохранит копией.']],
-      ['Способ 2. Файлом вручную', ['Скачай сетку — браузер сохранит файл hero_grid_config.json в «Загрузки».', 'Открой папку Steam\\userdata\\<ID аккаунта>\\570\\remote\\cfg. ID аккаунта — это код друга в Dota 2; на сайте можно вставить ссылку на профиль Steam, и он покажет точный путь.', 'Закрой Dota 2 и положи файл в эту папку с заменой. Имя должно быть ровно hero_grid_config.json — если браузер назвал его «hero_grid_config (1).json», убери « (1)».']],
-      ['После установки', ['Запусти Dota 2, открой «Герои» и выбери сетку в списке «Сортировка» внизу слева.']],
-    ],
-    faq: [
-      ['Сетка не появилась — что делать?', 'Проверь, что Dota 2 была закрыта, когда ты клал файл, что файл называется ровно hero_grid_config.json и что он лежит в папке того аккаунта Steam, под которым ты играешь.'],
-      ['Пропадут ли мои старые сетки?', 'Файл заменяется целиком. Команда PowerShell сохраняет прежний файл копией и даёт команду, чтобы вернуть его. Чтобы оставить свои сетки, открой новую в редакторе: она добавится к твоему файлу.'],
-      ['Где найти ID аккаунта?', 'Это код друга в Dota 2 (вкладка «Друзья»). Или вставь на сайте ссылку на свой профиль Steam — путь к папке найдётся сам.'],
-      ['Это безопасно?', 'Да: сетка героев — встроенная функция игры, файл тот же, что Dota 2 создаёт сама.'],
-    ],
-  },
-  'fon-glavnogo-menyu-dota-2': {
-    title: 'Свой фон в Dota 2 — как поставить картинку, GIF или видео в меню',
-    h1: 'Свой фон главного меню Dota 2',
-    lead: 'В Dota 2 нет настройки фона меню, но его можно заменить своим: картинкой, GIF или видео. GridStudio собирает готовый файл для игры прямо в браузере — ничего не загружается на сервер.',
-    image: 'background', cta: { href: '/customize', text: 'Сделать фон' }, more: { href: '/backgrounds', text: 'Готовые фоны' },
-    features: [
-      ['Картинка, GIF или видео', 'PNG, JPEG, WebP, GIF, MP4 и WebM до 50 МБ. Из видео выбираешь отрезок до 30 секунд, звук убирается.'],
-      ['Превью как в игре', 'Видно меню Dota с твоим фоном: кадр можно двигать, масштабировать, размыть и затемнить.'],
-      ['За героем и под сеткой', 'Можно заменить фон и на странице героя, и под сеткой героев — в том же файле.'],
-      ['Готовые фоны', 'В мастерской сотни фонов от пользователей: аниме, Dota 2, природа, космос.'],
-    ],
-    steps: ['Открой конструктор и перетащи картинку, GIF или видео (или выбери готовый фон в мастерской).', 'Выбери пропорции экрана и кадр, при желании — размытие и затемнение.', 'Нажми «Собрать и установить» и скопируй команду PowerShell: она сама найдёт Dota 2, разложит файлы и включит русскую озвучку.', 'Без команды: скачай сборку «Только файл» и скопируй папку game из архива в dota 2 beta с заменой, затем поставь в Dota русский язык озвучки.', 'Запусти Dota 2: фон уже в главном меню.'],
-    faq: [
-      ['Почему нужна русская озвучка?', 'Моды Dota 2 читает только из папки языка озвучки, а папку для английского не читает. Интерфейс при этом может остаться английским.'],
-      ['Как убрать фон?', 'На странице оформления внизу есть кнопка «Убрать из Dota»: она даст команду, которая уберёт всё от GridStudio. Вручную — удали файл pak02_dir.vpk из папки game\\dota_russian и перезапусти игру.'],
-      ['Фон пропал после обновления', 'После крупного обновления Dota меню иногда меняется: удали файл и собери фон заново — настройки сохранены в «Студии».'],
-      ['Это безопасно?', SAFE],
-    ],
-  },
-  'shrift-dota-2': {
-    title: 'Как поменять шрифт в Dota 2 — любой шрифт с кириллицей',
-    h1: 'Поменять шрифт в Dota 2',
-    lead: 'Шрифт чата, меню и сетки героев в Dota 2 можно заменить своим. GridStudio показывает, как он будет выглядеть в игре, и собирает архив под имена файлов Dota — в браузере, бесплатно.',
-    image: 'font', cta: { href: '/customize?tab=font', text: 'Выбрать шрифт' }, more: { href: '/guides', text: 'Гайды по оформлению' },
-    features: [
-      ['Готовые шрифты с кириллицей', 'Подборка свободных шрифтов, которые нормально выглядят в Dota.'],
-      ['Свой шрифт', 'Загрузи любой TTF или OTF — подойдут статичные шрифты (вариативные Dota не понимает).'],
-      ['Превью в игре', 'Видно чат, меню и сетку героев с выбранным шрифтом до установки.'],
-    ],
-    steps: ['Открой страницу шрифта и выбери шрифт или загрузи свой.', 'Нажми «Собрать и установить» и скопируй команду PowerShell — она поставит шрифт сама и сохранит прежние файлы.', 'Вручную: выбери «Только файл», затем в Steam открой Dota 2 → «Свойства» → «Установленные файлы» → «Обзор», зайди в game\\dota\\panorama\\fonts, сохрани копию папки и скопируй туда файлы из архива с заменой.', 'Если есть папка %TEMP%\\fontconfig — удали её, затем перезапусти Dota 2.'],
-    faq: [
-      ['Как вернуть стандартный шрифт?', 'В Steam: Dota 2 → «Свойства» → «Установленные файлы» → «Проверить целостность файлов игры». Или нажми на странице оформления «Убрать из Dota» и вставь команду в PowerShell.'],
-      ['Шрифт не поменялся', 'Удали папку %TEMP%\\fontconfig (вставь %TEMP% в адресную строку проводника) и перезапусти игру.'],
-      ['Это безопасно?', SAFE],
-    ],
-  },
-};
-// The first four, and a page per system of the site (server/seo-topics.mjs).
-export const SEO_GUIDES = { ...FIRST_GUIDES, ...SEO_TOPICS };
+// articles and forums): a page per question (server/seo-topics.mjs), drawn here as plain HTML in the site's frame
+// (server/seo-shell.mjs): a line, the button into the tool, a big picture to try things on, the steps and the
+// answers (FAQ and HowTo structured data say the same words).
+export { SEO_GUIDES };
 export const seoGuidePaths = () => Object.keys(SEO_GUIDES).map((slug) => `/${slug}`);
 
-const WORDS = {
-  ru: { how: 'Как это сделать', faq: 'Частые вопросы', more: 'Ещё о Dota 2 на GridStudio', foot: 'GridStudio — сетки героев, фоны и шрифты для Dota 2. Бесплатно, в браузере.', locale: 'ru_RU',
-    nav: [['/customize', 'Оформление'], ['/editor', 'Редактор'], ['/grids', 'Сетки героев'], ['/backgrounds', 'Фоны'], ['/workshop', 'Мастерская'], ['/guides', 'Гайды'], ['/dotadle', 'Dotadle']] },
-  en: { how: 'How to do it', faq: 'Questions', more: 'More for Dota 2 on GridStudio', foot: 'GridStudio — hero grids, backgrounds and fonts for Dota 2. Free, in the browser.', locale: 'en_US',
-    nav: [['/customize?lang=en', 'Customization'], ['/editor?lang=en', 'Editor'], ['/workshop?lang=en', 'Workshop'], ['/guides?lang=en', 'Guides'], ['/dotadle?lang=en', 'Dotadle']] },
+// ---- What the big picture shows ------------------------------------------------------------------------
+// A look is { items: [{ title, href?, layer, tile }], over, use }: `layer` stands on the big picture, `tile` in the
+// row under it; `use`: the link that takes the chosen work.
+const works = (section) => (list) => (list ? collect(list, section, '', MAX_CHOICES) : []).map((item) => ({ title: item.title, href: workHref(section, item), ...(section === 'backgrounds' ? { use: `/customize?background=${item.id}` } : {}),
+  layer: workPicture(section, item), tile: workPicture(section, item, { alt: item.title, lazy: true }) }));
+const backgrounds = works('backgrounds'), grids = works('grids');
+const own = (name, title) => ({ title, layer: picture(`${SEO_PICTURES}${name}.webp`), tile: picture(`${SEO_PICTURES}${name}.webp`, { alt: title, lazy: true }) });
+const HUDS = [['valve', 'Как в Dota'], ['black', 'Black Hud'], ['blue', 'Blue Web Hud'], ['purple', 'Purple Hud'], ['kawaii', 'Kawaii Hud']];
+// d2pfx's cursor packs by hrdq: the pictures come from where the constructor takes them (scripts/d2pfx.mjs), never from here.
+const CURSORS = ['Earthshaker', 'Diretide', 'Emerald', 'Necronub', 'Holy Flame', 'Chaos Knight'];
+const FONTS = [['Playfair Display', 600], ['Comic Relief', 400], ['Cormorant Unicase', 600], ['Oswald', 500]];
+// A sheet of eight arts of the editor's library, four in a row.
+const ARTS = ['Techies', 'Drow Ranger', 'Undying', 'Vergil', 'Punpun', 'Supra'];
+const art = (at) => `<span class="art" role="img" aria-label="${ARTS[at]}" style="background-position:${at % 4 * 100 / 3}% ${Math.floor(at / 4) * 100}%"></span>`;
+const FACES = [35, 14, 7, 25, 3, 29, 18];
+const FOLDER = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.9L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
+const TREE = `<div class="tree">${['Steam', 'userdata', 'твой ID', '570', 'remote', 'cfg'].map((name, at) => `<span style="--at:${at}">${FOLDER}${name}</span>`).join('')}<b style="--at:6">${icon('files')}hero_grid_config.json</b></div>`;
+const LOOKS = {
+  menu: { items: backgrounds, over: DOTA_MENU, use: true },
+  widgets: { items: backgrounds, over: `${DOTA_MENU}<div class="clock"><b>20:34</b><span>пятница, 25 декабря</span></div>`, use: true },
+  loading: { items: backgrounds, over: '<div class="loading"><span>Нажми Alt, чтобы увидеть радиус атаки</span><i></i></div>', use: true },
+  grids: { items: grids, use: true },
+  folder: { items: grids, over: TREE },
+  positions: { items: (list) => [own('positions', 'По позициям'), ...grids(list).slice(0, MAX_CHOICES - 1)], use: true },
+  portraits: { items: grids, over: `<div class="faces">${FACES.map((at) => `<i style="background-position:${at % 12 * 100 / 11}% ${Math.floor(at / 12) * 50}%"></i>`).join('')}</div>`, use: true },
+  hud: { items: () => HUDS.map(([name, title]) => own(`hud-${name}`, title)) },
+  cursor: { items: () => CURSORS.map((name) => { const src = d2pfxPreview(`assets/previews/cursors/${encodeURIComponent(`${name} Cursor`)}.webp`); return { title: name, layer: picture(src), tile: picture(src, { alt: name }) }; }),
+    note: 'Наборы автора hrdq из коллекции <a href="https://h6rd.github.io/Dota2PornFxWeb/?category=cursors" rel="noreferrer">Dota2PornFX</a>' },
+  font: { items: () => FONTS.map(([name, weight]) => ({ title: name, layer: `<div class="words" style="font-family:'${name}';font-weight:${weight}"><b>${name}</b><span>Рошан через 30 секунд, купите сентри</span><small>Герои, арсенал, просмотр, 1234567890</small></div>`,
+    tile: `<span class="letters" style="font-family:'${name}';font-weight:${weight}">Абв Dota</span>` })),
+    fonts: FONTS.map(([name, weight]) => `&amp;family=${name.replace(/ /g, '+')}:wght@${weight}`).join('') },
+  arts: { items: () => ARTS.map((title, at) => ({ title, layer: art(at), tile: art(at) })) },
 };
-// `list(section, tag, page)`: the workshop's list for a page's gallery, as in seoPage.
+
+const WORDS = {
+  ru: { how: 'Как поставить', faq: 'Вопросы', more: 'Что ещё можно поменять', set: 'Поставить', open: 'Открыть', quote: '«»' },
+  en: { how: 'How to install', faq: 'Questions', more: 'More for Dota 2', set: 'Install', open: 'Open', quote: '“”' },
+};
+const GUIDE_STYLE = `
+.top{display:grid;grid-template-columns:minmax(300px,.63fr) minmax(0,1fr);gap:40px;align-items:center}.top-text{display:grid;gap:16px}.top .buttons{margin-top:8px}
+.over{pointer-events:none}.clock{display:grid;align-content:start;justify-items:center;padding-top:11%;color:#fff;text-shadow:0 2px 12px #000}.clock b{font-size:9cqw;font-weight:500;line-height:1}.clock span{font-size:2.5cqw}
+.loading{display:grid;align-content:end;justify-items:center;gap:10px;padding:0 20% 7%;color:#fff;font-size:max(12px,2.2cqw);font-weight:600;text-shadow:0 1px 6px #000}.loading i{width:100%;height:4px;border-radius:2px;background:linear-gradient(90deg,#fff 62%,#fff3 0)}
+.stage>.faces{inset:auto 0 0;display:flex;justify-content:center;gap:1.200cqw;padding:1.800cqw;background:#0d0c11f0}.faces i{width:11%;aspect-ratio:106/140;border-radius:6px;background:url(${SEO_PICTURES}heroes.webp) 0 0/1200% 300%}
+.art{display:block;aspect-ratio:264/200;background:url(${SEO_PICTURES}arts.webp) 0 0/400% 200%}.stage>.look:has(>.art){display:grid;place-items:center;background:#141318}.stage .art{height:92%}.pick .art{margin:6px 14%}
+.words{display:grid;align-content:center;gap:2cqw;height:100%;padding:0 7%}.words b{font:inherit;font-size:6.800cqw;line-height:1.1}.words span{font-size:3.500cqw;line-height:1.3}.words small{color:var(--gs-muted);font-size:2.700cqw}.pic:has(.letters,.art){aspect-ratio:auto}.letters{display:grid;place-items:center;height:84px;padding:0 8px;font-size:22px;white-space:nowrap}
+main .stage:has(.tree){aspect-ratio:16/9}.tree{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 6%;background:var(--gs-field);font-size:clamp(13px,2.4cqw,17px);color:#d8d6e2}.tree>*{display:flex;align-items:center;gap:10px;min-height:min(34px,5cqw);margin-left:calc(var(--at)*3.200cqw)}.tree svg{flex:none;color:var(--gs-accent)}.tree b{align-self:start;min-height:42px;padding:0 14px;border-radius:8px;background:var(--gs-feature);color:#fff}
+.try{display:grid;gap:14px}.try-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px}.try-head a{min-width:0;color:var(--gs-accent);font-weight:600}.try-head a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.try-head a:hover{color:var(--gs-accent-hover)}.try-head h2{flex:none}.try .picks{grid-template-columns:repeat(var(--n),minmax(0,1fr))}.note{color:var(--gs-muted);font-size:14px}.note a{color:var(--gs-accent)}
+.answers{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1fr);gap:32px 48px;align-items:start}.answers>div{display:grid;gap:16px}
+.faq{display:grid;gap:8px}.faq details{border-radius:10px;background:var(--gs-surface);transition:background-color .2s}.faq details:hover{background:var(--gs-raised)}.faq summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:8px 18px;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;list-style:none}.faq summary::-webkit-details-marker{display:none}.faq svg{flex:none;color:var(--gs-muted);transition:rotate .3s var(--gs-out)}.faq [open] svg{rotate:180deg}
+.faq p{max-width:44em;padding:2px 18px 16px;color:var(--gs-text)}.faq details::details-content{height:0;overflow:clip;transition:height .3s var(--gs-out),content-visibility .3s allow-discrete}.faq details[open]::details-content{height:auto}
+.others{display:grid;gap:14px}
+@media(max-width:1180px){.top{grid-template-columns:minmax(260px,.8fr) minmax(0,1fr);gap:28px}h1{font-size:30px}}
+@media(max-width:760px){main{gap:22px}.top{grid-template-columns:minmax(0,1fr);gap:16px}.top-text{display:contents}.top h1{order:0}.top .lead{margin-top:-8px}.top .stage{order:1}.top .buttons{order:2;display:grid;margin:0}.top .button{min-height:48px}.answers{grid-template-columns:minmax(0,1fr);gap:26px}
+.others{order:-1}.others h2{display:none}.try .picks{grid-template-columns:none}.try-head a{display:none!important}}`;
+
+// `list(section, tag, page)`: the workshop's list, for the works on the page.
 export function seoGuide(slug, { origin, list = null }) {
   const page = Object.hasOwn(SEO_GUIDES, slug) ? SEO_GUIDES[slug] : null;
   if (!page) return null;
-  const lang = page.lang || 'ru', words = WORDS[lang];
+  const lang = page.lang || 'ru', words = WORDS[lang], look = LOOKS[page.look], items = look.items(list);
   const url = `${origin}/${slug}`, image = `${origin}/assets/og/${page.image}.jpg`;
-  const steps = page.steps || page.sections.flatMap(([, list]) => list);
   const structured = [
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: page.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
-    { '@context': 'https://schema.org', '@type': 'HowTo', name: page.h1, description: page.lead, image, step: steps.map((text, i) => ({ '@type': 'HowToStep', position: i + 1, text })) },
+    { '@context': 'https://schema.org', '@type': 'HowTo', name: page.h1, description: page.lead, image, step: page.steps.map((text, i) => ({ '@type': 'HowToStep', position: i + 1, text })) },
   ];
-  const others = Object.entries(SEO_GUIDES).filter(([key, other]) => key !== slug && (other.lang || 'ru') === lang).map(([key, other]) => `<li><a href="/${key}">${escape(other.h1)}</a></li>`).join('');
-  // The same page in the other language, for search engines and as a link in the header.
-  const pair = page.pair || Object.keys(SEO_GUIDES).find((key) => SEO_GUIDES[key].pair === slug), other = lang === 'en' ? 'ru' : 'en';
-  const languages = pair ? `<link rel="alternate" hreflang="${lang}" href="${escape(url)}"><link rel="alternate" hreflang="${other}" href="${escape(`${origin}/${pair}`)}">` : '';
-  const gallery = page.gallery && list ? seoItems(page.gallery.section, page.gallery.tag, list, 12) : '';
-  const body = [
-    gallery ? `<h2>${escape(page.gallery.title)}</h2>${gallery}` : '',
-    page.features ? `<ul class="features">${page.features.map(([name, text]) => `<li><b>${escape(name)}</b><span>${escape(text)}</span></li>`).join('')}</ul>` : '',
-    page.steps ? `<h2>${words.how}</h2><ol>${page.steps.map((step) => `<li>${escape(step)}</li>`).join('')}</ol>` : '',
-    ...(page.sections || []).map(([title, list]) => `<h2>${escape(title)}</h2><ol>${list.map((step) => `<li>${escape(step)}</li>`).join('')}</ol>`),
-    `<h2>${words.faq}</h2><dl class="faq">${page.faq.map(([q, a]) => `<dt>${escape(q)}</dt><dd>${escape(a)}</dd>`).join('')}</dl>`,
-  ].join('\n');
-  return withMetrika(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escape(page.title)} | GridStudio</title><meta name="description" content="${escape(page.lead)}"><link rel="canonical" href="${escape(url)}">${languages}
-<meta property="og:type" content="article"><meta property="og:site_name" content="GridStudio"><meta property="og:locale" content="${words.locale}"><meta property="og:title" content="${escape(page.title)}">
-<meta property="og:description" content="${escape(page.lead)}"><meta property="og:url" content="${escape(url)}"><meta property="og:image" content="${escape(image)}"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#15141a"><style>${STYLE}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:32px;align-items:center;margin-top:26px}.hero img{width:100%;height:auto;border-radius:14px;border:1px solid #ffffff1c}
-.features{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:28px 0 0;padding:0;list-style:none}.features li{display:grid;align-content:start;gap:4px;padding:14px 16px;border:1px solid #ffffff1c;border-radius:12px;background:#1b1922}.features span{color:#afa7bf;font-size:14px}
-ol li{margin:6px 0}.faq{margin:0;max-width:860px}.faq dt{margin-top:18px;font-weight:600}.faq dd{margin:4px 0 0;color:#afa7bf}.others{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 20px;margin:0;padding:0;list-style:none}.others a{color:#c4b5ed}
-@media(max-width:860px){.hero{grid-template-columns:1fr}}</style>
-${structured.map((item) => `<script type="application/ld+json">${JSON.stringify(item).replace(/</g, '\\u003c')}</script>`).join('')}</head><body>
-<header><a href="/">GridStudio</a><nav>${words.nav.map(([href, name]) => `<a href="${href}">${name}</a>`).join('')}${pair ? `<a href="/${pair}" hreflang="${other}">${other.toUpperCase()}</a>` : ''}</nav></header>
-<main><div class="hero"><div><h1>${escape(page.h1)}</h1><p class="lead">${escape(page.lead)}</p>
-<p class="cta"><a href="${page.cta.href}">${escape(page.cta.text)}</a><a href="${page.more.href}">${escape(page.more.text)}</a></p></div>
-<img src="${escape(image)}" alt="${escape(page.h1)}" width="1200" height="630"></div>
-${body}
-<h2>${words.more}</h2><ul class="others">${others}</ul>
-</main><footer>${words.foot}</footer>${counter(`seo:guide/${slug}`, lang)}</body></html>`, origin === METRIKA_ORIGIN);
+  // The same page in the other language, for search engines and in the footer.
+  const pair = page.pair || Object.keys(SEO_GUIDES).find((key) => SEO_GUIDES[key].pair === slug) || '';
+  const languages = pair ? [{ lang, url }, { lang: lang === 'en' ? 'ru' : 'en', url: `${origin}/${pair}` }] : [];
+  const others = Object.entries(SEO_GUIDES).filter(([, other]) => (other.lang || 'ru') === lang).map(([key, other]) => ({ href: `/${key}`, name: other.name, active: key === slug }));
+  // The folders stand over the row's pictures: there is nothing to choose, the works are only links.
+  const still = page.look === 'folder', english = lang === 'en' ? '&lang=en' : '';
+  const layers = still ? [] : items.map((item, at) => `<div class="look p${at}">${item.layer}</div>`);
+  const shown = stage(layers.length || still ? layers : [picture(image.slice(origin.length), { alt: page.h1 })], layers.length || still ? look.over : '');
+  const tiles = items.map((item, at) => {
+    const name = item.href ? `<a class="pick-name" href="${escape(item.href + english)}">${escape(item.title)}</a>` : `<span class="pick-name">${escape(item.title)}</span>`;
+    return `<li class="pick">${still ? `<a href="${escape(item.href)}" tabindex="-1"><span class="pic">${item.tile}</span></a>` : `${radio(at)}<label for="t${at}"><span class="pic">${item.tile}</span></label>`}${name}</li>`;
+  }).join('');
+  const use = look.use ? items.map((item, at) => (item.href ? `<a class="q${at}" href="${escape((item.use || item.href) + english)}"><span>${(item.use || item.href).startsWith('/customize') ? words.set : words.open} ${words.quote[0]}${escape(item.title)}${words.quote[1]}</span></a>` : '')).join('') : '';
+  const body = `<section class="top"><div class="top-text"><h1>${escape(page.h1)}</h1><p class="lead">${escape(page.text)}</p>
+<div class="buttons"><a class="button primary" href="${escape(page.cta.href)}">${escape(page.cta.text)}</a><a class="button" href="${escape(page.more.href)}">${escape(page.more.text)}</a></div></div>${shown}</section>
+${tiles ? `<section class="try"><div class="try-head"><h2>${escape(page.tryOn)}</h2>${use}</div><ul class="picks is-strip" style="--n:${Math.max(4, items.length)}">${tiles}</ul>${look.note ? `<p class="note">${look.note}</p>` : ''}</section>` : ''}
+<section class="answers"><div><h2>${page.how || words.how}</h2>${stepList(page.steps)}${page.stratz ? '<p class="note"><a href="https://stratz.com" rel="noreferrer">Powered by STRATZ</a></p>' : ''}</div>
+<div><h2>${words.faq}</h2><div class="faq">${page.faq.map(([q, a], at) => `<details name="faq"${at ? '' : ' open'}><summary>${escape(q)}${icon('chevron', 18)}</summary><p>${escape(a)}</p></details>`).join('')}</div></div></section>
+<section class="others"><h2>${words.more}</h2>${chips(others)}</section>`;
+  return seoDocument({ lang, origin, url, title: `${page.title} | GridStudio`, shareTitle: page.title, description: page.lead, image, type: 'article', languages, structured, fonts: look.fonts || '', style: GUIDE_STYLE,
+    totals: list ? totalsOf(list) : null, pair, page: `seo:guide/${slug}`, body });
 }

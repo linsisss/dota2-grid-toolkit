@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { CATALOG_PATH, catalogAPI } from './api.js';
+import { catalogAPI } from './api.js';
 import { Icon } from './Common.jsx';
+import { ShellTop } from '../shell/SiteShell.jsx';
 import { locale, t } from '../../scripts/i18n.mjs';
 
 // «Реклама» (asked for on 2026-10-05: «страница рекламы, где будет скриншот статистики за вчера и
 // позавчера, расписано всё для рекламодателей и куда писать»), from the button at the top of the
 // landing page and the workshop. The numbers are not a picture: they come from GET /audience
-// (server/site-stats.mjs audience), so they are yesterday's every day. Classes are `mk-*` («media
+// (server/site-stats.mjs audience), so they are yesterday's every day. The places and their sizes are not here: the
+// owner shows them by a separate link (docs/design.md, «Рекламные места»). Classes are `mk-*` («media
 // kit»), never `ad-*`: EasyList hides `.ad-list` and the like, even from the owner.
 export const ADVERTISE_CONTACT = 'https://t.me/gridstudiome?direct';
 const number = (value) => Number(value || 0).toLocaleString(locale);
@@ -39,26 +41,15 @@ function Numbers({ data }) {
 
 export default function Advertise() {
   const [data, setData] = useState(null), [error, setError] = useState('');
-  useEffect(() => { const previous = document.title; document.title = t('Реклама на GridStudio'); return () => { document.title = previous; }; }, []);
+  useEffect(() => { document.title = t('Реклама на GridStudio'); }, []);
   useEffect(() => { catalogAPI('/audience').then(setData, (problem) => setError(problem.message)); }, []);
   const write = <a className="catalog-button primary mk-write" href={ADVERTISE_CONTACT} target="_blank" rel="noopener noreferrer"><Icon name="telegram"/>{t('Написать по рекламе')}</a>;
-  return <>
-    <a className="catalog-back" href={CATALOG_PATH}><Icon name="back"/>{t('В мастерскую')}</a>
-    <article className="mk-page">
-      <header className="mk-head"><div>
-        <h1>{t('Реклама на GridStudio')}</h1>
-        <p>{t('GridStudio — сайт для тех, кто настраивает Dota 2 под себя: сетки героев, фоны главного меню, шрифты и гайды. Сюда приходят люди, которые много играют в Dota и сами меняют её вид.')}</p>
-      </div>{write}</header>
-
-      <section><h2>{t('Аудитория')}</h2>
-        {data ? <Numbers data={data}/> : error ? <p className="catalog-muted">{error}</p> : <p role="status" className="catalog-muted">{t('Загружаем статистику…')}</p>}
-        <p className="catalog-muted mk-note">{t('Цифры живые: обновляются сами, сутки — по московскому времени. Роботы и поисковики не считаются. Подробную статистику за любой период покажем по запросу.')}</p>
-      </section>
-
-      <section className="mk-contact"><h2>{t('Как разместить')}</h2>
-        <p>{t('Напишите в Telegram: что рекламируете, ссылку и на какой срок.')}</p>
-        {write}
-      </section>
-    </article>
-  </>;
+  return <article className="mk-page">
+    <ShellTop><h1>{t('Реклама на GridStudio')}</h1></ShellTop>
+    <div className="mk-lead"><p>{t('GridStudio — сайт для тех, кто настраивает Dota 2 под себя: сетки героев, фоны главного меню, шрифты и гайды. Сюда приходят люди, которые много играют в Dota и сами меняют её вид.')}</p>{write}</div>
+    <section><h2>{t('Аудитория')}</h2>
+      {data ? <Numbers data={data}/> : error ? <p className="catalog-muted">{error}</p> : <p role="status" className="catalog-muted">{t('Загружаем статистику…')}</p>}
+      <p className="catalog-muted mk-note">{t('Цифры живые: обновляются сами, сутки — по московскому времени. Роботы и поисковики не считаются. Подробную статистику за любой период покажем по запросу.')}</p></section>
+    <section className="mk-contact"><div><h2>{t('Как разместить')}</h2><p>{t('Напишите в Telegram: что рекламируете, ссылку и на какой срок.')}</p></div>{write}</section>
+  </article>;
 }

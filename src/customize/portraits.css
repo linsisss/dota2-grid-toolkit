@@ -11,7 +11,7 @@
 
 .hp-find { position:relative; }
 .hp-find-field { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid var(--cat-line); border-radius:9px; background:var(--cat-field); color:var(--cat-muted); }
-.hp-find-field:focus-within { border-color:var(--cat-accent); }
+:root[data-keys] .hp-find-field:focus-within { border-color:var(--cat-accent); }
 .hp-find-field input { flex:1; min-width:0; height:42px!important; margin:0!important; padding:0!important; border:0!important; border-radius:0!important; background:none!important; box-shadow:none!important; color:var(--cat-ink); font:inherit; outline:none; }
 .hp-find-list { position:absolute; z-index:5; left:0; right:0; top:calc(100% + 4px); max-height:300px; margin:0; padding:4px; overflow:auto; border:1px solid var(--cat-line); border-radius:9px; background:var(--cat-panel); box-shadow:0 14px 40px #0009; list-style:none; }
 .hp-find-list li { display:flex; align-items:center; gap:10px; padding:4px 8px; border-radius:6px; cursor:pointer; }

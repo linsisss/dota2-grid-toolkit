@@ -246,7 +246,7 @@ test('the admin journal lists people’s decisions, on the site and in Telegram,
   assert.equal((await reader('/admin/journal')).status, 403);
   const journal = (await admin('/admin/journal')).body.items;
   assert.deepEqual(journal.slice(0, 2).map((item) => [item.label, item.via, item.kindLabel, item.title, item.actor.name]),
-    [['Отклонено', 'telegram', 'Гайд', 'Второй гайд', 'Модератор в Telegram'], ['Одобрено', 'site', 'Гайд', 'Первый гайд', 'U1253427']]);
+    [['Отклонено', 'telegram', 'Гайд', 'Второй гайд', 'Модератор в Telegram'], ['Одобрено', 'site', 'Гайд', 'Первый гайд', store.profiles.creator('1253427').name]]);
   assert.equal(journal[1].link, `guides?id=${first}`);
   assert.equal(second.length, 12);
 });

@@ -26,12 +26,12 @@ const opening = (event) => { event.preventDefault(); openCommunity(); };
 // The headers: the Telegram logo and «Чат и новости» (the logo alone on narrow screens).
 export function CommunityLink({ className = '' }) {
   return <a className={`community-link ${className}`} href={COMMUNITY.chat} target="_blank" rel="noreferrer" onClick={opening} aria-haspopup="dialog"
-    title={t('Чат пользователей и канал с новостями')}><Icon name="telegramLogo" size={18}/><span>{t('Чат и новости')}</span></a>;
+    title={t('Чат пользователей и канал с новостями')}><Icon name="telegram" size={18}/><span>{t('Чат и новости')}</span></a>;
 }
 // The Studio's side menu: a card that says what the chat is for.
 export function CommunityCard() {
   return <a className="community-side" href={COMMUNITY.chat} target="_blank" rel="noreferrer" onClick={opening} aria-haspopup="dialog">
-    <span className="community-side-icon"><Icon name="telegramLogo" size={20}/></span>
+    <span className="community-side-icon"><Icon name="telegram" size={20}/></span>
     <span><strong>{t('Нашёл баг или есть идея?')}</strong><small>{t('Пиши в чат пользователей')}</small></span>
     <Icon name="chevronRight" size={16}/></a>;
 }

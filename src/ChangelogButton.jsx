@@ -56,14 +56,14 @@ function ChangelogDialog({ close: done }) {
     onAnimationEnd={(e) => { if (closing && e.target === ref.current) done(); }}>
     <header>
       <div><h2 id="changelogTitle">{t('Что нового')}</h2><span>{t('Сейчас на сайте — версия {version}', { version: APP_VERSION })}</span></div>
-      <button type="button" aria-label={t('Закрыть')} onClick={close}>×</button>
+      <button type="button" aria-label={t('Закрыть')} onClick={close}><Icon name="close"/></button>
     </header>
     <div className="changelog-body">
       {error ? <p>{t('Не удалось загрузить список изменений.')}</p> : !releases ? <p>{t('Загружаем…')}</p>
         : releases.map((release, i) => <Release key={release.version} release={release} latest={i === 0} index={i}/>)}
     </div>
-    <footer><a href={FULL} target="_blank" rel="noreferrer">{t('Полный список изменений на GitHub ↗')}</a>
-      <a className="changelog-channel" href={COMMUNITY.channel} target="_blank" rel="noreferrer"><Icon name="telegramLogo" size={15}/>{t('Новости проекта — в Telegram-канале')}</a></footer>
+    <footer><a href={FULL} target="_blank" rel="noreferrer">{t('Полный список изменений на GitHub')}<Icon name="external" size={14}/></a>
+      <a className="changelog-channel" href={COMMUNITY.channel} target="_blank" rel="noreferrer"><Icon name="telegram" size={15}/>{t('Новости проекта — в Telegram-канале')}</a></footer>
   </dialog>;
 }
 

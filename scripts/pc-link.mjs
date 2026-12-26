@@ -14,6 +14,7 @@ export function pcCode(url) {
   }
   if (path === '/workshop' || path === '/catalog') {
     const id = query.get('id') || '', creator = query.get('creator') || '';
+    if (query.has('backgrounds') && /^[1-9]\d{0,9}$/.test(id)) return `b${id}`;
     return UUID.test(id) ? `w${id.replace(/-/g, '').toLowerCase()}` : KEY.test(creator) ? `c${creator}` : query.has('backgrounds') ? 's' : 'k';
   }
   if (path === '/guides') { const id = query.get('id') || ''; return KEY.test(id) ? `g${id}` : 'u'; }

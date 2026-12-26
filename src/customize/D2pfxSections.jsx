@@ -38,10 +38,10 @@ const NOTES = () => ({
   items: t('Иконки взяты с {site}. Все работы принадлежат их авторам — автор указан у каждой.')
 });
 const HINTS = () => ({
-  hudskin: t('Скин рисуется прямо в превью матча: эмулятор Panorama раскладывает HUD с файлами Valve и с файлами скина, и разница ложится на снятый HUD Dota — портрет, иконки и цифры остаются игровыми. «Вид HUD» (подложки, оттенок, размер) работает и поверх скина.'),
+  hudskin: t('Скин сразу виден на экране матча. Подложки, оттенок и размер из «Вида HUD» работают и с ним.'),
   hudparts: t('Миникарта, таймер, таблица счёта и магазин — по отдельности, поверх HUD-скина или без него.'),
   menuparts: t('Верхняя панель, кнопка «Играть», поиск игры, окно «Игра готова» и карточки режимов в главном меню.'),
-  click: t('Правый клик по земле в превью матча — тот же клик: частицы мода разобраны из его файлов и играют здесь так, как их считает Dota.'),
+  click: t('Нажми правой кнопкой на землю, чтобы увидеть клик.'),
   pings: t('Значок и вспышка, когда отмечаешь место на карте (Alt + клик).'),
   deny: t('Знак над своим крипом, когда добиваешь его (денай).'),
   voice: t('Значок у того, кто говорит в голосовом чате.'),
@@ -83,8 +83,8 @@ export function useD2pfx() {
   const states = Object.fromEntries(D2PFX_SECTION_IDS.map((id) => [id, picksOf(id).length ? 'changed' : 'default']));
   const summary = Object.fromEntries(D2PFX_SECTION_IDS.map((id) => {
     const picks = picksOf(id);
-    const line = picks.length === 1 ? `${picks[0].label} · ${creditLine(picks[0].credits)}` : picks.map((mod) => mod.label).join(', ');
-    return [id, picks.length && plan.conflicts.some((c) => c.winner.section === id || c.loser.section === id) ? `${line} · ${t('есть общие файлы')}` : line];
+    const line = picks.length === 1 ? `${picks[0].label}, ${creditLine(picks[0].credits)}` : picks.map((mod) => mod.label).join(', ');
+    return [id, picks.length && plan.conflicts.some((c) => c.winner.section === id || c.loser.section === id) ? `${line}, ${t('есть общие файлы')}` : line];
   }));
   const conflictsOf = (section) => plan.conflicts.filter((c) => c.winner.section === section || c.loser.section === section);
   // Sizes: each mod's game files as d2pfx has them; a file another choice keeps makes it «≈».
@@ -170,12 +170,12 @@ function Chosen({ mod, d2, section }) {
     {zoom && <Zoom mod={mod} onClose={() => setZoom(false)}/>}
     <div className="d2-chosen-text">
       <b>{mod.label}</b><PackCredits pack={mod}/><FixNote mod={mod}/>
-      <small>{t('Файлов: {count}', { count: mod.count })} · {sizeText(mod.bytes)} · <a href={mod.page} target="_blank" rel="noopener noreferrer">{t('мод на d2pfx')}</a>{mod.youtube && <> · <a href={mod.youtube} target="_blank" rel="noopener noreferrer">{t('видео')}</a></>}</small>
-      {render === 'drawn' && <small className="d2-ok"><Icon name="check" size={13}/>{t('В превью матча слева: его текстуры, стили и разметку раскладывает эмулятор Panorama, а на снятый HUD Dota переносится только то, что мод меняет.')} <button type="button" className="d2-link" onClick={() => setZoom(true)}>{mod.video ? t('видео d2pfx') : t('картинка d2pfx')}</button></small>}
-      {render === 'none' && <small className="d2-warn">{mod.section === 'hudparts' && /minimap/.test(mod.id) ? t('Цвет миникарты рисует сам движок Dota, не интерфейс — в превью его нет, поэтому здесь картинка d2pfx.') : mod.section === 'hudparts' ? t('Таблица счёта и магазин в превью закрыты — поэтому здесь картинка d2pfx.') : t('Этот мод в превью не нарисовать — поэтому здесь картинка d2pfx.')}</small>}
-      {/^(grey|purple|dark-grey|black)-minimap$/.test(mod.id) && <small className="d2-warn">{t('Меняет упрощённую миникарту: работает с настройкой Dota «Упрощённая миникарта». Превью показывает её картинку на основной карте, без значков (миникарта в снятом HUD — карта демо-режима).')}</small>}
-      {/^(winter|black-realistic)-minimap$/.test(mod.id) && <small className="d2-warn">{t('Меняет обычную миникарту, не упрощённую. Превью показывает её картинку на основной карте, без значков.')}</small>}
-      {mod.id === 'larger-minimap' && <small className="d2-warn">{t('Работает только с настройкой Dota «Очень большая миникарта» — превью показывает её включённой.')}</small>}
+      <small>{t('Файлов: {count}', { count: mod.count })}, {sizeText(mod.bytes)}, <a href={mod.page} target="_blank" rel="noopener noreferrer">{t('мод на d2pfx')}</a>{mod.youtube && <>, <a href={mod.youtube} target="_blank" rel="noopener noreferrer">{t('видео')}</a></>}</small>
+      {render === 'drawn' && <small className="d2-ok"><Icon name="check" size={13}/>{t('Виден на экране матча.')} <button type="button" className="d2-link" onClick={() => setZoom(true)}>{mod.video ? t('видео d2pfx') : t('картинка d2pfx')}</button></small>}
+      {render === 'none' && <small className="d2-warn">{mod.section === 'hudparts' && /minimap/.test(mod.id) ? t('На экране матча цвет миникарты не виден, поэтому здесь картинка d2pfx.') : mod.section === 'hudparts' ? t('Таблица счёта и магазин на экране матча закрыты, поэтому здесь картинка d2pfx.') : t('На экране этот мод не виден, поэтому здесь картинка d2pfx.')}</small>}
+      {/^(grey|purple|dark-grey|black)-minimap$/.test(mod.id) && <small className="d2-warn">{t('Работает с настройкой Dota «Упрощённая миникарта».')}</small>}
+      {/^(winter|black-realistic)-minimap$/.test(mod.id) && <small className="d2-warn">{t('Меняет обычную миникарту, не упрощённую.')}</small>}
+      {mod.id === 'larger-minimap' && <small className="d2-warn">{t('Работает только с настройкой Dota «Очень большая миникарта».')}</small>}
       {(mod.restyle || mod.layout) && <small className="d2-warn">{mod.layout ? t('Заменяет разметку и стили HUD Dota целиком.') : t('Заменяет стили Dota целиком.')} {t('После крупного обновления Dota вид может съехать — тогда сбрось или собери файл заново, когда мод обновят на d2pfx.')}</small>}
       {lost.map((c) => <small key={c.winner.id} className="d2-clash" role="note"><Icon name="alert" size={13}/><span>{rich(t('Файлов, общих с {them}: {count}. Из двух файлов в игре может быть только один — в сборку идут файлы {them}, остальное от «{name}» остаётся.'), { them: <b>{quote(c.winner.label)}{where(c.winner)}</b>, count: c.paths.length, name: mod.label })}</span></small>)}
       {kept.map((c) => <small key={c.loser.id} className="d2-clash" role="note"><Icon name="alert" size={13}/><span>{rich(t('Файлов, общих с {them}: {count}. Из двух файлов в игре может быть только один — в сборку идут файлы «{name}».'), { them: <b>{quote(c.loser.label)}{where(c.loser)}</b>, count: c.paths.length, name: mod.label })}</span></small>)}

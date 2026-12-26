@@ -24,6 +24,10 @@
 export const GRID_HASHES = 128;
 export const GRID_SIMILAR = 0.35;
 export const BACKGROUND_SIMILAR = 0.5;
+// From this on it is a copy, and somebody else's copy does not go to the moderators (asked for on 2026-12-26, they had turned
+// down 75 of 87 such backgrounds by hand since October): a grid is refused as it is sent, a background as soon as it is compared.
+// Two grids of a few categories can be alike by chance: under COPY_PARTS categories only the moderators decide.
+export const COPY = 0.9, COPY_PARTS = 6;
 export const BACKGROUND_FRAMES = 30;
 export const FRAME_W = 64, FRAME_H = 36;
 
@@ -83,6 +87,92 @@ export function gridSimilarity(a, b) {
   const half = GRID_HASHES * 8;
   if (!a || !b || a.length !== half * 2 || b.length !== half * 2) return 0;
   return Math.max(share(a.slice(0, half), b.slice(0, half)), share(a.slice(half), b.slice(half)));
+}
+
+// The same grid is stored in many ways: glyph by glyph (grids from before 1.5), or a line's glyphs joined into one category
+// (what publishing makes of them), so by its categories an untouched copy sent from the editor stayed under COPY in 140 of 473
+// cases. Its glyphs stand where they stood, though: grids are compared glyph by glyph too (2026-12-26).
+// gridPoints: every glyph and hero as [code, x, y]; `widths(line)`: the advances of an upper-cased line (server/catalog-preview.mjs); `line`: the step of a name's lines.
+// A hero stands where its category does. Measured on the 946 published grids (2026-12-26): every fifth sent again from the editor
+// reaches 0.9, the seven copies between authors 0.89–1, different arts stay under 0.47.
+const HERO = 0x110000;
+export function gridPoints(grid, widths, line) {
+  const points = [];
+  for (const category of grid?.configs?.[0]?.categories || []) {
+    const left = Number(category.x_position) || 0, top = Number(category.y_position) || 0;
+    for (const id of category.hero_ids || []) points.push([HERO + id, left, top]);
+    String(category.category_name ?? '').split('\n').forEach((text, row) => {
+      if (!text.trim()) return;
+      const glyphs = Array.from(text, (char) => char.toUpperCase()), steps = widths(glyphs.join(''));
+      let x = left;
+      glyphs.forEach((char, i) => { if (!/\s/u.test(char)) points.push([char.codePointAt(0), x, top + row * line]); x += steps[i] || 0; });
+    });
+  }
+  return points;
+}
+const corner = (points) => points.reduce(([x, y], point) => [Math.min(x, point[1]), Math.min(y, point[2])], [Infinity, Infinity]);
+// What is kept of every published grid to find the few worth comparing glyph by glyph: how many points stand in each
+// MAP_CELL square, as they are and from the top left corner, and how many of each glyph there are, wherever they stand
+// (a copy moved AND signed shares no squares: 0 of 75 were found, 2026-12-26).
+const MAP_CELL = 40, MAP_W = 32, MAP_H = 16, MAP = MAP_W * MAP_H, GLYPHS = 256;
+export const MAP_SIMILAR = 0.4, GLYPHS_SIMILAR = 0.7;
+export function gridMap(points) {
+  const map = new Uint8Array(MAP * 2 + GLYPHS * 2), [left, top] = corner(points), glyphs = new Uint16Array(GLYPHS);
+  const add = (from, x, y) => { const column = Math.floor(x / MAP_CELL), row = Math.floor(y / MAP_CELL); if (column >= 0 && row >= 0 && column < MAP_W && row < MAP_H && map[from + row * MAP_W + column] < 255) map[from + row * MAP_W + column]++; };
+  for (const [code, x, y] of points) { add(0, x, y); add(MAP, x - left, y - top); const at = mix(code) % GLYPHS; if (glyphs[at] < 65535) glyphs[at]++; }
+  glyphs.forEach((n, i) => { map[MAP * 2 + i * 2] = n & 255; map[MAP * 2 + i * 2 + 1] = n >> 8; });
+  return map;
+}
+const overlap = (length, a, b) => { let both = 0, all = 0; for (let i = 0; i < length; i++) { const x = a(i), y = b(i); both += Math.min(x, y); all += Math.max(x, y); } return all ? both / all : 0; };
+export function mapSimilarity(a, b) {
+  const part = (from) => overlap(MAP, (i) => a[from + i], (i) => b[from + i]);
+  return Math.max(part(0), part(MAP));
+}
+export function glyphSimilarity(a, b) {
+  const count = (map) => (i) => map[MAP * 2 + i * 2] + map[MAP * 2 + i * 2 + 1] * 256;
+  return overlap(GLYPHS, count(a), count(b));
+}
+// How far one grid stands from the other: SAMPLE glyphs of the first say where the second has the same glyph, and the move
+// most of them agree on is it (null: nothing AGREED on). Something added in a corner changes nothing here.
+const SAMPLE = 80, AGREED = 0.3, FAR_X = 1400, FAR_Y = 800;
+const votes = new Uint16Array(FAR_X * 2 * FAR_Y * 2);
+function move(a, b) {
+  const places = new Map();
+  for (const [code, x, y] of b) { const list = places.get(code); if (list) list.push(x, y); else places.set(code, [x, y]); }
+  // Half of them the rarest glyphs, which have the fewest places to be mistaken for, half from all over the grid.
+  const known = a.filter(([code]) => places.has(code)).sort((p, q) => places.get(p[0]).length - places.get(q[0]).length || p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
+  const every = Math.max(1, Math.floor(known.length / (SAMPLE / 2))), picked = [...known.slice(0, SAMPLE / 2), ...known.filter((_, i) => i % every === 0).slice(0, SAMPLE / 2)];
+  const each = (use) => { for (const [code, x, y] of picked) { const list = places.get(code); for (let i = 0; i < list.length; i += 2) use(list[i] - x, list[i + 1] - y); } };
+  const at = (dx, dy) => { const column = Math.round(dx) + FAR_X, row = Math.round(dy) + FAR_Y; return column >= 0 && row >= 0 && column < FAR_X * 2 && row < FAR_Y * 2 ? row * FAR_X * 2 + column : -1; };
+  let best = -1, most = 0;
+  each((dx, dy) => { const i = at(dx, dy); if (i >= 0 && ++votes[i] > most) { most = votes[i]; best = i; } });
+  let n = 0, left = 0, top = 0;
+  each((dx, dy) => { const i = at(dx, dy); if (i < 0) return; votes[i] = 0; if (i === best) { n++; left += dx; top += dy; } });
+  return most >= picked.length * AGREED ? [left / n, top / n] : null;
+}
+// The share of the points two grids have in common, 0…1: the same glyph within NEAR px, each counted once; as they are, or
+// moved to where most glyphs meet.
+const NEAR = 1.5, CELL = 4;
+export function pointSimilarity(a, b) {
+  if (!a.length || !b.length) return 0;
+  const key = (column, row) => (column + 4096) * 16384 + row + 4096, cells = new Map();
+  b.forEach(([, x, y], i) => { const at = key(Math.floor(x / CELL), Math.floor(y / CELL)), list = cells.get(at); if (list) list.push(i); else cells.set(at, [i]); });
+  const shared = (dx, dy) => {
+    const used = new Uint8Array(b.length); let hits = 0;
+    for (const [code, left, top] of a) {
+      const x = left + dx, y = top + dy, column = Math.floor(x / CELL), row = Math.floor(y / CELL);
+      let best = -1, least = NEAR * NEAR + 0.001;
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const at of cells.get(key(column + i, row + j)) || []) {
+        if (used[at] || b[at][0] !== code) continue;
+        const far = (b[at][1] - x) ** 2 + (b[at][2] - y) ** 2;
+        if (far < least) { least = far; best = at; }
+      }
+      if (best >= 0) { used[best] = 1; hits++; }
+    }
+    return hits / (a.length + b.length - hits);
+  };
+  const still = shared(0, 0), by = still >= COPY ? null : move(a, b);
+  return by ? Math.max(still, shared(...by)) : still;
 }
 
 // ——— Backgrounds.

@@ -8,7 +8,7 @@ import { LayersPanel } from './LayersPanel.jsx';
 import { GridFilePanel } from './GridFilePanel.jsx';
 import { DrawingDialog } from './DrawingDialog.jsx';
 import { ReferencePanel } from './ReferencePanel.jsx';
-import { RecentSymbols, CategoryWarning, FontWarning, CanvasSizeFields } from './SymbolControls.jsx';
+import { RecentSymbols, FontWarning } from './SymbolControls.jsx';
 
 import { AsciiLibrary } from './AsciiLibrary.jsx';
 import { TextArtButton } from './TextArtDialog.jsx';
@@ -66,7 +66,7 @@ function ProjectPanel({ editor, state }) {
   return (
     <div className="project-panel">
       <div className="project-overview">
-        <span className="eyebrow">{t('СЕТКА')}</span>
+        <span className="eyebrow">{t('Сетка')}</span>
         <div>
           <strong>{state.groups}</strong>
           <span>{plural(state.groups, ['группа', 'группы', 'групп'], ['group', 'groups'])}</span>
@@ -81,7 +81,6 @@ function ProjectPanel({ editor, state }) {
         </span>
         <strong>{t('Новая группа')}</strong>
         <span>{t('Герои и название')}</span>
-        <span className="card-arrow">↗</span>
       </button>
       <div className="canvas-guide">
         <p>
@@ -89,46 +88,46 @@ function ProjectPanel({ editor, state }) {
         </p>
       </div>
       <div className="project-templates">
-        <span className="eyebrow">{t('ШАБЛОНЫ')}</span>
+        <span className="eyebrow">{t('Шаблоны')}</span>
         <button onClick={editor.templateRoles}>
-          <span className="template-icon">▥</span>
+          <span className="template-icon"><Icon name="layers" /></span>
           <span>
             <strong>{t('По ролям')}</strong>
             <small>{t('Пять групп по позициям')}</small>
           </span>
-          <span>↗</span>
+          <Icon name="chevronRight" />
         </button>
         <button className="is-meta" onClick={() => editor.openMeta()}>
-          <span className="template-icon">↯</span>
+          <span className="template-icon"><Icon name="gauge" /></span>
           <span>
             <strong>{t('По мете')}</strong>
-            <small>{t('Сильные герои позиций · STRATZ')}</small>
+            <small>{t('Сильные герои позиций, STRATZ')}</small>
           </span>
-          <span>↗</span>
+          <Icon name="chevronRight" />
         </button>
         <button className="is-meta" onClick={() => editor.openMeta('mine')}>
-          <span className="template-icon">◉</span>
+          <span className="template-icon"><Icon name="user" /></span>
           <span>
             <strong>{t('Мои герои')}</strong>
-            <small>{t('Из профиля Steam · STRATZ')}</small>
+            <small>{t('Из профиля Steam, STRATZ')}</small>
           </span>
-          <span>↗</span>
+          <Icon name="chevronRight" />
         </button>
         <button onClick={editor.templateMinimal}>
-          <span className="template-icon">▦</span>
+          <span className="template-icon"><Icon name="grid" /></span>
           <span>
             <strong>{t('Мой пул')}</strong>
             <small>{t('Две группы героев')}</small>
           </span>
-          <span>↗</span>
+          <Icon name="chevronRight" />
         </button>
         <button onClick={editor.quickImage}>
-          <span className="template-icon">✦</span>
+          <span className="template-icon"><Icon name="image" /></span>
           <span>
             <strong>{t('Из изображения')}</strong>
             <small>{t('Конвертация в ASCII')}</small>
           </span>
-          <span>↗</span>
+          <Icon name="chevronRight" />
         </button>
       </div>
       <div className="project-note">
@@ -227,7 +226,7 @@ function RotationControl({ editor, state }) {
       <button
         className="rotation-handle"
         aria-label={t('Повернуть выделение')}
-        title={t('Тяни для поворота · Shift — шаг 15° · ← → — 1°')}
+        title={t('Тяни для поворота; Shift — шаг 15°; ← → — 1°')}
         style={{ left, top }}
         onPointerDown={editor.startRotation}
         onKeyDown={(event) => {
@@ -281,7 +280,6 @@ function HeroPicker({ editor, group }) {
     [attribute, setAttribute] = useState('any'),
     [closing, setClosing] = useState(false);
   const chosen = new Set(group.heroIds);
-  const [groupBefore, groupAfter] = t('Группа {group} · нажми на героя, чтобы добавить или убрать').split('{group}');
   const normalized = query.trim().toLowerCase();
   const heroes = D.heroes.filter(
     (hero) =>
@@ -334,45 +332,45 @@ function HeroPicker({ editor, group }) {
       }}
     >
       <div className="picker-heading">
-        <span className="win-icon" aria-hidden="true"><Icon name="heroes"/></span>
         <div>
-          <span className="eyebrow">{t('ГЕРОИ')}</span>
-          <h2 id="heroPickerTitle">{t('Выбор героев')}</h2>
+          <h2 id="heroPickerTitle">{t('Герои группы')}</h2>
           <p id="heroPickerDescription">
-            {groupBefore}<strong>{group.name}</strong>{groupAfter}
+            <strong>{group.name}</strong><span role="status" aria-live="polite">{tn(group.heroIds.length, ['герой', 'героя', 'героев'], ['hero', 'heroes'])}</span>
           </p>
         </div>
         <button className="picker-close" aria-label={t('Закрыть выбор героев')} onClick={close}>
-          ×
+          <Icon name="close" />
         </button>
       </div>
-      <div className="picker-search">
-        <Icon name="search" />
-        <input
-          ref={search}
-          type="search"
-          aria-label={t('Поиск героев')}
-          placeholder={t('Имя героя или ID…')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <kbd>Esc</kbd>
-      </div>
-      <div className="picker-filters" role="group" aria-label={t('Атрибут героя')}>
-        {attributes.map(([key, label]) => (
-          <button
-            key={key}
-            aria-pressed={attribute === key}
-            className={attribute === key ? 'active' : ''}
-            onClick={() => setAttribute(key)}
-          >
-            {key !== 'any' && <AttributeIcon attribute={key} />}
-            {t(label)}
-          </button>
-        ))}
+      <div className="picker-tools">
+        <div className="picker-search">
+          <Icon name="search" />
+          <input
+            ref={search}
+            type="search"
+            aria-label={t('Поиск героев')}
+            placeholder={t('Имя героя или ID…')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <kbd>Esc</kbd>
+        </div>
+        <div className="picker-filters" role="group" aria-label={t('Атрибут героя')}>
+          {attributes.map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={attribute === key}
+              className={attribute === key ? 'active' : ''}
+              onClick={() => setAttribute(key)}
+            >
+              {key !== 'any' && <AttributeIcon attribute={key} />}
+              {t(label)}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="picker-results-heading">
-        <span>{normalized ? t('РЕЗУЛЬТАТЫ ПОИСКА') : t('ГЕРОИ DOTA 2')}</span>
+        <span>{normalized ? t('Результаты поиска') : t('Герои Dota 2')}</span>
         <span>{t('{count} найдено', { count: heroes.length })}</span>
         <button
           className="button secondary compact"
@@ -400,17 +398,17 @@ function HeroPicker({ editor, group }) {
                 width="256"
                 height="144"
               />
-              <span className="picker-check">{chosen.has(hero.id) ? '✓' : '+'}</span>
+              <span className="picker-check"><Icon name={chosen.has(hero.id) ? 'check' : 'plus'} /></span>
             </div>
             <span className="picker-name">
               <AttributeIcon attribute={hero.attr} />
-              {heroName(hero)}
+              <span>{heroName(hero)}</span>
             </span>
           </button>
         ))}
         {!heroes.length && (
           <div className="picker-empty">
-            <span>⌕</span>
+            <Icon name="search" />
             <strong>{t('Герой не найден')}</strong>
             <p>{t('Попробуй другое имя или выбери все атрибуты.')}</p>
             <button
@@ -427,22 +425,10 @@ function HeroPicker({ editor, group }) {
         )}
       </div>
       <div className="picker-footer">
-        <div className="picked-summary">
-          <div className="picked-portraits">
-            {group.heroIds
-              .filter((id) => knownHeroes.has(id))
-              .slice(-5)
-              .map((id) => {
-                const hero = D.heroes.find((h) => h.id === id);
-                return <img key={id} src={hero?.thumbnail || `assets/heroes/${id}.webp`} style={{ objectPosition: hero?.thumbnailPosition }} alt="" />;
-              })}
-          </div>
-          <span role="status" aria-live="polite">
-            {t('В группе:')} <strong>{group.heroIds.length}</strong>
-          </span>
-        </div>
+        <button className="button secondary" disabled={!group.heroIds.length} onClick={() => { editor.closeHeroPicker(); editor.openMeta(group.id); }}>{t('По мете')}</button>
+        <button className="button secondary" disabled={!group.heroIds.length} onClick={editor.clearHeroes}>{t('Очистить')}</button>
         <button className="button primary picker-done" onClick={close}>
-          {t('Готово')} <span>↵</span>
+          {t('Готово')}
         </button>
       </div>
     </dialog>
@@ -457,13 +443,16 @@ function GroupChoice({ editor, anchor }) {
   const menu = useRef(null), [closing, setClosing] = useState(false), [place, setPlace] = useState(null);
   const close = () => { setClosing(true); setTimeout(() => editor.closeGroupChoice(), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 140); };
   useLayoutEffect(() => {
-    const node = menu.current, box = node.getBoundingClientRect();
+    // Its own size: while it grows in, the box on the screen is smaller.
+    const node = menu.current, box = { width: node.offsetWidth, height: node.offsetHeight };
     // Right of a button in the canvas's tool dock, else under it; inside the window.
-    const side = anchor.side;
+    // On a phone the dock is a bar under the canvas: the menu stands over it.
+    const dock = anchor.side && document.querySelector('.editor-toolbar')?.getBoundingClientRect();
+    const side = anchor.side && !(dock?.width > dock?.height), over = anchor.side && !side;
     const left = Math.max(8, Math.min(window.innerWidth - box.width - 8, side ? anchor.right + 12 : anchor.left));
-    const top = Math.max(8, Math.min(window.innerHeight - box.height - 8, side ? anchor.top - 6 : anchor.bottom + 10));
+    const top = Math.max(8, Math.min(window.innerHeight - box.height - 8, side ? anchor.top - 6 : over ? anchor.top - box.height - 12 : anchor.bottom + 10));
     const middle = side ? (anchor.top + anchor.bottom) / 2 - top : (anchor.left + anchor.right) / 2 - left;
-    setPlace({ left, top, side, middle: Math.max(18, Math.min((side ? box.height : box.width) - 18, middle)) });
+    setPlace({ left, top, side, over, middle: Math.max(18, Math.min((side ? box.height : box.width) - 18, middle)) });
     const outside = (event) => { if (!node.contains(event.target)) close(); };
     const escape = (event) => { if (event.key === 'Escape') { event.stopPropagation(); close(); } };
     setTimeout(() => document.addEventListener('pointerdown', outside, true));
@@ -479,7 +468,7 @@ function GroupChoice({ editor, anchor }) {
     event.preventDefault();
     items[(next + items.length) % items.length].focus();
   };
-  return <div ref={menu} className={`group-choice${place?.side ? ' is-side' : ''}${closing ? ' is-closing' : ''}`} role="menu" aria-label={t('Какую группу добавить')} onKeyDown={move}
+  return <div ref={menu} className={`group-choice${place?.side ? ' is-side' : place?.over ? ' is-over' : ''}${closing ? ' is-closing' : ''}`} role="menu" aria-label={t('Какую группу добавить')} onKeyDown={move}
     style={place ? { left: place.left, top: place.top, '--pointer': `${place.middle}px` } : { visibility: 'hidden' }}>
     <span className="group-choice-pointer" aria-hidden="true"/>
     <p className="group-choice-title">{t('Новая группа героев')}</p>
@@ -497,8 +486,9 @@ function GroupChoice({ editor, anchor }) {
 export function StudioControls({ editor, panel: openPanel = null }) {
   const state = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
   const [panel, setPanel] = useState(openPanel);
+  // The mode panel stands beside the canvas unless it was unpinned (then it opens over it).
   const [pinned, setPinned] = useState(() => {
-    try { return localStorage.getItem('gridstudio.library-pinned') === '1'; } catch { return false; }
+    try { return localStorage.getItem('gridstudio.library-docked') !== '0'; } catch { return true; }
   });
   const [optimization, setOptimization] = useState(null);
   const panelTrigger = useRef(null);
@@ -527,7 +517,7 @@ export function StudioControls({ editor, panel: openPanel = null }) {
   }, [editor, pinned]);
   useLayoutEffect(() => {
     document.body.classList.toggle('library-pinned', pinned);
-    try { localStorage.setItem('gridstudio.library-pinned', pinned ? '1' : '0'); } catch {}
+    try { localStorage.setItem('gridstudio.library-docked', pinned ? '1' : '0'); } catch {}
     if (window.matchMedia('(min-width: 901px)').matches) editor.fitCanvas();
     return () => document.body.classList.remove('library-pinned');
   }, [editor, pinned, panel]);
@@ -582,10 +572,11 @@ export function StudioControls({ editor, panel: openPanel = null }) {
       <StudioPortal targetId="gridFilePanel">
         <GridFilePanel editor={editor} state={state} />
       </StudioPortal>
+      <StudioPortal targetId="recentSymbols">
+        {/* The brush's last symbols. */}
+        {!!state.recentSymbols?.length && <RecentSymbols symbols={state.recentSymbols} onPick={editor.useBrushSymbol} />}
+      </StudioPortal>
       <StudioPortal targetId="canvasTopTools">
-        {/* The first row keeps room for the undo/redo/preview buttons pinned to the canvas corner. */}
-        <RecentSymbols symbols={state.recentSymbols} onPick={editor.useBrushSymbol} />
-        <CategoryWarning count={state.categories} onOptimize={() => setOptimization(editor.getDocument())} />
         <FontWarning foreign={state.foreign} onSelect={editor.selectGlyphs} />
         {(state.canvas.w !== C.WIDTH || state.canvas.h !== C.HEIGHT) && (
           <p className="canvas-size-note canvas-size-persistent">
@@ -595,9 +586,6 @@ export function StudioControls({ editor, panel: openPanel = null }) {
             )}
           </p>
         )}
-      </StudioPortal>
-      <StudioPortal targetId="canvasDimensions">
-        <CanvasSizeFields size={state.canvas} onApply={editor.resizeCanvas} />
       </StudioPortal>
       <StudioPortal targetId="zoomFields">
         <ZoomFields zoom={state.zoom} onChange={editor.setZoom} />
@@ -685,11 +673,14 @@ export function StudioControls({ editor, panel: openPanel = null }) {
       </StudioPortal>
       <StudioPortal targetId="symbolCounter">
         <>
-          <span className="category-counter">
-            {t('Категорий')} <strong>{state.categories.toLocaleString(locale)}</strong>
+          {/* Past 2,000 categories Dota may lag or crash: the counter says so and offers to cut them. */}
+          <span className={`category-counter${state.categories > 2000 ? ' is-heavy' : ''}`} title={state.categories > 2000 ? t('Больше 2000 категорий могут вызывать лаги и вылет Dota 2.') : undefined}>
+            <Icon name={state.categories > 2000 ? 'alert' : 'check'} />
+            <span>{state.categories > 2000 ? t('{count}, может лагать', { count: tn(state.categories, ['категория', 'категории', 'категорий'], ['category', 'categories']) })
+              : tn(state.categories, ['категория', 'категории', 'категорий'], ['category', 'categories'])}</span>
           </span>
-          <button className="button ghost compact optimize-trigger" disabled={!state.categories}
-            onClick={() => setOptimization(editor.getDocument())}>{t('Оптимизация')}</button>
+          <button className={`button ghost compact optimize-trigger${state.categories > 2000 ? ' is-heavy' : ''}`} disabled={!state.categories}
+            onClick={() => setOptimization(editor.getDocument())}>{state.categories > 2000 ? t('Сократить') : t('Оптимизация')}</button>
         </>
       </StudioPortal>
       <EditorCatalog editor={editor}/>

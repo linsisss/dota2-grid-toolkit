@@ -99,7 +99,7 @@ export default function DotaMenu({ news = { carnival: true, season: true }, even
   // Written straight to the style, so the screen's shape animation does not re-render React.
   useLayoutEffect(() => {
     const fit = () => {
-      const { width, height } = frame.current.getBoundingClientRect();
+      const { offsetWidth: width, offsetHeight: height } = frame.current; // its own size: the lesson shows the page scaled
       if (!width || !height) return;
       const scale = Math.min(width / 1920, height / 1080);
       Object.assign(layer.current.style, { width: `${width / scale}px`, height: `${height / scale}px`, transform: `scale(${scale})` });

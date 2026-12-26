@@ -4,7 +4,7 @@ import { drawCatalogGrid, drawGridGround } from '../scripts/catalog-rendering.mj
 import { normalizeCatalogGrid } from '../scripts/catalog-document.mjs';
 import D from '../scripts/data.mjs';
 import { artLayout } from '../scripts/ascii-library.mjs';
-import { drawCategoryLabel, glyphWidths, measureCategoryText } from '../scripts/dota-rendering.mjs';
+import { advanceAt, drawCategoryLabel, glyphWidths, measureCategoryText } from '../scripts/dota-rendering.mjs';
 import C from '../scripts/core.mjs';
 import { workspaceGridPreview } from '../scripts/workspace-preview.mjs';
 
@@ -35,6 +35,12 @@ export function pickSafeGrid(grid) {
   measuring ||= createCanvas(8, 8).getContext('2d');
   const widths = (line) => glyphWidths(measuring, line);
   return { ...grid, configs: grid.configs.map((config) => ({ ...config, categories: C.pickSafeCategories(config.categories, widths, { singles: false }) })) };
+}
+// The advances of an upper-cased line on the «Герои» page (scripts/similarity.mjs gridPoints).
+export function lineAdvances(line) {
+  loadFonts();
+  measuring ||= createCanvas(8, 8).getContext('2d');
+  return glyphWidths(measuring, line).map((width) => advanceAt(width));
 }
 // A grid of a «Студия» file saved in the account, as the Studio shows it on a device whose own
 // copy is older (src/WorkspacePreview.jsx): transparent, 716 px wide like the browser's pictures

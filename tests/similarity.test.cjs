@@ -83,7 +83,7 @@ test('the moderation queue names the published grids a version looks like, and s
   const s = await store(t);
   const first = s.save(submission(art(3), 'Оригинал'), identity(1));
   s.moderate(first.id, { action: 'approve', revision: first.revision });
-  const copy = art(3, 60, 40, 0); copy.configs[0].categories.pop();
+  const copy = art(3, 60, 40, 0); copy.configs[0].categories.splice(20, 12);
   const stolen = s.save(submission(copy, 'Моя работа'), identity(2));
   const other = s.save(submission(art(5), 'Другая'), identity(3));
   const own = s.save(submission(art(3, 60, 0, 30), 'Оригинал 2'), identity(1));
@@ -91,7 +91,7 @@ test('the moderation queue names the published grids a version looks like, and s
   const match = items.get(stolen.id).similar;
   assert.equal(match.length, 1);
   assert.equal(match[0].work, first.id); assert.equal(match[0].title, 'Оригинал'); assert.equal(match[0].revision, first.revision);
-  assert.ok(match[0].score >= 0.9); assert.equal(match[0].same, false);
+  assert.ok(match[0].score > 0.6 && match[0].score < 0.9, String(match[0].score)); assert.equal(match[0].same, false);
   assert.deepEqual(items.get(other.id).similar, []);
   assert.equal(items.get(own.id).similar[0].same, true, 'the same browser');
   // A published grid with reports shows the ones it looks like too; one without does not.
@@ -101,6 +101,89 @@ test('the moderation queue names the published grids a version looks like, and s
   assert.equal(s.get("SELECT count(*) n FROM fingerprints WHERE kind='grid' AND id=?", stolen.revision).n, 0);
   assert.deepEqual(s.moderation('pending').items.find((item) => item.id === stolen.id).similar, []);
   assert.ok(again.revision > stolen.revision);
+});
+
+test('somebody else\'s copy is refused as it is sent; an own one and an update go to the moderators', async (t) => {
+  const s = await store(t);
+  const first = s.save(submission(art(3), 'Оригинал'), identity(1));
+  s.moderate(first.id, { action: 'approve', revision: first.revision });
+  const copy = art(3, 60, 40, 0); copy.configs[0].categories.pop(); copy.configs[0].config_name = 'Моя работа';
+  assert.throws(() => s.save(submission(copy, 'Моя работа'), identity(2)), (e) => e.status === 409 && e.extra.duplicateId === first.id && /сходство с «Оригинал» — 9\d%/.test(e.message));
+  assert.equal(s.moderation('pending').total, 0, 'nothing for the moderators');
+  const { normalizeCatalogGrid } = await import('../scripts/catalog-document.mjs'), sent = normalizeCatalogGrid(copy).grid;
+  assert.equal(s.similarity.similarToGrid(sent, { browser: 'browser-2' })[0].copy, true, 'said before sending');
+  assert.deepEqual(s.similarity.similarToGrid(sent, { browser: 'browser-1' }), [], 'not to its author');
+  const tiny = normalizeCatalogGrid({ version: 3, configs: [{ config_name: 'x', categories: art(3).configs[0].categories.slice(0, 3) }] }).grid;
+  assert.ok(s.similarity.similarToGrid(tiny, { browser: 'browser-2' }).every((one) => !one.copy), 'a few categories: for a person to judge');
+  assert.equal(s.save(submission(copy, 'Моя вторая'), identity(1)).status, 'pending', 'the author\'s own variant');
+  const update = art(3); update.configs[0].categories.pop();
+  assert.equal(s.save(submission(update, 'Оригинал'), identity(1), first.id, first.managementToken, first.revision).status, 'pending', 'an update of the grid itself');
+});
+
+// An art drawn glyph by glyph, as grids from before 1.5 are: `lines` of dashes and slashes with gaps, one glyph a category.
+function drawn(seed, lines = 14) {
+  const categories = [{ category_name: 'Керри', x_position: 900, y_position: 40, width: 200, height: 100, hero_ids: [1, 8, 44] }];
+  for (let row = 0; row < lines; row++) for (let i = 0; i < 40; i++) if ((i * 7 + row * seed) % 5 !== 0)
+    categories.push({ category_name: '-/|\\'[(i + row * seed) % 4], x_position: 30 + i * 11, y_position: 30 + row * 19, width: 30, height: 30, hero_ids: [] });
+  return { version: 3, configs: [{ config_name: 'Арт', categories }] };
+}
+test('an old grid sent again from the editor is a copy, though its glyphs were joined into rows', async (t) => {
+  const s = await store(t), { gridSignature, gridSimilarity } = await load();
+  const [{ default: C }, { selectedCatalogGrid }, { measureCategoryText, measureCategoryWidth }, { createCanvas }, { loadFonts }] = await Promise.all([import('../scripts/core.mjs'), import('../scripts/catalog-document.mjs'),
+    import('../scripts/dota-rendering.mjs'), import('@napi-rs/canvas'), import('../server/catalog-preview.mjs')]);
+  loadFonts(); const ctx = createCanvas(8, 8).getContext('2d');
+  // «Открыть в редакторе» and «Опубликовать», nothing changed.
+  const resent = (grid) => { const doc = C.importDota(grid); for (const item of doc.entities) if (item.type !== 'heroes') item.textMetrics = measureCategoryText(ctx, item.text); return selectedCatalogGrid(doc, (text) => measureCategoryWidth(ctx, text)); };
+  // Rows whose glyphs stand at the font's own advances, so they can be joined.
+  const original = drawn(3), dash = original.configs[0].categories; for (const row of new Set(dash.map((c) => c.y_position))) { let x = 30; for (const c of dash) if (c.y_position === row && !c.hero_ids.length) { c.category_name = '-'; c.x_position = x; x += measureCategoryText(ctx, '-').advances[0]; } }
+  const first = s.save(submission(original, 'Старая'), identity(1)); s.moderate(first.id, { action: 'approve', revision: first.revision });
+  const again = resent(original);
+  assert.ok(again.configs[0].categories.length < dash.length / 4, 'joined into rows');
+  assert.ok(gridSimilarity(gridSignature(original), gridSignature(again)) < 0.5, 'by the categories not even alike');
+  const [near] = s.similarity.similarToGrid(again, { browser: 'browser-2' });
+  assert.equal(near.work, first.id); assert.equal(near.copy, true); assert.ok(near.score >= 0.97, String(near.score));
+  assert.throws(() => s.save(submission(again, 'Моя'), identity(2)), (e) => e.status === 409 && e.extra.duplicateId === first.id);
+  // Its author may; the moderators are told whose it is.
+  const own = s.save(submission(again, 'Моя новая'), identity(1));
+  assert.ok(s.moderation('pending').items.find((item) => item.id === own.id).similar[0].score >= 0.97);
+  // Another art of the same size in the same place is not one.
+  assert.ok(s.similarity.similarToGrid(drawn(2), { browser: 'browser-2' }).every((one) => !one.copy));
+  // A grid published before the maps gets its own in the background; until then only the categories are compared.
+  s.run("DELETE FROM fingerprints WHERE kind='grid-marks' AND id=?", first.revision); s.similarity.maps.clear();
+  assert.deepEqual(s.similarity.similarToGrid(again, { browser: 'browser-2' }), []);
+  assert.equal(await s.similarity.mapMissing(0), 1); assert.equal(await s.similarity.mapMissing(0), 0);
+  assert.equal(s.similarity.similarToGrid(again, { browser: 'browser-2' })[0].copy, true);
+});
+
+// «Юно Гасай», 2026-12-26: the same 4213 glyphs in the same places, the rows cut into 1219 categories instead of 420. By its
+// categories 8 % alike, so the moderators were told nothing.
+test('a copy cut into other pieces, moved, signed or with heroes added is still found', async (t) => {
+  const s = await store(t), { gridSignature, gridSimilarity } = await load();
+  const [{ lineAdvances }] = await Promise.all([import('../server/catalog-preview.mjs')]);
+  const line = '=:::::#::::::#=::##:', art = (cut, dx = 0, dy = 0) => {
+    const steps = lineAdvances(line), categories = [];
+    for (let row = 0; row < 12; row++) { let x = 40 + row * 7; for (let i = 0; i < line.length; i += cut) { const part = line.slice(i, i + cut); categories.push({ category_name: part, x_position: x + dx, y_position: 60 + row * 21 + dy, width: 30, height: 30, hero_ids: [] }); for (let k = 0; k < part.length; k++) x += steps[i + k]; } }
+    return { version: 3, configs: [{ config_name: 'Арт', categories }] };
+  };
+  const first = s.save(submission(art(20), 'Юно'), identity(1)); s.moderate(first.id, { action: 'approve', revision: first.revision });
+  assert.ok(gridSimilarity(gridSignature(art(20)), gridSignature(art(3))) < 0.2, 'by the categories another grid');
+  const signed = art(3, 63, 38); signed.configs[0].categories.unshift({ category_name: 'by me', x_position: 0, y_position: 0, width: 80, height: 20, hero_ids: [] });
+  const heroes = art(5); heroes.configs[0].categories.push({ category_name: ' ', x_position: 700, y_position: 300, width: 200, height: 100, hero_ids: [1, 2, 3, 4, 5] });
+  for (const [name, grid] of Object.entries({ cut: art(3), moved: art(4, 25, 12), signed, heroes })) {
+    const [near] = s.similarity.similarToGrid(grid, { browser: 'browser-2' });
+    assert.equal(near?.work, first.id, name); assert.equal(near.copy, true, `${name}: ${near.score}`);
+  }
+});
+
+test('glyph by glyph: heroes count, a moved copy matches, a shift within a pixel and a half too', async () => {
+  const { gridPoints, pointSimilarity } = await load(), widths = (line) => Array.from(line, () => 10), points = (grid) => gridPoints(grid, widths, 20);
+  const grid = (x, names, heroes) => ({ configs: [{ categories: [{ category_name: names, x_position: x, y_position: 10, hero_ids: [] }, { category_name: ' ', x_position: x + 300, y_position: 60, hero_ids: heroes }] }] });
+  assert.deepEqual(points(grid(5, 'a b\nc', [7])), [[65, 5, 10], [66, 25, 10], [67, 5, 30], [0x110007, 305, 60]]);
+  const one = points(grid(5, 'керри', [1, 2, 3, 4, 5]));
+  assert.equal(pointSimilarity(one, points(grid(105, 'КЕРРИ', [5, 4, 3, 2, 1]))), 1);
+  assert.equal(pointSimilarity(one, one.map(([code, x, y]) => [code, x + 1, y + 1])), 1);
+  assert.ok(pointSimilarity(one, points(grid(5, 'керри', [11, 12, 13, 14, 15]))) < 0.4, 'the same caption, other heroes');
+  assert.equal(pointSimilarity([], one), 0);
 });
 
 test('Telegram: an update is an update with «Было / Стало», a near copy names the original and links it', async (t) => {
@@ -124,13 +207,14 @@ test('Telegram: an update is an update with «Было / Стало», a near co
   assert.deepEqual(compared.at(-1).map(([, label]) => label), ['Было — опубликованная версия', 'Стало — на проверке']);
   assert.deepEqual(reviewKeyboard(updateJob, config).inline_keyboard.at(-1).map((button) => button.text), ['Опубликованная версия']);
   // A near copy from someone else.
-  const copy = s.save(submission(art(3, 60, 20, 0), 'Моя'), identity(2));
+  const alike = art(3, 60, 20, 0); alike.configs[0].categories.splice(20, 12);
+  const copy = s.save(submission(alike, 'Моя'), identity(2));
   await worker.deliverOne();
   const copyJob = s.get('SELECT * FROM telegram_reviews WHERE revision=?', copy.revision);
   const caption = reviewCaption(copyJob, config);
   assert.match(caption, /Новая сетка на проверку/);
-  assert.match(caption, /Похоже на сетку<\/b> <a href="https:\/\/gridstudio\.me\/workshop\?id=[^"]+">"Оригинал"<\/a> \(автор\): 100%/);
-  assert.deepEqual(compared.at(-1).map(([, label]) => label), ['На проверке', 'Похожа на «Оригинал» — 100%']);
+  assert.match(caption, /Похоже на сетку<\/b> <a href="https:\/\/gridstudio\.me\/workshop\?id=[^"]+">"Оригинал"<\/a> \(автор\): [6-8]\d%/);
+  assert.match(compared.at(-1)[1][1], /^Похожа на «Оригинал» — [6-8]\d%$/); assert.equal(compared.at(-1)[0][1], 'На проверке');
   assert.deepEqual(reviewKeyboard(copyJob, config).inline_keyboard.at(-1), [{ text: 'Оригинал', url: `https://gridstudio.me/workshop?id=${first.id}` }]);
 });
 
@@ -188,6 +272,15 @@ test('a background is compared with the others once, after it arrives; the moder
   const near = s.similarity.similarBackgrounds(row(copy));
   assert.equal(near.length, 1); assert.equal(near[0].id, first); assert.equal(near[0].title, 'Оригинал'); assert.equal(near[0].same, false);
   assert.deepEqual(s.similarity.similarBackgrounds(row(other)), []);
+  // Somebody else's copy is turned down by itself, the way a moderator would; another video and an own copy wait for them.
+  assert.equal(row(copy).status, 'rejected');
+  assert.equal(row(copy).reason, `Такой фон уже есть в мастерской — https://gridstudio.me/customize?background=${first}`);
+  assert.equal(row(other).status, 'pending');
+  const { adminJournal } = await import('../server/admin-journal.mjs');
+  assert.equal(adminJournal(s).items[0].actor.name, 'Автооценка');
+  const own = add('Своя копия', 'pending', 'b1');
+  await s.similarity.saveBackground(own, await videoFingerprint(join(dir, '2.webm')));
+  assert.equal(row(own).status, 'pending');
   assert.deepEqual(s.similarity.similarBackgrounds(row(first)), [], 'pending copies are not «published» matches');
   // Fingerprints of the first kind are dropped so that fingerprintMissing makes them anew.
   s.run("INSERT OR REPLACE INTO fingerprints(kind,id,sig) VALUES('background',99,'[\"00ff\"]')");

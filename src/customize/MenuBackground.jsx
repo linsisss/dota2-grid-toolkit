@@ -551,13 +551,13 @@ export function useMenuBackground({ preset = null, studioItem = null, page = 'me
   const ownLine = (own) => own.origin?.kind === 'workshop' ? t('«{title}» из мастерской', { title: own.origin.title }) : own.file ? own.file.name : '';
   const clip = (media) => media.kind?.type === 'video' && media.duration ? t('видео {seconds} с', { seconds: Math.round(pieceLength(media.piece, media.crossfade)) }) : media.kind?.label || '';
   const summary = {
-    bg: file ? [ownLine({ origin, file }), clip({ kind, duration, piece, crossfade })].filter(Boolean).join(' · ') : '',
+    bg: file ? [ownLine({ origin, file }), clip({ kind, duration, piece, crossfade })].filter(Boolean).join(', ') : '',
     grid: ownGrid ? t('Свой фон: {name}', { name: ownLine(gridOwn) }) : gridMode === 'dim' ? (file ? t('Фон меню, темнее на {percent}%', { percent: gridDim }) : t('Фон Dota темнее на {percent}%', { percent: gridDim })) : file ? t('Тот же фон, что в меню') : '',
     hero: ownHero ? t('Свой фон: {name}', { name: ownLine(heroOwn) }) : states.hero === 'follow' ? t('Тот же фон, что в меню') : '',
     loading: ownLoading ? t('Свой фон: {name}', { name: ownLine(loadingOwn) }) : states.loading === 'follow' ? t('Тот же фон, что в меню') : '',
     buttons: [hide.length && t('скрыто кнопок: {count}', { count: hide.length }), (!carnival || !seasonCard) && t('скрыто карточек: {count}', { count: !carnival + !seasonCard }), profileLinks && t('Stratz и Dotabuff в профилях'), profileBg !== 'menu' && (profileBg === 'dim' ? t('профиль темнее') : t('без фона в профиле')), friendsClosed && t('друзья закрыты'), valveChanged(valve) && t('панели Valve настроены'),
       ...glassLines(glass)].filter(Boolean).join(', '),
-    meta: meta ? [t('в «Героях»'), t(META_BRACKET_NAMES[meta.bracket]), meta.side === 'right' && t('справа')].filter(Boolean).join(' · ') : ''
+    meta: meta ? [t('в «Героях»'), t(META_BRACKET_NAMES[meta.bracket]), meta.side === 'right' && t('справа')].filter(Boolean).join(', ') : ''
   };
   if (summary.buttons) summary.buttons = summary.buttons[0].toUpperCase() + summary.buttons.slice(1);
 
@@ -629,7 +629,9 @@ const placed = (place) => ({ left: `${place.x * 100}%`, top: `${place.y * 100}%`
 
 // ——— The preview of a menu scene: the background as the video will have it, under a copy of the page.
 // mods: d2pfx's top bar and play button drawn over the menu (d2pfx-menu-preview.js useMenuModsLook).
-export function MenuScreen({ bg, page, mods = null }) {
+// `sample`: a workshop background to look at while the menu has none of its own (the constructor's first screen); it is
+// not in what is built.
+export function MenuScreen({ bg, page, mods = null, sample = null }) {
   const { result, shown, video, source, duration, piece, crossfade, seek, playhead, look, second, ownShown, fetching } = bg;
   const own = second?.own;
   const mediaStyle = { ...placed(result ? WHOLE : bg.mediaFrame), '--blur': result ? 0 : look.sigma / 1080 };
@@ -647,7 +649,7 @@ export function MenuScreen({ bg, page, mods = null }) {
         : video ? <LoopPreview key={source} src={source} piece={duration ? piece : { start: 0, end: 1e9 }} crossfade={duration ? crossfade : 0} style={mediaStyle}
           onMeta={bg.onMeta} seek={seek} onTime={(t) => { if (playhead.current && duration) playhead.current.style.left = `${(t / duration) * 100}%`; }}/>
         : <img key={shown} className="custom-media" src={shown} alt="" draggable={false} style={mediaStyle} onLoad={(event) => bg.setMediaRatio(event.target.naturalWidth / event.target.naturalHeight)}/>
-        : !fetching && (page === 'menu' ? <div className="custom-drop"><button type="button" className="custom-drop-pick" onClick={() => bg.input.current?.click()}><Icon name="plus"/><strong>{t('Перетащи сюда картинку, GIF или видео')}</strong><span>{t('или нажми, чтобы выбрать файл')}</span></button>
+        : !fetching && (page === 'menu' ? sample ? <SampleMedia item={sample}/> : <div className="custom-drop"><button type="button" className="custom-drop-pick" onClick={() => bg.input.current?.click()}><Icon name="plus"/><strong>{t('Перетащи сюда картинку, GIF или видео')}</strong><span>{t('или нажми, чтобы выбрать файл')}</span></button>
           <p className="custom-drop-sources"><span>{t('Где взять:')}</span><button type="button" className="is-workshop" onClick={() => bg.setBrowsing('menu')}>{t('Готовые в мастерской')}</button>{SOURCES().map((source) => <a key={source.name} href={source.url} target="_blank" rel="noreferrer">{source.name}</a>)}</p></div>
           : <div className="custom-dota-default"/>)}
       {shown && <div className="custom-veil" style={{ opacity: result ? 0 : look.veil }}/>}
@@ -671,6 +673,12 @@ export function MenuScreen({ bg, page, mods = null }) {
       style={{ '--accent': bg.meta.accent, top: `${((120 + 40 + 780 * bg.meta.top / 100) / 1080) * 100}%` }}><span><i/><i/><i/></span><b>{bg.meta.lang === 'en' ? 'META' : 'МЕТА'}</b></span>}
     {loadingNow && <div className="custom-fetching" role="status"><b>{loadingNow.title ? t('Загружаем «{title}»', { title: loadingNow.title }) : t('Загружаем фон…')}</b><span><i style={{ width: `${Math.round(loadingNow.progress * 100)}%` }}/></span></div>}
   </div>;
+}
+
+function SampleMedia({ item }) {
+  const poster = `/api/catalog/backgrounds/${item.id}/poster.jpg`, still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+  return item.preview && !still ? <video key={item.id} className="custom-media" src={`/api/catalog/backgrounds/${item.id}/preview.webm?v=${item.preview}`} poster={poster} autoPlay loop muted playsInline/>
+    : <img key={item.id} className="custom-media" src={poster} alt="" draggable={false}/>;
 }
 
 // Under the preview: the piece of the video (the page's own background, or the menu's), or a caption.
@@ -730,7 +738,7 @@ export function BackgroundFields({ bg }) {
     {bg.note && <Notice>{bg.note}</Notice>}
     <MenuError bg={bg}/>
     <Field label={t('Файл')} hint={!file && <>{t('PNG, JPEG, WebP, GIF, MP4, WebM до {size} МБ. Из видео выбираешь отрезок до {seconds} с на шкале под превью, звук убирается.', { size: megabytes(MENU_LIMITS.bytes), seconds: MENU_LIMITS.seconds })} <button type="button" className="catalog-link" onClick={() => bg.setSources(true)}>{t('Где взять фон?')}</button></>}>
-      {file ? <div className="custom-file-card">{bg.origin?.kind === 'workshop' ? <img className="custom-file-poster" src={backgroundMedia(bg.origin.id, 'poster.jpg')} alt=""/> : <span className="custom-file-kind">{kind.label}</span>}<span className="custom-file-name"><b title={file.name}>{bg.origin?.kind === 'workshop' ? bg.origin.title : file.name}</b><small>{[bg.origin?.kind === 'workshop' && t('из мастерской'), bg.duration ? t('видео {seconds} с', { seconds: Math.round(bg.duration) }) : kind.label, fileSize(file.size)].filter(Boolean).join(' · ')}</small></span>
+      {file ? <div className="custom-file-card">{bg.origin?.kind === 'workshop' ? <img className="custom-file-poster" src={backgroundMedia(bg.origin.id, 'poster.jpg')} alt=""/> : <span className="custom-file-kind">{kind.label}</span>}<span className="custom-file-name"><b title={file.name}>{bg.origin?.kind === 'workshop' ? bg.origin.title : file.name}</b><small>{[bg.origin?.kind === 'workshop' && t('из мастерской'), bg.duration ? t('видео {seconds} с', { seconds: Math.round(bg.duration) }) : kind.label, fileSize(file.size)].filter(Boolean).join(', ')}</small></span>
         <button type="button" className="catalog-icon custom-file-remove" onClick={bg.remove} aria-label={t('Убрать фон')} title={t('Убрать фон')}><Icon name="close"/></button></div>
         : <button type="button" className="custom-file-empty" disabled={!!bg.fetching} onClick={() => bg.input.current?.click()}><Icon name="plus"/>{bg.fetching ? t('Загружаем…') : t('Свой файл: картинка, GIF или видео')}</button>}
     </Field>

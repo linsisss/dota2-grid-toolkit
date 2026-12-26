@@ -1,187 +1,98 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../Icon.jsx';
-import { Spot, useSpot } from '../Spot.jsx';
+import { Spot, hasSpot, useSpot } from '../Spot.jsx';
 import editorImage from '../../assets/design/editor-landing-reference.webp';
-import menuImage from '../../assets/design/menu-card.webp';
-import customizeImage from '../../assets/design/customize-card.webp';
 import linsissya from '../../assets/design/linsissya.webp';
 import dissonance from '../../assets/design/dissonance.webp';
-import StageArtwork from './StageArtwork.jsx';
-import { WinterGarland, WinterScene } from './Winter.jsx';
-import SeasonSwitch from '../season/SeasonSwitch.jsx';
+import { useLandingGrid } from './useLandingGrid.js';
+import { StageScreen, WinterScene } from './Winter.jsx';
 import { isNewYear } from '../../scripts/season.mjs';
-import { ADVERTISE_PATH, CATALOG_PATH, CUSTOMIZE_PATH, GUIDES_PATH, STUDIO_PATH } from '../catalog/api.js';
-import { AccountButton, AccountProvider } from '../catalog/Account.jsx';
-import { VersionButton } from '../ChangelogButton.jsx';
-import { openCommunity } from '../Community.jsx';
-import { COMMUNITY } from '../../scripts/community.mjs';
-import LanguageSwitch from '../LanguageSwitch.jsx';
-import { lang, t } from '../../scripts/i18n.mjs';
+import { catalogAPI, CATALOG_PATH, CUSTOMIZE_PATH, GUIDES_PATH, STUDIO_PATH } from '../catalog/api.js';
+import { AccountProvider } from '../catalog/Account.jsx';
+import GridPreview from '../catalog/GridPreview.jsx';
+import { creatorText } from '../catalog/Creator.jsx';
+import { TileSkeletons } from '../catalog/WorkCard.jsx';
+import SiteShell, { ShellMark, ShellTop } from '../shell/SiteShell.jsx';
+import { lang, locale, t } from '../../scripts/i18n.mjs';
 import { useLanguage } from '../useLanguage.js';
 
-// The home page (redesigned on 2026-10-06: «слишком много элементов»). A header like the other
-// pages', the heading, the three things the site makes as cards — the menu background first, the most
-// used — Dotadle, and the stage with a random workshop grid and the banner on the right. The authors,
-// support, the chat and «Реклама» moved to the footer. The old one stays in /landing.html («Сцена»).
-const DOTADLE_PATH = './dotadle';
-const MINIGAMES_PATH = './minigames';
-const SUPPORT_URL = 'https://www.donationalerts.com/r/linsiss';
-// Dotadle's number today (Moscow day; #1 = 2026-10-06, server/dotadle.mjs).
-const dotadleNumber = () => Math.floor((Date.now() + 3 * 3_600_000) / 86_400_000) - Date.UTC(2026, 9, 6) / 86_400_000 + 1;
-const GRID_HEROES = [14, 74, 11, 1, 44, 8, 5, 25];
-// 2026-10-19 (the owner picked «2» of three light variants): two cards, «Оформление Dota» (/customize,
-// the font is part of it) and «Сетка героев», and Dotadle, the minigames and the guides as three tiles.
+// The home page (the redesign of 2026-12-25, its calm version picked the same day: people found the first one
+// crowded): one thing to look at — a random grid of the workshop on a big monitor, with whose it is — two
+// buttons, and the week's works in one row. Everything else is in the menu at the left; phones have no such
+// menu, so the games, the guides and «Оформление Dota» follow the row there.
+const DOTADLE_PATH = './dotadle', MINIGAMES_PATH = './minigames';
+const poster = (item) => `/api/catalog/backgrounds/${item.id}/poster.jpg?v=${item.updated}`;
 
-function Brand() {
-  return <a className="landing-brand" href="./" aria-label={t('GridStudio, главная')}>
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="m5 4 23 24M5 18v10h10M18 4h10v10" /></svg>
-    <span>GRID<span>STUDIO</span></span>
-  </a>;
+// The popular backgrounds and grids: undefined while loading, none without the API.
+function useList(path) {
+  const [items, setItems] = useState(undefined);
+  useEffect(() => { const c = new AbortController(); catalogAPI(path, { signal: c.signal }).then((data) => setItems(data.items.filter((row) => !row.tags?.includes('18+'))), () => { if (!c.signal.aborted) setItems([]); }); return () => c.abort(); }, []);
+  return items;
 }
 
-// The customization card: a screenshot of /customize itself (the owner, 2026-10-19: «поменяй картинку на
-// скриншот из редактора оформления»), made with Playwright on the menu scene with a workshop background.
-function CustomizeThumb() {
-  return <span className="home-thumb" aria-hidden="true"><img src={customizeImage} alt="" loading="lazy" decoding="async" /></span>;
-}
-// The grids card shows this week's most liked grid as Dota draws it (its link-preview picture, cropped to the
-// grid: the owner, 2026-10-19 — «карточка сеток выглядит очень бедно»); hero portraits until it loads.
-function usePopularGrid() {
-  const [item, setItem] = useState(null);
-  useEffect(() => {
-    const c = new AbortController();
-    fetch('/api/catalog/works?sort=week', { signal: c.signal, credentials: 'omit' }).then((r) => (r.ok ? r.json() : null))
-      .then((data) => setItem(data?.items?.find((row) => !row.tags?.includes('18+')) || null), () => {});
-    return () => c.abort();
-  }, []);
-  return item;
-}
-function GridThumb() {
-  const item = usePopularGrid(), [ready, setReady] = useState(false);
-  return <span className={`home-thumb is-grid${ready ? ' has-work' : ''}`} aria-hidden="true">
-    {!ready && GRID_HEROES.map((id) => <img key={id} src={`./assets/heroes/${id}.webp`} alt="" loading="lazy" />)}
-    {item && <span className="home-grid-shot"><img src={`/api/catalog/preview/work/${item.id}.jpg?revision=${item.revision}`} alt="" loading="lazy" onLoad={() => setReady(true)} /></span>}
-    {item && ready && <span className="home-thumb-caption">«{item.title}» — {item.creator?.name || item.author}</span>}
-  </span>;
-}
-function Card({ thumb, title, text, action, href, more, moreHref }) {
-  return <article className="home-card">
-    <a className="home-card-media" href={href} tabIndex={-1} aria-hidden="true">{thumb}</a>
-    <h2><a href={href}>{title}</a></h2>
-    <p>{text}</p>
-    <div className="home-card-actions"><a className="home-card-action" href={href}>{action}</a>{more && <a className="home-card-more" href={moreHref}>{more}<Icon name="arrow" /></a>}</div>
-  </article>;
-}
-
-// The authors, support (a window, src/SupportDialog.jsx, loaded on the first click) and the chat.
-function Credits() {
-  const [Support, setSupport] = useState(null), [team, setTeam] = useState({});
-  useEffect(() => {
-    const c = new AbortController();
-    fetch('/api/catalog/team', { signal: c.signal, credentials: 'omit' }).then((r) => (r.ok ? r.json() : {})).then(setTeam, () => {});
-    return () => c.abort();
-  }, []);
-  const support = (event) => { event.preventDefault(); import('../SupportDialog.jsx').then((module) => setSupport(() => module.default)).catch(() => window.open(SUPPORT_URL, '_blank', 'noreferrer')); };
-  return <div className="home-credits">
-    <span className="home-authors">{t('Авторы')}
-      <a href="tg://resolve?domain=linsissya"><img src={team.linsissya || linsissya} alt="" width="22" height="22" />@linsissya</a>
-      <a href="https://rin.ms/" target="_blank" rel="noreferrer"><img src={team.dissonance || dissonance} alt="" width="22" height="22" />@dissonance</a></span>
-    <a href={SUPPORT_URL} target="_blank" rel="noreferrer" onClick={support} aria-haspopup="dialog"><Icon name="support" />{t('Поддержать разработку')}</a>
-    <a href={COMMUNITY.chat} target="_blank" rel="noreferrer" onClick={(event) => { event.preventDefault(); openCommunity(); }} aria-haspopup="dialog"><Icon name="telegramLogo" />{t('Чат и новости')}</a>
-    <a href={ADVERTISE_PATH}><Icon name="news" />{t('Реклама')}</a>
-    {Support && <Support onClose={() => setSupport(null)} />}
-  </div>;
-}
-
-// Dotadle, the minigames and the guides side by side, the rows' look in a smaller size.
 function Tiles() {
+  const tile = (href, art, title, text) => <a className="home-tile" href={href}><span className="home-tile-art" aria-hidden="true">{art}</span><span><b>{title}</b><small>{text}</small></span></a>;
   return <nav className="home-tiles" aria-label={t('Ещё на сайте')}>
-    <a className="home-dotadle home-tile" href={DOTADLE_PATH}><span className="home-dotadle-art" aria-hidden="true">{'.:+\n=#@\n-*%'}</span>
-      <span><b>{t('Dotadle #{number}', { number: dotadleNumber() })}</b><small>{t('Герой дня по портрету')}</small></span></a>
-    <a className="home-dotadle home-tile home-minigames" href={MINIGAMES_PATH}><img className="home-dotadle-art" src="./assets/minigames/hub/race-480.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
-      <span><b>{t('Мини-игры')}</b><small>{t('Девять игр Crownfall')}</small></span></a>
-    <a className="home-dotadle home-tile" href={GUIDES_PATH}><span className="home-dotadle-art" aria-hidden="true"><Icon name="guides" /></span>
-      <span><b>{t('Гайды')}</b><small>{t('Моды и советы')}</small></span></a>
+    {tile(CUSTOMIZE_PATH, <Icon name="palette" size={24}/>, t('Оформление Dota'), t('Меню, HUD, курсор и шрифт'))}
+    {tile(DOTADLE_PATH, <i>{'.:+\n=#@\n-*%'}</i>, 'Dotadle', t('Угадай героя дня'))}
+    {tile(MINIGAMES_PATH, <img src="./assets/minigames/hub/race-480.webp" alt="" loading="lazy" decoding="async"/>, t('Мини-игры'), t('Девять игр Crownfall'))}
+    {tile(GUIDES_PATH, <Icon name="guideBook" size={24}/>, t('Гайды'), t('Моды и советы'))}
   </nav>;
 }
 
-// A heading of two lines, "\n" between them; the second never breaks.
-const lines = (text) => text.split('\n').map((line, i) => i ? <span key={i}><br /><span className="heading-line">{line}</span></span> : line);
+// The first screen. The grid is another on every visit and with the button; December 1 – January 14 its monitor
+// stands in the snowy yard (the owner's «Снежная поляна», src/landing/Winter.jsx). With the banner
+// shown (its place is sold as a part of the first screen) the words, the buttons and the banner are a column at the
+// left and the monitor is at the right (the owner's pick of 2026-12-26); without it nothing changes.
+// The canvas alone is shown, so the whole picture is 1.67 times as wide as the monitor.
+const SCREEN_SIZES = '(max-width: 760px) 160vw, 84vw';
+function Hero() {
+  const { item, done, next, busy } = useLandingGrid(SCREEN_SIZES), winter = isNewYear(), place = useSpot(), spot = hasSpot(place, 'landing'), [swaps, setSwaps] = useState(0);
+  const actions = <div className="home-hero-actions"><a className="catalog-button primary" href={STUDIO_PATH}>{t('Собрать сетку')}</a><a className="catalog-button" href={CUSTOMIZE_PATH}>{t('Поставить фон')}</a></div>;
+  return <section className={`home-hero${winter ? ' is-winter' : ''}${spot ? ' has-spot' : ''}${place === undefined ? ' is-waiting' : ''}`}>
+    {winter ? <WinterScene grid={item} done={done} fallback={editorImage}/> : <div className="home-screen"><StageScreen item={item} done={done} fallback={editorImage} sizes={SCREEN_SIZES}/></div>}
+    <div className="home-hero-head"><h1>{t('Настрой Dota 2 под себя').replace('Dota 2', 'Dota\u00a02')}</h1><p>{t('Свой фон в главном меню и герои, расставленные по-твоему.')}</p>{spot && actions}</div>
+    <Spot place="landing" className="is-landing"/>
+    <div className="home-hero-foot">
+      <div className="home-whose">{item && <><a key={item.id} href={`${CATALOG_PATH}?id=${item.id}`} title={t('случайная сетка из мастерской')}>
+        <span className="home-whose-likes" aria-label={t('Лайков: {count}', { count: item.likes })}><Icon name="heart" size={16}/>{item.likes}</span>
+        <span className="home-whose-name"><b>{item.title}</b>{item.author && <span>{t('автор {name}', { name: item.author })}</span>}</span></a>
+        <button type="button" className={swaps ? 'is-swapping' : undefined} disabled={busy} onClick={() => { setSwaps(swaps + 1); next(); }} aria-label={t('Другая сетка')} title={t('Другая сетка')}><svg key={swaps} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16"/><path d="m16 21 4-4-4-4m4 4H4"/></svg></button></>}</div>
+      {!spot && actions}</div>
+  </section>;
+}
 
-function Header() {
-  return <header className="landing-nav home-nav">
-    <Brand />
-    <nav aria-label={t('Разделы')}><a href={CATALOG_PATH}>{t('Мастерская')}</a><a href={GUIDES_PATH}>{t('Гайды')}</a>
-      <a href={DOTADLE_PATH}>Dotadle</a><a href={STUDIO_PATH}>{t('Студия')}<Icon name="arrow" /></a><SeasonSwitch /><AccountButton /></nav>
-  </header>;
+// The week's works: backgrounds and grids by turns.
+function Week() {
+  const grids = useList('/works?sort=week&home'), backgrounds = useList('/backgrounds?sort=week&home'), ready = grids && backgrounds;
+  const works = ready ? Array.from({ length: 4 }, (_, i) => [backgrounds[i] && { ...backgrounds[i], background: true }, grids[i]]).flat().filter(Boolean).slice(0, 4) : [];
+  if (ready && !works.length) return null;
+  return <section className="home-row"><div className="row-head"><h2>{t('Популярное на неделе')}</h2><a href={CATALOG_PATH}>{t('Мастерская')}</a></div>
+    <div className="tile-row">{ready ? works.map((item) => <a key={item.id} className="work-tile home-work" href={item.background ? `${CUSTOMIZE_PATH}?background=${item.id}` : `${CATALOG_PATH}?id=${item.id}`}>
+      <span className={`work-tile-art${item.background ? ' is-video' : ''}`}>{item.background ? <img src={poster(item)} alt="" loading="lazy" decoding="async"/> : <GridPreview id={item.id} revision={item.revision} title={item.title}/>}</span>
+      <b>{item.title}</b><small><span>{creatorText(item) || (item.background ? t('Фон меню') : t('Сетка героев'))}</span>{item.likes > 0 && <span className="home-work-likes" title={t('Лайки')}><Icon name="heart" size={14}/>{item.likes.toLocaleString(locale)}</span>}</small></a>) : <TileSkeletons/>}</div></section>;
 }
-function Cards() {
-  return <div className="home-cards is-two">
-    <Card thumb={<CustomizeThumb />} title={t('Оформление Dota')} text={t('Фон меню, интерфейс в матче, курсор, шрифт и моды — собери и поставь одним файлом.')} action={t('Настроить')} href={CUSTOMIZE_PATH} more={t('Готовые фоны')} moreHref={`${CATALOG_PATH}?backgrounds`} />
-    <Card thumb={<GridThumb />} title={t('Сетка героев')} text={t('Разложи героев по позициям, нарисуй символами арт или надпись и поставь сетку в Dota за пару кликов.')} action={t('Создать сетку')} href={STUDIO_PATH} more={t('Готовые сетки')} moreHref={CATALOG_PATH} />
-  </div>;
-}
+
 // The answer pages (server/seo-guides.mjs, server/seo-topics.mjs): the site's own links to them.
 const HOWTO = () => (lang === 'en' ? [['dota-2-customization', 'Dota 2 customization'], ['dota-2-custom-menu-background', 'Menu background'], ['dota-2-hero-grid', 'Hero grid']]
   : [['kastomizaciya-dota-2', 'Кастомизация Dota 2'], ['fon-glavnogo-menyu-dota-2', 'Свой фон'], ['animirovannyj-fon-dota-2', 'Анимированный фон'], ['konstruktor-menyu-dota-2', 'Конструктор меню'], ['hud-dota-2', 'HUD'], ['kursor-dota-2', 'Курсор'],
     ['shrift-dota-2', 'Шрифт'], ['portrety-geroev-dota-2', 'Портреты героев'], ['ekran-zagruzki-dota-2', 'Экран загрузки'], ['sozdat-setku-geroev', 'Своя сетка героев'], ['setka-geroev-po-rolyam', 'Сетка по ролям'], ['arty-dlya-setki-geroev', 'Арты для сетки'], ['kak-postavit-setku-geroev', 'Как поставить сетку']]);
-function Footer() {
-  return <footer className="landing-footer home-footer"><nav className="home-howto" aria-label={t('Инструкции')}><b>{t('Инструкции')}</b>{HOWTO().map(([slug, name]) => <a key={slug} href={`/${slug}`}>{name}</a>)}</nav><Credits /><span className="landing-footer-source"><a href="https://github.com/linsisss/dota2-grid-toolkit" target="_blank" rel="noreferrer">GitHub<Icon name="external" /></a><VersionButton /><LanguageSwitch /></span></footer>;
-}
-
-// The same two ways in the New Year first screen, each shown by what comes out of it in Dota: the menu with a
-// background of one's own and a hero grid (the owner, 2026-12-24: two bare buttons said nothing to a newcomer).
-function WinterCards() {
-  return <div className="home-cards is-two">
-    <Card thumb={<span className="home-thumb" aria-hidden="true"><img src={menuImage} alt="" width="960" height="540" /></span>} title={t('Меню и интерфейс')} text={t('Свой фон, HUD, курсор и шрифт в Dota.')} action={t('Настроить')} href={CUSTOMIZE_PATH} more={t('Готовые фоны')} moreHref={`${CATALOG_PATH}?backgrounds`} />
-    <Card thumb={<GridThumb />} title={t('Сетка героев')} text={t('Герои по ролям, рисунки и надписи.')} action={t('Создать сетку')} href={STUDIO_PATH} more={t('Готовые сетки')} moreHref={CATALOG_PATH} />
-  </div>;
-}
-
-// December 1 – January 14 (the owner chose «Снежная поляна» on 2026-12-24): the snowy yard over the first
-// screen, the random grid in its monitor (src/landing/Winter.jsx) and the two cards beside it, the banner and the tiles under it.
-function WinterHome() {
-  return <div className="landing-page landing-stage home-page is-look-2 is-winter">
-    <WinterGarland />
-    <main className="winter-main">
-      <div className="winter-top">
-        <WinterScene fallback={editorImage} />
-        <div className="winter-front">
-          <Header />
-          <div className="winter-copy">
-            <h1>{lines(t('Настрой Dota 2\nпод ёлку.'))}</h1>
-            <WinterCards />
-          </div>
-        </div>
-      </div>
-      <div className="winter-body"><Spot place="landing" className="is-landing" /><Tiles /></div>
-    </main>
-    <Footer />
-  </div>;
-}
-
-function UsualHome() {
-  // With the banner (src/Spot.jsx) the stage is smaller to leave it room; until the answer, as if shown.
-  const spot = useSpot(), spotShown = spot === undefined || !!spot?.places?.landing;
-  return <div className="landing-page landing-stage home-page is-look-2">
-    <Header />
-    <main className="landing-main home-main">
-      <div className="landing-copy home-copy">
-        <h1>{lines(t('Настрой Dota 2\nпод себя.'))}</h1>
-        <p className="landing-description">{t('Меню, интерфейс и сетка героев — бесплатно, прямо в браузере. А между катками — мини-игры.')}</p>
-        <Cards />
-        <Tiles />
-      </div>
-      <div className={`landing-visual${spotShown ? ' has-spot' : ''}`}><StageArtwork image={editorImage} /><Spot place="landing" className="is-landing" /></div>
-    </main>
-    <Footer />
-  </div>;
+function FooterLinks() {
+  const [team, setTeam] = useState({});
+  useEffect(() => { const c = new AbortController(); fetch('/api/catalog/team', { signal: c.signal, credentials: 'omit' }).then((r) => (r.ok ? r.json() : {})).then(setTeam, () => {}); return () => c.abort(); }, []);
+  return <div className="home-links"><nav className="home-howto" aria-label={t('Инструкции')}><b>{t('Инструкции')}</b>{HOWTO().map(([slug, name]) => <a key={slug} href={`/${slug}`}>{name}</a>)}</nav>
+    <p className="home-authors"><b>{t('Авторы')}</b><a href="tg://resolve?domain=linsissya"><img src={team.linsissya || linsissya} alt="" width="22" height="22"/>@linsissya</a>
+      <a href="https://rin.ms/" target="_blank" rel="noreferrer"><img src={team.dissonance || dissonance} alt="" width="22" height="22"/>@dissonance</a></p></div>;
 }
 
 function HomePage() {
   useLanguage();
   useEffect(() => { document.title = t('GridStudio — кастомизация Dota 2: сетки героев, фоны, HUD и шрифты'); });
-  return isNewYear() ? <WinterHome /> : <UsualHome />;
+  return <SiteShell here="home" className="home-page" footerExtra={<FooterLinks/>}>
+    <ShellTop><a className="home-brand" href="./" aria-label={t('GridStudio, главная')}><ShellMark/>GridStudio</a></ShellTop>
+    <Hero/>
+    <Week/>
+    <Tiles/>
+  </SiteShell>;
 }
-
-export default function Home() { return <AccountProvider><HomePage /></AccountProvider>; }
+export default function Home() { return <AccountProvider><HomePage/></AccountProvider>; }

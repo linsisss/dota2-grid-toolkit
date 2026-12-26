@@ -2,6 +2,7 @@
 // dock; styles/editor-motion.css draws it). It only measures: the container gets --ind-x, --ind-y,
 // --ind-w and --ind-h (px, from its own padding box) of the item matching `active`, and
 // data-indicator="ready" once the first spot is set, so the first one does not slide in from 0.
+// A window opens a little smaller than it is (styles/smooth.css): what is measured then is brought back to size.
 // Follows the items' state (attributes and classes), their sizes and the fonts; `signal` ends it.
 export function slideIndicator(container, active, { signal } = {}) {
   if (!container || typeof ResizeObserver === 'undefined') return () => {};
@@ -11,19 +12,22 @@ export function slideIndicator(container, active, { signal } = {}) {
     const item = container.querySelector(active);
     if (!item || !item.offsetWidth) return container.removeAttribute('data-indicator');
     const box = container.getBoundingClientRect(), rect = item.getBoundingClientRect();
-    const x = rect.left - box.left - container.clientLeft + container.scrollLeft, y = rect.top - box.top - container.clientTop + container.scrollTop;
-    for (const [name, value] of [['x', x], ['y', y], ['w', rect.width], ['h', rect.height]]) container.style.setProperty(`--ind-${name}`, `${Math.round(value * 10) / 10}px`);
+    const scale = (box.width / container.offsetWidth) || 1;
+    const x = (rect.left - box.left) / scale - container.clientLeft + container.scrollLeft, y = (rect.top - box.top) / scale - container.clientTop + container.scrollTop;
+    for (const [name, value] of [['x', x], ['y', y], ['w', rect.width / scale], ['h', rect.height / scale]]) container.style.setProperty(`--ind-${name}`, `${Math.round(value * 10) / 10}px`);
     if (!container.dataset.indicator) requestAnimationFrame(() => { if (!signal?.aborted) container.dataset.indicator = 'ready'; });
   };
   const soon = () => { if (!frame) frame = requestAnimationFrame(place); };
   const mutations = new MutationObserver(soon);
-  mutations.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-pressed', 'hidden'] });
+  mutations.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-pressed', 'aria-current', 'hidden'] });
   const sizes = new ResizeObserver(soon);
   sizes.observe(container);
   for (const child of container.children) sizes.observe(child);
+  // An item measured while it was still rising into place is measured again once it stands.
+  container.addEventListener('animationend', soon);
   document.fonts?.ready.then(soon);
   place();
-  const stop = () => { cancelAnimationFrame(frame); mutations.disconnect(); sizes.disconnect(); };
+  const stop = () => { cancelAnimationFrame(frame); mutations.disconnect(); sizes.disconnect(); container.removeEventListener('animationend', soon); };
   signal?.addEventListener('abort', stop, { once: true });
   return stop;
 }

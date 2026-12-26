@@ -1,3 +1,4 @@
+import { openPage } from '../site/go.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../catalog/Common.jsx';
 import { lang, locale, t } from '../../scripts/i18n.mjs';
@@ -13,6 +14,8 @@ import { skinThumb } from '../customize/d2pfx-hud.js';
 import { creditLine, previewFallback } from '../customize/d2pfx-ui.jsx';
 import { lookPosterURL, syncLooks } from '../studio-looks.js';
 import { WidgetMini, freshWidget } from './WidgetView.jsx';
+import { isCompact } from './compact.js';
+import { slides, tabSlides } from './slides.js';
 import { WORKSHOP_SORTS, WorkshopRow } from './WorkshopShelf.jsx';
 import { publishedState, usePublished } from './workshop.js';
 import matchThumb from '../../assets/customize/match-thumb.webp';
@@ -21,21 +24,15 @@ import matchThumb from '../../assets/customize/match-thumb.webp';
 // screen, the sections of every module as cards with live pictures (they open in the inspector), the
 // workshop's backgrounds, «Студия»'s customizations, and a search over all of it and d2pfx's mods.
 export const CATEGORIES = () => [
-  ['widgets', t('Виджеты'), 'groupPlus'], ['backgrounds', t('Фоны'), 'image'], ['d2pfx', 'd2pfx', 'zap'], ['hud', 'HUD', 'sliders'],
-  ['cursor', t('Курсор'), 'cursor'], ['font', t('Шрифт'), 'font'], ['mine', t('Мои'), 'studio']
+  ['backgrounds', t('Фоны'), 'image'], ['widgets', t('Виджеты'), 'groupPlus'], ['hud', 'HUD', 'expand'], ['cursor', t('Курсор'), 'cursor'],
+  ['font', t('Шрифт'), 'font'], ['portraits', t('Портреты'), 'user'], ['d2pfx', t('Моды'), 'sparkle']
 ];
-export const CATEGORY_MODULES = { backgrounds: ['bg', 'grid', 'hero', 'loading', 'buttons'], d2pfx: ['menuparts', 'hudskin', 'hudparts', 'items', 'ranks', 'click', 'pings', 'deny', 'voice'], hud: ['hud', 'chat', 'portraits'], cursor: ['cursor'], font: ['font', 'texts'] };
-const TITLES = () => ({ widgets: t('Виджеты'), backgrounds: t('Фоны'), d2pfx: t('Моды d2pfx'), hud: t('HUD и матч'), cursor: t('Курсор'), font: t('Шрифт и тексты'), mine: t('Мои оформления'), search: t('Вся библиотека') });
+export const CATEGORY_MODULES = { backgrounds: ['bg', 'grid', 'hero', 'loading', 'buttons'], d2pfx: ['menuparts', 'hudskin', 'hudparts', 'items', 'ranks', 'click', 'pings', 'deny', 'voice'], hud: ['hud', 'chat'], portraits: ['portraits'], cursor: ['cursor', 'click'], font: ['font', 'texts'] };
+const TITLES = () => ({ widgets: t('Виджеты'), backgrounds: t('Фоны'), d2pfx: t('Моды'), portraits: t('Портреты'), hud: 'HUD', cursor: t('Курсор'), font: t('Шрифт и тексты'), mine: t('Мои оформления'), search: t('Найти') });
 const HINTS = () => ({
-  widgets: t('Перетащи на экран или нажми — встанет в середину. Свой виджет собирается из блоков в редакторе.'),
-  backgrounds: t('Фон меню и других экранов, кнопки меню. Фон из мастерской можно бросить прямо на экран.'),
-  d2pfx: t('Моды с Dota2PornFX: автор указан у каждого. Открой раздел, чтобы выбрать.'),
-  hud: t('Интерфейс в матче: вид HUD, чат, портреты героев.'),
-  cursor: t('Курсор в меню и в матче: как в Dota, пак d2pfx или свой.'),
-  font: t('Шрифт всех надписей Dota и виджетов, свои тексты.'),
-  mine: t('Оформления, сохранённые в «Студии». Открой любое — текущее останется там, где сохранено.'),
-  search: t('Разделы, виджеты и моды d2pfx.'),
-  workshop: t('Собраны пользователями, проверены модератором.')
+  widgets: isCompact() ? t('Нажми, чтобы поставить на экран.') : t('Перетащи на экран или нажми.'),
+  d2pfx: t('Моды с Dota2PornFX, автор указан у каждого.'),
+  mine: t('Оформления из Студии.')
 });
 export const WIDGET_TEXTS = () => ({
   clock: t('Время и дата, 24 или 12 часов'), timer: t('Сколько осталось до твоей даты'), text: t('Любая надпись'), shortcut: t('Открывает раздел Dota или ссылку'),
@@ -51,11 +48,14 @@ const sectionMods = (section) => Object.values(catalog.mods).filter((mod) => mod
 const onMissing = previewFallback(catalog.commit);
 const modPicture = (mod) => ((mod.section === 'hudskin' || mod.section === 'hudparts') && skinThumb(mod.id)) || mod.preview || '';
 
-export function Dock({ shelf, onShelf }) {
-  return <nav className="kz-glass kz-dock" aria-label={t('Библиотека')}>
-    {CATEGORIES().map(([id, title, icon]) => <button key={id} type="button" aria-pressed={shelf === id} onClick={() => onShelf(shelf === id ? '' : id)}><Icon name={icon}/><span>{title}</span></button>)}
-    <span className="kz-vr" aria-hidden="true"/>
-    <button type="button" aria-pressed={shelf === 'search'} onClick={() => onShelf(shelf === 'search' ? '' : 'search')}><Icon name="search"/><span>{t('Найти')}</span></button>
+// `changed`: on a phone «Изменено» is one of the bar's places (how many things are changed), else it is on the right.
+export function Dock({ shelf, onShelf, changed = null }) {
+  return <nav className="kz-dock" aria-label={t('Библиотека')} ref={slides}>
+    {changed !== null && <button type="button" aria-pressed={shelf === 'changed'} onClick={() => onShelf('changed')}><Icon name="layers"/><span>{t('Изменено')}{changed > 0 && <i className="kz-dock-count">{changed}</i>}</span></button>}
+    {CATEGORIES().map(([id, title, icon]) => <button key={id} type="button" aria-pressed={shelf === id} onClick={() => onShelf(shelf === id && changed === null ? '' : id)}><Icon name={icon}/><span>{title}</span></button>)}
+    <span className="kz-dock-gap" aria-hidden="true"/>
+    {[['mine', t('Мои'), 'studio'], ['search', t('Найти'), 'search']].map(([id, title, icon]) =>
+      <button key={id} type="button" aria-pressed={shelf === id} onClick={() => onShelf(shelf === id && changed === null ? '' : id)}><Icon name={icon}/><span>{title}</span></button>)}
   </nav>;
 }
 
@@ -84,7 +84,7 @@ function DesignCard({ item, onDesign, onPlace, onEdit, onDelete }) {
       <button type="button" title={t('Изменить в редакторе')} aria-label={t('Изменить «{name}»', { name: item.design.name })} onPointerDown={(event) => event.stopPropagation()} onClick={() => onEdit(item.id)}><Icon name="edit" size={14}/></button>
       <button type="button" className="is-danger" title={t('Удалить')} aria-label={t('Удалить «{name}»', { name: item.design.name })} onPointerDown={(event) => event.stopPropagation()} onClick={() => onDelete(item)}><Icon name="trash" size={14}/></button>
     </span>
-    <b>{item.design.name}</b><small>{item.design.size.join(' × ')} · {new Date(item.updated).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}</small></div>;
+    <b>{item.design.name}</b><small>{item.design.size.join(' × ')}, {new Date(item.updated).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}</small></div>;
 }
 // A section's card: what it looks like now, its state; it opens in the inspector.
 function ModuleCard({ page, id, active, onModule }) {
@@ -100,21 +100,24 @@ function ModuleCard({ page, id, active, onModule }) {
   // Not a <button>: the menu's live picture (DotaMenu.jsx) has buttons of its own.
   return <div role="button" tabIndex={0} className={`kz-tile is-module${active ? ' is-on' : ''}`} onClick={() => onModule(id)}
     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onModule(id); } }}>
-    <span className="kz-tile-pv" inert>{picture}<StateChip state={state}/></span>
+    <span className="kz-tile-pv" inert>{picture}{state !== 'default' && <StateChip state={state}/>}</span>
     <b>{module.title}</b><small>{state === 'default' ? module.text : page.summary[id] || module.text}</small></div>;
 }
 const authorOf = (item) => item.creator?.nickname || item.creator?.name || item.author || '';
-// The workshop's popular backgrounds for this screen: a click, or a drop on the screen, puts one in «Фон меню».
-function Workshop({ page, onWorkshop }) {
+// «Фоны»: a file of one's own, the workshop's popular backgrounds for this screen (a click, or a drop on the
+// screen, puts one in «Фон меню»), then the other screens and the menu's buttons.
+function Backgrounds({ page, onWorkshop, onModule, open }) {
   const { items } = useBackgrounds({ sort: 'popular', aspect: page.bg.aspect });
-  const list = (items || []).filter((item) => !isAdultWork(item)).slice(0, 10), chosen = page.bg.origin?.kind === 'workshop' ? page.bg.origin.id : null;
+  const list = (items || []).filter((item) => !isAdultWork(item)).slice(0, 8), chosen = page.bg.origin?.kind === 'workshop' ? page.bg.origin.id : null;
   return <>
-    <span className="kz-sub">{t('Из мастерской')}</span>
-    {items === null && [0, 1, 2].map((i) => <span key={i} className="kz-tile is-empty"><span className="kz-tile-pv"/></span>)}
-    {list.map((item) => <button key={item.id} type="button" className={`kz-tile${chosen === item.id ? ' is-on' : ''}`} title={item.title} onPointerDown={(event) => onWorkshop(event, item)}>
-      <span className="kz-tile-pv"><img src={backgroundMedia(item.id, 'poster.jpg')} alt="" loading="lazy" draggable={false}/></span><b>{item.title}</b><small>{authorOf(item) || t('Без подписи')}</small></button>)}
-    <button type="button" className="kz-tile is-new" onClick={() => page.bg.setBrowsing('menu')}><Icon name="workshop"/><b>{t('Все фоны')}</b><small>{t('мастерская')}</small></button>
-    <button type="button" className="kz-tile is-new" onClick={() => page.bg.input.current?.click()}><Icon name="upload"/><b>{t('Свой файл')}</b><small>{t('картинка, GIF или видео')}</small></button>
+    <button type="button" className="catalog-button kz-upload" onClick={() => page.bg.input.current?.click()}><Icon name="upload" size={18}/>{t('Картинка, GIF или видео')}</button>
+    {items === null && [0, 1, 2, 3, 4, 5, 6, 7].map((i) => <span key={i} className="kz-tile is-empty"><span className="kz-tile-pv"/><b> </b></span>)}
+    {list.map((item) => <button key={item.id} type="button" className={`kz-tile is-bg${chosen === item.id ? ' is-on' : ''}`} title={authorOf(item) ? `${item.title}, ${authorOf(item)}` : item.title} onPointerDown={(event) => onWorkshop(event, item)}>
+      <span className="kz-tile-pv"><img src={backgroundMedia(item.id, 'poster.jpg')} alt="" loading="lazy" draggable={false}/></span><b>{item.title}</b></button>)}
+    <button type="button" className="catalog-button kz-all" onClick={() => page.bg.setBrowsing('menu')}>{t('Все фоны мастерской')}</button>
+    <span className="kz-sub">{t('Где меняется фон')}</span>
+    <ul className="kz-rows kz-shelf-list">{CATEGORY_MODULES.backgrounds.map((id) => { const module = page.find(id); return <li key={id}><button type="button" className={open === id ? 'is-on' : undefined} onClick={() => onModule(id)}>
+      <span className="kz-row-ico"><Icon name={module.icon} size={17}/></span><span className="kz-row-text">{module.title}</span>{page.states[id] !== 'default' && <StateChip state={page.states[id]}/>}</button></li>; })}</ul>
   </>;
 }
 // «Мои»: «Студия»'s customizations; opening one replaces the page's state (CustomizeApp.jsx ?look).
@@ -128,15 +131,15 @@ function Mine({ page }) {
   }, [user, bg.auth?.loading, looks.link?.id]);
   const posters = useMemo(() => new Map((list || []).filter((item) => item.poster instanceof Blob).map((item) => [item.id, URL.createObjectURL(item.poster)])), [list]);
   useEffect(() => () => { for (const url of posters.values()) URL.revokeObjectURL(url); }, [posters]);
-  const open = (item) => { location.href = `${CUSTOMIZE_PATH}?look=${item.id}`; };
+  const open = (item) => openPage(`${CUSTOMIZE_PATH}?look=${item.id}`);
   return <>
     <div className="kz-tile kz-mine-bar"><LookBar looks={looks} auth={bg.auth}/></div>
     {list === null && <p className="kz-shelf-empty">{t('Загружаем…')}</p>}
     {list?.map((item) => <button key={item.id} type="button" className={`kz-tile${looks.link?.id === item.id ? ' is-on' : ''}`} onClick={() => open(item)} disabled={looks.link?.id === item.id} title={item.name}>
       <span className="kz-tile-pv">{posters.get(item.id) || item.cloud ? <img src={posters.get(item.id) || lookPosterURL(item.id)} alt="" loading="lazy"/> : <span className="kz-tile-face"><Icon name="template" size={26}/></span>}
         {looks.link?.id === item.id && <span className="cz-state is-changed">{t('Открыто')}</span>}</span>
-      <b>{item.name}</b><small>{new Date(item.updated).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}{item.cloud ? ` · ${t('в аккаунте')}` : ''}</small></button>)}
-    {list?.length === 0 && <p className="kz-shelf-empty">{t('Пока ничего не сохранено. «Сохранить в Студию» слева — и здесь появится это оформление.')}</p>}
+      <b>{item.name}</b><small>{new Date(item.updated).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}{item.cloud ? `, ${t('в аккаунте')}` : ''}</small></button>)}
+    {list?.length === 0 && <p className="kz-shelf-empty">{t('Пока ничего не сохранено. Нажми «Сохранить в Студию», и это оформление появится здесь.')}</p>}
     <a className="kz-tile is-new" href={`${STUDIO_PATH}&show=looks`}><Icon name="studio"/><b>{t('Студия')}</b><small>{t('все оформления')}</small></a>
   </>;
 }
@@ -156,7 +159,7 @@ function Found({ page, query, onModule, onPick, onMod, open, mine }) {
       const chosen = page.d2.choice[mod.section]?.[mod.slot] === mod.id, src = modPicture(mod);
       return <button key={mod.id} type="button" className={`kz-tile${chosen ? ' is-on' : ''}`} onClick={() => onMod(mod)} title={modLabel(mod)}>
         <span className="kz-tile-pv">{src ? <img src={src} alt="" loading="lazy" decoding="async" onError={onMissing}/> : <span className="kz-tile-face"><Icon name="zap" size={26}/></span>}</span>
-        <b>{modLabel(mod)}</b><small>{page.find(mod.section)?.title} · {creditLine(mod.credits)}</small></button>;
+        <b>{modLabel(mod)}</b><small>{page.find(mod.section)?.title}, {creditLine(mod.credits)}</small></button>;
     })}</>}
   </>;
 }
@@ -165,24 +168,11 @@ function Found({ page, query, onModule, onPick, onMod, open, mine }) {
 // виджетов», WorkshopShelf.jsx: its sort and search are the head's while it is shown).
 export function Shelf({ shelf, onShelf, query, onQuery, page, open, onModule, onPick, onWorkshop, onMod, designs = [], onDesign, onPlace, onCreate, onEditDesign, onDeleteDesign,
   widgetTab = 'library', onWidgetTab = () => {}, onWorkshopPick, onWorkshopAdd, onWorkshopSave, onSay = () => {} }) {
-  const row = useRef(null), input = useRef(null);
+  const input = useRef(null);
   const [workSort, setWorkSort] = useState('popular'), [workQuery, setWorkQuery] = useState('');
   const workshop = shelf === 'widgets' && widgetTab === 'workshop';
-  useEffect(() => { if (row.current) row.current.scrollLeft = 0; }, [shelf, query, widgetTab, workSort, workQuery]);
-  useEffect(() => { if (shelf === 'search') input.current?.focus(); }, [shelf]);
-  // The wheel scrolls the row sideways (Firefox counts it in lines, ~40 px each, or pages). The row has no
-  // scroll-snap: it took each step of the wheel back to the nearest card, so the row did not move at all.
-  useEffect(() => {
-    const node = row.current;
-    if (!node) return undefined;
-    const wheel = (event) => {
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-      node.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? node.clientWidth : 1); event.preventDefault();
-    };
-    node.addEventListener('wheel', wheel, { passive: false });
-    return () => node.removeEventListener('wheel', wheel);
-  }, [shelf]);
-  const searching = !workshop && (shelf === 'search' || query.trim());
+  useEffect(() => { if (shelf === 'search' && !isCompact()) input.current?.focus(); }, [shelf]);
+  const searching = shelf === 'search' || (!workshop && query.trim());
   const title = query.trim() && !workshop ? t('Найдено: «{query}»', { query: query.trim() }) : TITLES()[shelf];
   let content = null;
   const mine = { designs, actions: { onDesign, onPlace, onEdit: onEditDesign, onDelete: onDeleteDesign } };
@@ -198,22 +188,22 @@ export function Shelf({ shelf, onShelf, query, onQuery, page, open, onModule, on
     <ModuleCard page={page} id="meta" active={open === 'meta'} onModule={onModule}/>
   </>;
   else if (shelf === 'mine') content = <Mine page={page}/>;
-  else if (CATEGORY_MODULES[shelf]) content = <>{CATEGORY_MODULES[shelf].map((id) => <ModuleCard key={id} page={page} id={id} active={open === id} onModule={onModule}/>)}
-    {shelf === 'backgrounds' && <Workshop page={page} onWorkshop={onWorkshop}/>}</>;
-  return <section className={`kz-glass kz-shelf${shelf ? '' : ' is-closed'}`} aria-label={t('Библиотека')} aria-hidden={!shelf}>
+  else if (shelf === 'backgrounds') content = <Backgrounds page={page} onWorkshop={onWorkshop} onModule={onModule} open={open}/>;
+  else if (CATEGORY_MODULES[shelf]) content = CATEGORY_MODULES[shelf].map((id) => <ModuleCard key={id} page={page} id={id} active={open === id} onModule={onModule}/>);
+  const hint = !searching && !workshop && HINTS()[shelf];
+  return <section className={`kz-shelf${shelf ? '' : ' is-closed'}`} aria-label={t('Библиотека')} aria-hidden={!shelf} inert={!shelf}>
     {shelf && <>
-      <div className={`kz-shelf-head${shelf === 'widgets' && !searching ? ' has-tabs' : ''}`}><h2>{title}</h2>
-        {shelf === 'widgets' && !searching && <div className="kz-shelf-tabs" role="tablist" aria-label={t('Какие виджеты')}>
-          {[['library', t('Свои и готовые')], ['workshop', t('Мастерская')]].map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={widgetTab === id}
-            onClick={() => { onWidgetTab(id); if (id === 'workshop') onQuery(''); }}>{id === 'workshop' && <Icon name="workshop" size={14}/>}{text}</button>)}</div>}
-        {workshop ? <div className="kz-shelf-hint kz-wk-head"><div className="kz-wk-sort" role="radiogroup" aria-label={t('Порядок')}>{WORKSHOP_SORTS().map(([id, text]) =>
-          <button key={id} type="button" role="radio" aria-checked={workSort === id} onClick={() => setWorkSort(id)}>{text}</button>)}</div>
-          <span title={HINTS().workshop}>{HINTS().workshop}</span></div>
-          : <span className="kz-shelf-hint">{searching ? HINTS().search : HINTS()[shelf]}</span>}
-        {workshop ? <label className="kz-search"><Icon name="search" size={15}/><input type="search" value={workQuery} placeholder={t('Найти в мастерской')} autoComplete="off" maxLength={60} aria-label={t('Найти в мастерской виджетов')} onChange={(event) => setWorkQuery(event.target.value)}/></label>
-          : <label className="kz-search"><Icon name="search" size={15}/><input ref={input} type="search" value={query} placeholder={t('Найти во всей библиотеке')} autoComplete="off" aria-label={t('Найти во всей библиотеке')} onChange={(event) => onQuery(event.target.value)}/></label>}
-        <button type="button" className="kz-iconbtn" title={t('Закрыть (Esc)')} aria-label={t('Закрыть')} onClick={() => onShelf('')}><Icon name="close" size={16}/></button></div>
-      <div className="kz-shelf-row" ref={row} lang={lang}>{content}</div>
+      <div className="kz-shelf-head"><h2>{title}</h2>
+        <button type="button" className="kz-iconbtn" title={t('Закрыть')} aria-label={t('Закрыть')} onClick={() => onShelf('')}><Icon name="close" size={18}/></button></div>
+      {shelf === 'widgets' && !searching && <div className="kz-shelf-tabs" role="tablist" aria-label={t('Какие виджеты')} ref={tabSlides}>
+        {[['library', t('Свои и готовые')], ['workshop', t('Мастерская')]].map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={widgetTab === id}
+          onClick={() => { onWidgetTab(id); if (id === 'workshop') onQuery(''); }}>{text}</button>)}</div>}
+      {workshop && <div className="kz-wk-head"><label className="kz-search"><Icon name="search" size={17}/><input type="search" value={workQuery} placeholder={t('Найти в мастерской')} autoComplete="off" maxLength={60} aria-label={t('Найти в мастерской виджетов')} onChange={(event) => setWorkQuery(event.target.value)}/></label>
+        <div className="kz-wk-sort" role="radiogroup" aria-label={t('Порядок')}>{WORKSHOP_SORTS().map(([id, text]) =>
+          <button key={id} type="button" role="radio" aria-checked={workSort === id} onClick={() => setWorkSort(id)}>{text}</button>)}</div></div>}
+      {shelf === 'search' && <label className="kz-search"><Icon name="search" size={17}/><input ref={input} type="search" value={query} placeholder={t('Виджет, раздел или мод')} autoComplete="off" aria-label={t('Найти во всей библиотеке')} onChange={(event) => onQuery(event.target.value)}/></label>}
+      {hint && <p className="kz-shelf-hint">{hint}</p>}
+      <div className={`kz-shelf-row is-${workshop ? 'workshop' : shelf}`} key={`${shelf}:${widgetTab}`} lang={lang}>{content}</div>
     </>}
   </section>;
 }

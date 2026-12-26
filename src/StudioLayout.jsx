@@ -3,98 +3,215 @@ import { Icon } from './Icon.jsx';
 import { NumberInput } from './NumberInput.jsx';
 import { ImageImportDialog } from './ImageImportDialog.jsx';
 import LanguageSwitch from './LanguageSwitch.jsx';
-import { CommunityLink } from './Community.jsx';
 import { t, locale } from '../scripts/i18n.mjs';
 import { brushStepSlider } from '../scripts/drawing.mjs';
 // Stable shell: the editor exclusively owns the canvas and empty imperative hosts.
-export const StudioLayout = memo(function StudioLayout({ onBack }) {
+export const StudioLayout = memo(function StudioLayout({ name = '', onBack }) {
   return (
     <>
       <header className="app-header">
-        <button className="workspace-back" onClick={onBack} aria-label={t('Вернуться в студию')}><Icon name="back" /><span>{t('Студия')}</span></button>
-        <a className="brand" href="./" aria-label={t('Grid Studio, главная')}>
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32">
-              <path d="m5 4 23 24M5 18v10h10M18 4h10v10" />
-            </svg>
-          </span>
-          <span>
-            GRID<span className="brand-light">STUDIO</span>
-            <small>DOTA 2 TOOLKIT</small>
-          </span>
-        </a>
-        <button id="saveState" className="save-state" data-state="saved" aria-label={t('Изменения сохранены. Открыть версии проекта')} aria-haspopup="dialog" data-tooltip={t('Открыть версии проекта')}>
-          <span className="save-state-dot" aria-hidden="true" />
-          <span id="saveStateLabel">{t('Изменения сохранены')}</span>
-        </button>
+        <button className="workspace-back" onClick={onBack} aria-label={t('Вернуться в студию')} title={t('Вернуться в студию')}><Icon name="chevronLeft" /></button>
+        <div className="file-title">
+          <strong title={name}>{name}</strong>
+          <button id="saveState" className="save-state" data-state="saved" aria-label={t('Изменения сохранены. Открыть версии проекта')} aria-haspopup="dialog" data-tooltip={t('Открыть версии проекта')}>
+            <span className="save-state-dot" aria-hidden="true" />
+            <span id="saveStateLabel">{t('Изменения сохранены')}</span>
+          </button>
+        </div>
+        <nav className="studio-navigation" aria-label={t('Рабочее пространство')}>
+          <div className="mode-tabs" role="tablist" aria-label={t('Режим редактора')}>
+            <button
+              role="tab"
+              id="tab-heroes"
+              aria-controls="panel-heroes"
+              aria-selected="true"
+              data-mode="heroes"
+            >
+              <span data-icon="heroes"></span>{t('Сетка')}
+            </button>
+            <button
+              role="tab"
+              id="tab-draw"
+              aria-controls="panel-draw"
+              aria-selected="false"
+              tabIndex="-1"
+              data-mode="draw"
+            >
+              <span data-icon="pen"></span>{t('Рисование')}
+            </button>
+            <button
+              role="tab"
+              id="tab-image"
+              aria-controls="panel-image"
+              aria-selected="false"
+              tabIndex="-1"
+              data-mode="image"
+            >
+              <span data-icon="image"></span>{t('ASCII-арты')}
+            </button>
+          </div>
+        </nav>
         <div className="header-actions">
-          <CommunityLink className="header-community" />
-          <button id="importButton" className="button secondary" aria-label={t('Импортировать')}>
+          <div className="toolbar-group history-buttons">
+            <button
+              id="undoButton"
+              className="tool-button"
+              title={t('Отменить (Ctrl+Z)')}
+              aria-label={t('Отменить')}
+              disabled
+            >
+              <span data-icon="undo"></span>
+            </button>
+            <button
+              id="redoButton"
+              className="tool-button"
+              title={t('Повторить (Ctrl+Shift+Z)')}
+              aria-label={t('Повторить')}
+              disabled
+            >
+              <span data-icon="redo"></span>
+            </button>
+            <button
+              id="previewButton"
+              className="button ghost compact"
+              aria-pressed="false"
+              aria-label={t('Превью холста')}
+            >
+              <span data-icon="eye"></span>
+              <span>{t('Превью')}</span>
+            </button>
+          </div>
+          <button id="importButton" className="icon-button" aria-label={t('Импортировать')} title={t('Импортировать')}>
             <span data-icon="import"></span>
-            <span>{t('Импортировать')}</span>
+          </button>
+          <button
+            id="focusButton"
+            className="icon-button settings-toggle"
+            aria-label={t('Настройки')}
+            aria-controls="propertiesPanel"
+            aria-expanded="false"
+            title={t('Показать настройки (F)')}
+          >
+            <span data-icon="sliders" />
+          </button>
+          <button
+            id="helpButton"
+            className="icon-button help-button"
+            aria-label={t('Помощь и горячие клавиши')}
+            title={t('Помощь и горячие клавиши (?)')}
+          >
+            <span data-icon="help"></span>
           </button>
           <button id="exportButton" className="button primary">
-            <span data-icon="export"></span>
-            <span>{t('Экспортировать')}</span>
+            <span data-icon="download"></span>
+            <span>{t('Скачать')}</span>
           </button>
         </div>
       </header>
 
-      <nav className="studio-navigation" aria-label={t('Рабочее пространство')}>
-        <div className="mode-tabs" role="tablist" aria-label={t('Режим редактора')}>
-          <button
-            role="tab"
-            id="tab-heroes"
-            aria-controls="panel-heroes"
-            aria-selected="true"
-            data-mode="heroes"
-          >
-            <span data-icon="heroes"></span>{t('Сетка')}
-          </button>
-          <button
-            role="tab"
-            id="tab-draw"
-            aria-controls="panel-draw"
-            aria-selected="false"
-            tabIndex="-1"
-            data-mode="draw"
-          >
-            <span data-icon="pen"></span>{t('Рисование')}
-          </button>
-          <button
-            role="tab"
-            id="tab-image"
-            aria-controls="panel-image"
-            aria-selected="false"
-            tabIndex="-1"
-            data-mode="image"
-          >
-            <span data-icon="image"></span>{t('ASCII-арты')}
-          </button>
-        </div>
-        <div id="gridFilePanel" />
-        <button
-          id="focusButton"
-          className="button secondary settings-toggle"
-          aria-controls="propertiesPanel"
-          aria-expanded="false"
-          title={t('Показать настройки (F)')}
-        >
-          <span data-icon="sliders" />
-          <span>{t('Настройки')}</span>
-        </button>
-        <LanguageSwitch className="editor-language" />
-        <button
-          id="helpButton"
-          className="icon-button help-button"
-          aria-label={t('Помощь и горячие клавиши')}
-          title={t('Помощь и горячие клавиши (?)')}
-        >
-          <span data-icon="help"></span>
-        </button>
-      </nav>
-
       <div className="app-layout">
+        <div className="editor-toolbar">
+          <div
+            className="toolbar-group tool-dock"
+            role="toolbar"
+            aria-label={t('Инструменты холста')}
+          >
+            <button
+              id="dockAddGroup"
+              className="tool-button dock-add-group"
+              title={t('Добавить группу героев')}
+              aria-label={t('Добавить группу героев')}
+            >
+              <span data-icon="groupPlus" />
+              <span className="dock-tool-label">{t('Герои')}</span>
+            </button>
+            <span className="toolbar-separator" />
+            <button
+              className="tool-button active"
+              data-tool="select"
+              title={t('Выделение (V)')}
+              aria-label={t('Выделение')}
+              aria-pressed="true"
+            >
+              <span data-icon="cursor"></span>
+              <span className="dock-tool-label">{t('Выделить')}</span>
+            </button>
+            <button
+              className="tool-button"
+              data-tool="hand"
+              title={t('Перемещение холста (Space)')}
+              aria-label={t('Перемещение холста')}
+              aria-pressed="false"
+            >
+              <span data-icon="hand"></span>
+              <span className="dock-tool-label">{t('Холст')}</span>
+            </button>
+            <span className="toolbar-separator"></span>
+            <button
+              className="tool-button"
+              data-tool="lasso"
+              title={t('Лассо (L)')}
+              aria-label={t('Лассо')}
+              aria-pressed="false"
+            >
+              <span data-icon="lasso"></span>
+              <span className="dock-tool-label">{t('Лассо')}</span>
+            </button>
+            <button
+              className="tool-button"
+              data-tool="pencil"
+              title={t('Кисть (B)')}
+              aria-label={t('Кисть')}
+              aria-pressed="false"
+            >
+              <span data-icon="pen"></span>
+              <span className="dock-tool-label">{t('Кисть')}</span>
+            </button>
+            <button
+              className="tool-button"
+              data-tool="text"
+              title={t('Текст (T)')}
+              aria-label={t('Текст')}
+              aria-pressed="false"
+            >
+              <span data-icon="text"></span>
+              <span className="dock-tool-label">{t('Текст')}</span>
+            </button>
+            <button
+              className="tool-button"
+              data-tool="eyedropper"
+              title={t('Взять символ (I)')}
+              aria-label={t('Взять символ')}
+              aria-pressed="false"
+            >
+              <span data-icon="eyedropper"></span>
+              <span className="dock-tool-label">{t('Пипетка')}</span>
+            </button>
+            <button
+              className="tool-button"
+              data-tool="rect"
+              title={t('Прямоугольник (R)')}
+              aria-label={t('Прямоугольник')}
+              aria-pressed="false"
+            >
+              <span data-icon="rect"></span>
+              <span className="dock-tool-label">{t('Фигура')}</span>
+            </button>
+            <button
+              className="tool-button"
+              data-tool="eraser"
+              title={t('Ластик (E)')}
+              aria-label={t('Ластик')}
+              aria-pressed="false"
+            >
+              <span data-icon="eraser"></span>
+              <span className="dock-tool-label">{t('Ластик')}</span>
+            </button>
+            <span className="toolbar-separator" />
+            <div id="dockLabels" />
+          </div>
+          <LanguageSwitch className="editor-language" />
+        </div>
         <aside id="libraryPanel" className="library-panel" aria-label={t('Библиотека и инструменты')}>
           <div id="libraryDismiss" />
           <div className="panel-intro">
@@ -115,16 +232,9 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
             className="mode-panel padded"
             hidden
           >
-            <button id="openDrawing" className="button primary full drawing-window-button">
-              <span data-icon="pen"></span>{t('В отдельном окне')}
-            </button>
-            <button id="addAscii" className="button secondary full">
-              <span data-icon="text"></span>{t('Вставить ASCII-арт или текст')}
-            </button>
-            <div id="referencePanel" />
             <div className="section-heading">
-              <span>{t('ИНСТРУМЕНТЫ')}</span>
-              <span className="muted">B</span>
+              <span>{t('Инструменты')}</span>
+              <kbd>B</kbd>
             </div>
             <div id="drawingTools" className="drawing-tools"></div>
             <div id="eraserSizeField" hidden>
@@ -145,9 +255,10 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
               <p className="hint">{t('Веди кистью по рисунку: точки под ней разлетятся в сторону движения, будто рисунок крошится. Клик без движения — тает вниз.')}</p>
             </div>
             <div className="section-heading">
-              <span>{t('СИМВОЛЫ КИСТИ')}</span>
-              <span id="brushPreview">★</span>
+              <span>{t('Символы кисти')}</span>
+              <button id="clearBrush" type="button" className="field-action">{t('Очистить')}</button>
             </div>
+            <input id="brushInput" type="text" aria-label={t('Свой символ или набор')} defaultValue="★" maxLength="1000" />
             <input id="symbolSearch" type="search" aria-label={t('Поиск символов')} placeholder={t('Символ, название или U+…')} />
             <select id="symbolCategory" aria-label={t('Категория символов')}></select>
             <label className="check-row category-select-all">
@@ -155,13 +266,6 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
               {t('Выбрать все символы')}
             </label>
             <div id="symbolLibrary" className="symbol-library"></div>
-            <label className="field-label" htmlFor="brushInput">
-              {t('Свой символ или набор')}
-            </label>
-            <input id="brushInput" type="text" defaultValue="★" maxLength="1000" />
-            <button id="clearBrush" className="button ghost compact">
-              {t('Очистить набор')}
-            </button>
             <label className="field-label" htmlFor="brushOrder">
               {t('Порядок символов')}
             </label>
@@ -218,14 +322,14 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
               </label>
             </div>
             <p className="hint">{t('Shift во время рисования — сдвинуть фигуру. У кисти — ровная линия по ближайшей оси.')}</p>
-            <div className="field-pair">
+            <div className="drawing-mirrors">
               <label className="check-row">
                 <input id="mirrorH" type="checkbox" />
-                {t('Симметрия X')}
+                {t('Симметрия по горизонтали')}
               </label>
               <label className="check-row">
                 <input id="mirrorV" type="checkbox" />
-                {t('Симметрия Y')}
+                {t('Симметрия по вертикали')}
               </label>
             </div>
             <label className="field-label" htmlFor="drawLayer">
@@ -243,6 +347,13 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
                 {t('Измени символы рамки и протяни её на холсте инструментом «Рамка».')}
               </p>
             </details>
+            <div id="referencePanel" />
+            <button id="openDrawing" className="button secondary full">
+              <span data-icon="expand"></span>{t('Рисовать в отдельном окне')}
+            </button>
+            <button id="addAscii" className="button secondary full">
+              <span data-icon="text"></span>{t('Вставить ASCII-арт или текст')}
+            </button>
           </section>
           <section
             id="panel-image"
@@ -251,14 +362,10 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
             className="mode-panel padded"
             hidden
           >
-            <div className="section-heading">
-              <span>{t('ИЗОБРАЖЕНИЕ В ASCII')}</span>
-            </div>
-            <p className="hint">{t('Выбери картинку, настрой ASCII и добавь отдельным слоем.')}</p>
             <button id="imageUpload" className="image-upload">
               <span data-icon="image"></span>
-              <strong>{t('Выбрать изображение')}</strong>
-              <span>{t('PNG, JPG, WebP · до 20 МБ')}</span>
+              <strong>{t('Картинку в ASCII')}</strong>
+              <span>{t('PNG, JPG, WebP, до 20 МБ')}</span>
             </button>
             <div id="textArtHost" />
             <div id="asciiLibrary" />
@@ -267,136 +374,9 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
 
         <main className="workspace">
           <div className="editor-shell">
-            <div className="editor-toolbar">
-              <div
-                className="toolbar-group tool-dock"
-                role="toolbar"
-                aria-label={t('Инструменты холста')}
-              >
-                <button
-                  id="dockAddGroup"
-                  className="tool-button dock-add-group"
-                  title={t('Добавить группу героев')}
-                  aria-label={t('Добавить группу героев')}
-                >
-                  <span data-icon="groupPlus" />
-                  <span className="dock-tool-label">{t('Герои')}</span>
-                </button>
-                <span className="toolbar-separator" />
-                <button
-                  className="tool-button active"
-                  data-tool="select"
-                  title={t('Выделение (V)')}
-                  aria-label={t('Выделение')}
-                  aria-pressed="true"
-                >
-                  <span data-icon="cursor"></span>
-                  <span className="dock-tool-label">{t('Выделить')}</span>
-                </button>
-                <button
-                  className="tool-button"
-                  data-tool="hand"
-                  title={t('Перемещение холста (Space)')}
-                  aria-label={t('Перемещение холста')}
-                  aria-pressed="false"
-                >
-                  <span data-icon="hand"></span>
-                  <span className="dock-tool-label">{t('Холст')}</span>
-                </button>
-                <span className="toolbar-separator"></span>
-                <button
-                  className="tool-button"
-                  data-tool="lasso"
-                  title={t('Лассо (L)')}
-                  aria-label={t('Лассо')}
-                  aria-pressed="false"
-                >
-                  <span data-icon="lasso"></span>
-                  <span className="dock-tool-label">{t('Лассо')}</span>
-                </button>
-                <button
-                  className="tool-button"
-                  data-tool="pencil"
-                  title={t('Кисть (B)')}
-                  aria-label={t('Кисть')}
-                  aria-pressed="false"
-                >
-                  <span data-icon="pen"></span>
-                  <span className="dock-tool-label">{t('Кисть')}</span>
-                </button>
-                <button
-                  className="tool-button"
-                  data-tool="text"
-                  title={t('Текст (T)')}
-                  aria-label={t('Текст')}
-                  aria-pressed="false"
-                >
-                  <span data-icon="text"></span>
-                  <span className="dock-tool-label">{t('Текст')}</span>
-                </button>
-                <button
-                  className="tool-button"
-                  data-tool="eyedropper"
-                  title={t('Взять символ (I)')}
-                  aria-label={t('Взять символ')}
-                  aria-pressed="false"
-                >
-                  <span data-icon="eyedropper"></span>
-                  <span className="dock-tool-label">{t('Пипетка')}</span>
-                </button>
-                <button
-                  className="tool-button"
-                  data-tool="rect"
-                  title={t('Прямоугольник (R)')}
-                  aria-label={t('Прямоугольник')}
-                  aria-pressed="false"
-                >
-                  <span data-icon="rect"></span>
-                  <span className="dock-tool-label">{t('Фигура')}</span>
-                </button>
-                <button
-                  className="tool-button"
-                  data-tool="eraser"
-                  title={t('Ластик (E)')}
-                  aria-label={t('Ластик')}
-                  aria-pressed="false"
-                >
-                  <span data-icon="eraser"></span>
-                  <span className="dock-tool-label">{t('Ластик')}</span>
-                </button>
-                <span className="toolbar-separator" />
-                <div id="dockLabels" />
-              </div>
-              <div className="toolbar-group history-buttons">
-                <button
-                  id="undoButton"
-                  className="tool-button"
-                  title={t('Отменить (Ctrl+Z)')}
-                  aria-label={t('Отменить')}
-                  disabled
-                >
-                  <span data-icon="undo"></span>
-                </button>
-                <button
-                  id="redoButton"
-                  className="tool-button"
-                  title={t('Повторить (Ctrl+Shift+Z)')}
-                  aria-label={t('Повторить')}
-                  disabled
-                >
-                  <span data-icon="redo"></span>
-                </button>
-                <span className="toolbar-separator"></span>
-                <button
-                  id="previewButton"
-                  className="button ghost compact"
-                  aria-pressed="false"
-                  aria-label={t('Превью холста')}
-                >
-                  <span data-icon="eye"></span>
-                  <span>{t('Превью')}</span>
-                </button>
-              </div>
+            <div className="canvas-topbar">
+              <div id="gridFilePanel" />
+              <div id="recentSymbols" />
             </div>
             <button id="closePreview" className="preview-exit" hidden>
               <span data-icon="close" />
@@ -407,13 +387,8 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
               <span id="previewBackgroundLabel">{t('Фон: как в Dota')}</span>
             </button>
             <div id="canvasTopTools" />
-            <div className="canvas-caption">
-              <span>
-                <i className="canvas-dot"></i>
-                <span id="canvasName">{t('Новая сетка')}</span>
-              </span>
-              <span id="canvasDimensions" />
-            </div>
+            {/* The open grid's name for scripts/app.mjs; its size is in «Холст» at the right. */}
+            <span id="canvasName" hidden />
             <div id="canvasViewport" className="canvas-viewport">
               <div id="stageWrap" className="stage-wrap">
                 <canvas
@@ -427,16 +402,13 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
                 <div id="canvasReactOverlay" className="canvas-react-overlay" />
                 {/* Over the canvas itself: the room around it scrolls (scripts/app.mjs updateZoom). */}
                 <div id="emptyCanvas" className="empty-canvas" hidden>
-                  <span data-icon="heroes"></span>
-                  <strong>{t('Нет объектов')}</strong>
-                  <span>
-                    {t('Добавь группу героев, нарисуй что-нибудь')}
-                    <br />
-                    {t('или перетащи изображение.')}
-                  </span>
-                  <button id="emptyAddGroup" className="button primary">
-                    {t('Добавить группу')}
-                  </button>
+                  <strong>{t('С чего начнём?')}</strong>
+                  <div>
+                    <button id="emptyAddGroup"><Icon name="heroes" size={22}/><b>{t('Группа героев')}</b><small>{t('Выбери героев и расставь их по ролям')}</small></button>
+                    <button id="emptyMeta"><Icon name="sparkle" size={22}/><b>{t('Сетка по мете')}</b><small>{t('Лучшие герои недели на каждую роль')}</small></button>
+                    <button id="emptyDraw"><Icon name="brush" size={22}/><b>{t('Нарисовать')}</b><small>{t('Рисунок и надписи из символов')}</small></button>
+                    <button id="emptyImage"><Icon name="image" size={22}/><b>{t('Арт из картинки')}</b><small>{t('Загрузи фото или рисунок')}</small></button>
+                  </div>
                 </div>
               </div>
               <div id="dropOverlay" className="drop-overlay" hidden>
@@ -462,7 +434,7 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
                   title={t('Сетка (G)')}
                 >
                   <span data-icon="gridLines"></span>
-                  <span>{t('Сетка')}</span>
+                  <span className="visually-hidden">{t('Сетка')}</span>
                 </button>
                 <button
                   id="snapToggle"
@@ -471,7 +443,7 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
                   title={t('Привязка к сетке')}
                 >
                   <span data-icon="magnet"></span>
-                  <span>{t('Привязка')}</span>
+                  <span className="visually-hidden">{t('Привязка')}</span>
                 </button>
               </div>
               <div className="toolbar-group zoom-controls">
@@ -501,14 +473,12 @@ export const StudioLayout = memo(function StudioLayout({ onBack }) {
           <div className="inspector-title">
             <span className="win-icon" data-icon="sliders" aria-hidden="true"></span>
             <h2>{t('Свойства')}</h2>
-            <span id="selectionCount" className="count-badge">
-              {t('Холст')}
-            </span>
+            <span id="selectionCount" className="count-badge" />
           </div>
           <div id="inspectorContent" className="inspector-content"></div>
           <div className="layers-panel">
             <div className="section-heading">
-              <span>{t('СЛОИ И ОБЪЕКТЫ')}</span>
+              <span>{t('Слои')}</span>
               <span id="objectCount" className="count-badge">
                 6
               </span>

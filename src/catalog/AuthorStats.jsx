@@ -40,7 +40,7 @@ function Days({ days, metric }) {
       <figcaption>
         {shown ? (
           <>
-            <b>{number(shown[metric])}</b> {name} · {dayText(shown.day)}
+            <b>{number(shown[metric])}</b> {name}, {dayText(shown.day)}
           </>
         ) : (
           <>

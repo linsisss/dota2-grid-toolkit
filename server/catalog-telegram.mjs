@@ -402,7 +402,7 @@ export class CatalogTelegram {
       : this.store.get("SELECT id, title FROM backgrounds WHERE id=? AND status='approved'", Number(note.item));
     if (!target) return null;
     const url = guide ? `${origin}/guides?id=${target.id}#comment-${note.comment}` : note.kind === 'work' ? `${origin}/workshop?id=${target.id}#comment-${note.comment}`
-      : `${origin}/workshop?backgrounds&comments=${target.id}#comment-${note.comment}`;
+      : `${origin}/workshop?backgrounds&id=${target.id}#comment-${note.comment}`;
     const [mine, whose] = { guide: ['твоему гайду', 'гайду'], work: ['твоей сетке', 'сетке'], background: ['твоему фону', 'фону'] }[note.kind];
     const who = escape(this.store.profiles.creator(comment.account)?.name || 'Пользователь'), title = escape(target.title);
     const body = comment.body.length > 400 ? `${comment.body.slice(0, 400).trimEnd()}…` : comment.body;
@@ -602,7 +602,7 @@ export class CatalogTelegram {
     try {
       this.store.rate(`tg-hello:${message.from.id}`, 10, 600_000);
       await this.api.sendMessage({ chat_id: message.chat.id, parse_mode: 'HTML', link_preview_options: { is_disabled: true },
-        text: '👋 Это бот <b>GridStudio</b> — сетки героев, фоны меню и шрифты для Dota 2.\n\nЧтобы войти на сайт, нажми «Войти» на gridstudio.me — я пришлю сюда кнопку подтверждения. Если окно входа уже открыто, скопируй из него код и отправь мне.',
+        text: 'Это бот <b>GridStudio</b>.\n\nЧтобы войти, нажми «Войти» на сайте: кнопка придёт сюда. Окно входа уже открыто? Отправь мне код из него.',
         reply_markup: { inline_keyboard: [[{ text: 'Открыть GridStudio', url: this.config.origin }]] } });
     } catch { /* Rate limit or Telegram: nothing to add. */ }
   }
@@ -618,11 +618,13 @@ export class CatalogTelegram {
       try {
         const photo = await Promise.race([this.loadAvatar(this.api, this.config.token, message.from.id),
           new Promise((_, reject) => { photoDeadline = setTimeout(() => reject(new Error('Avatar timeout')), 6000); })]);
-        this.accounts.setAvatar(message.from.id, photo);
+        this.accounts.setAvatar(message.from.id, photo?.small, photo?.large);
       } catch { /* Photo privacy or Telegram failure must not prevent sign-in. */ }
       finally { clearTimeout(photoDeadline); }
-      const sent = await this.api.sendMessage({ chat_id: message.chat.id, parse_mode: 'HTML',
-        text: `<b>Войти в GridStudio?</b>\n\nКнопка подключит твой Telegram к браузеру, в котором ты открыл сайт.\nСайт: <code>${escape(this.config.origin)}</code>\n\nЕсли вход начал не ты, нажми «Отмена».`,
+      // Short, with what tells one's own sign-in from somebody else's: the site, the browser, the time left.
+      const minutes = Math.max(1, Math.round((request.expires - this.store.now()) / 60_000));
+      const sent = await this.api.sendMessage({ chat_id: message.chat.id, parse_mode: 'HTML', link_preview_options: { is_disabled: true },
+        text: `<b>Войти в GridStudio?</b>\n\n${escape(new URL(this.config.origin).host)}${request.device ? `\n${escape(request.device)}` : ''}\nКнопка работает ${minutes} мин.\n\nНе ты? Нажми «Отмена».`,
         reply_markup: { inline_keyboard: [[{ text: 'Войти', callback_data: `login:yes:${request.id}` }, { text: 'Отмена', callback_data: `login:no:${request.id}` }]] } });
       this.store.run('UPDATE login_requests SET message=? WHERE id=?', sent.message_id, request.id);
     } catch (error) {
@@ -643,8 +645,8 @@ export class CatalogTelegram {
       // «Вернуться на сайт» (2026-10-19: some pressed «Войти» and the site never finished — the tab was closed
       // or the phone switched apps): the page the window was opened on, finishing the sign-in when it opens
       // in the same browser (src/catalog/Account.jsx, ?login=).
-      const text = yes ? 'Готово — ты вошёл в GridStudio. Возвращайся на сайт: если окно входа уже закрыто, нажми кнопку ниже.' : 'Вход отменён.';
-      await answer(yes ? 'Готово — ты вошёл в GridStudio.' : text, false);
+      const text = yes ? 'Готово, ты вошёл. Возвращайся на сайт.' : 'Вход отменён.';
+      await answer(yes ? 'Готово, ты вошёл.' : text, false);
       await this.api.editMessageText({ chat_id: m.chat.id, message_id: m.message_id, text,
         reply_markup: { inline_keyboard: yes ? [[{ text: 'Вернуться на сайт', url: backLink(this.config.origin, request.back, match[2]) }]] : [] } }).catch(() => {});
     } catch (error) { await answer(error.status ? error.message : 'Не удалось подтвердить вход. Начни заново на сайте.'); }

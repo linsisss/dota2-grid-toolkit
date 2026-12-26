@@ -1,3 +1,4 @@
+import { Icon } from './Icon.jsx';
 import { useEffect, useRef, useState } from 'react';
 import C from '../scripts/core.mjs';
 import { NumberInput } from './NumberInput.jsx';
@@ -25,6 +26,7 @@ export function CategoryCheckbox({ value, chars, onChange }) {
   );
 }
 export function RecentSymbols({ symbols = [], onPick }) {
+  if (!symbols.length) return null;
   return (
     <div className="recent-symbols" role="toolbar" aria-label={t('Последние символы')}>
       <span>{t('Недавние')}</span>
@@ -74,7 +76,7 @@ export function CategoryWarning({ count, onOptimize }) {
         <p>{t('Больше 2000 категорий могут вызывать лаги и вылет Dota 2.')}</p>
       </div>
       {onOptimize && <button className="button secondary compact" onClick={onOptimize}>{t('Сократить категории')}</button>}
-      <button type="button" className="category-warning-close" aria-label={t('Скрыть предупреждение')} onClick={() => setState('done')}>×</button>
+      <button type="button" className="category-warning-close" aria-label={t('Скрыть предупреждение')} onClick={() => setState('done')}><Icon name="close" size={16}/></button>
     </div>
   );
 }
@@ -95,7 +97,7 @@ export function FontWarning({ foreign, onSelect }) {
         <p>{t('Игра рисует их шрифтом Windows — в Dota они выглядят иначе, чем здесь, и на разных компьютерах по-разному.')}</p>
       </div>
       {onSelect && <button className="button secondary compact" onClick={() => onSelect(chars)}>{t('Выделить')}</button>}
-      <button type="button" className="category-warning-close" aria-label={t('Скрыть предупреждение')} onClick={close}>×</button>
+      <button type="button" className="category-warning-close" aria-label={t('Скрыть предупреждение')} onClick={close}><Icon name="close" size={16}/></button>
     </div>
   );
 }
@@ -121,7 +123,7 @@ export function CanvasSizeFields({ size, onApply }) {
     <div className="canvas-dimensions-edit">
       <div className="canvas-dimension-inputs" role="group" aria-label={t('Размер холста')}>
         <label>
-          <span>W</span>
+          <span>{t('Ш')}</span>
           <NumberInput
             aria-label={t('Ширина холста')}
             type="number"
@@ -148,7 +150,7 @@ export function CanvasSizeFields({ size, onApply }) {
         </label>
         <span aria-hidden="true">×</span>
         <label>
-          <span>H</span>
+          <span>{t('В')}</span>
           <NumberInput
             aria-label={t('Высота холста')}
             type="number"

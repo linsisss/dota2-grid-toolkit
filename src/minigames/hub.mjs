@@ -1,28 +1,28 @@
 // The «Мини-игры» hub (src/minigames/MinigamesApp.jsx): what the page says about every game. The order is
 // the hub's own (action and quick ones first), not Valve's popup order (games/index.js keeps that one).
 // name — Russian title (English in src/i18n/en/minigames.js), pitch — a line or two in the site's voice,
-// genre and length — the tags on a card, kinds — the hub's sections, controls — what it is played with,
-// phone — 'any' (fine in any orientation) or 'landscape' (playable, better sideways), accent — the card's glow.
+// genre and length — the line over the name, kinds — the hub's sections, controls — what it is played with,
+// phone — 'any' (fine in any orientation) or 'landscape' (playable, better sideways), accent — the game's colour.
 // The art (assets/minigames/hub/<id>.webp, <id>-480.webp and <id>.webm) is made by scripts/make-minigames-hub.mjs.
 export const HUB = [
-  { id: 'thorns', name: 'Терновый трон', genre: 'Выживание', length: '≈15 мин', kinds: ['action'], controls: ['keyboard', 'mouse', 'touch'], phone: 'landscape', accent: '#e57ad0',
-    pitch: 'Орды Империи против одного героя. Выбирай улучшения, собирай связки и доживи до тронного зала.' },
-  { id: 'zaug', name: 'Логово Зауга', genre: 'Шмап', length: '≈3 мин', kinds: ['action'], controls: ['keyboard', 'mouse', 'touch'], phone: 'landscape', accent: '#8f8cff',
-    pitch: 'Стрелялка со сменой цвета: щит глотает пули своего цвета, враги другого получают двойной урон. В финале — сам Зауг.' },
-  { id: 'race', name: 'Крылатые гонки', genre: 'Раннер', length: '≈1 мин', kinds: ['quick'], controls: ['keyboard', 'mouse', 'touch'], phone: 'any', accent: '#f0a95b',
-    pitch: 'Гонка через каньон на одной кнопке. Обгони всадника на летучей мыши — откроется бесконечный забег.' },
-  { id: 'fighter', name: 'Сосулечный боец', genre: 'Файтинг', length: '≈10 мин', kinds: ['action'], controls: ['keyboard', 'gamepad', 'touch'], phone: 'landscape', accent: '#f07a5b',
-    pitch: 'Файтинг в таверне: пять героев, приёмы и связки. Сюжет против четырёх соперников или бой вдвоём за одной клавиатурой.' },
-  { id: 'chess', name: 'Драконьи шахматы', genre: 'Три в ряд', length: '10–20 мин', kinds: ['think'], controls: ['mouse', 'keyboard', 'touch'], phone: 'landscape', accent: '#7fb4ff',
-    pitch: 'Три в ряд, где каждый ряд — удар по противнику. Четыре и пять самоцветов дают способности героев.' },
+  { id: 'thorns', name: 'Терновый трон', genre: 'Выживание', length: '15 минут', kinds: ['action'], controls: ['keyboard', 'mouse', 'touch'], phone: 'landscape', accent: '#e57ad0',
+    pitch: 'Орды Империи против одного героя. Собирай улучшения и дойди до тронного зала.' },
+  { id: 'zaug', name: 'Логово Зауга', genre: 'Стрелялка', length: '3 минуты', kinds: ['action'], controls: ['keyboard', 'mouse', 'touch'], phone: 'landscape', accent: '#8f8cff',
+    pitch: 'Щит глотает пули своего цвета, враги другого цвета получают двойной урон.' },
+  { id: 'race', name: 'Крылатые гонки', genre: 'Раннер', length: '1 минута', kinds: ['quick'], controls: ['keyboard', 'mouse', 'touch'], phone: 'any', accent: '#f0a95b',
+    pitch: 'Гонка через каньон на одной кнопке. Обгони всадника, и откроется бесконечный забег.' },
+  { id: 'fighter', name: 'Сосулечный боец', genre: 'Файтинг', length: '10 минут', kinds: ['action'], controls: ['keyboard', 'gamepad', 'touch'], phone: 'landscape', accent: '#f07a5b',
+    pitch: 'Пять героев, приёмы и связки. Можно вдвоём за одной клавиатурой.' },
+  { id: 'chess', name: 'Драконьи шахматы', genre: 'Три в ряд', length: '10–20 минут', kinds: ['think'], controls: ['mouse', 'keyboard', 'touch'], phone: 'landscape', accent: '#7fb4ff',
+    pitch: 'Каждый ряд бьёт противника, четыре и пять камней дают способности.' },
   { id: 'castle', name: 'Замкобой', genre: 'Артиллерия', length: '18 уровней', kinds: ['think'], controls: ['keyboard', 'mouse', 'touch'], phone: 'landscape', accent: '#7cc8f0',
-    pitch: 'Снэпфайр на драконьей жабе против укреплений. Угол, сила, оружие — и как можно меньше выстрелов на три звезды.' },
-  { id: 'fishing', name: 'Рыбалка', genre: 'На реакцию', length: '≈3 мин', kinds: ['quick'], controls: ['mouse', 'keyboard', 'touch'], phone: 'landscape', accent: '#5fd0bd',
-    pitch: 'Пять приманок и озеро с Левиафаном. Забрось, дождись поклёвки и удержи рыбу в полосе.' },
-  { id: 'spoon', name: 'Подрывник Спун', genre: 'Бомбермен', length: 'этап — 3 мин', kinds: ['action'], controls: ['keyboard', 'touch'], phone: 'landscape', accent: '#f2c14e',
-    pitch: 'Взрывай стены, собирай улучшения и ключи, не попади под собственный огонь. Каждый этап быстрее прошлого.' },
-  { id: 'sweeper', name: 'Сапёр Сплин', genre: 'Головоломка', length: '3 мин', kinds: ['quick', 'think'], controls: ['mouse', 'touch'], phone: 'any', accent: '#93d46b',
-    pitch: 'Сапёр на время с умением: Echo Slash вскрывает клетку без риска, часы добавляют секунды. Пять полей за три минуты.' },
+    pitch: 'Угол, сила, оружие. Чем меньше выстрелов, тем больше звёзд.' },
+  { id: 'fishing', name: 'Рыбалка', genre: 'На реакцию', length: '3 минуты', kinds: ['quick'], controls: ['mouse', 'keyboard', 'touch'], phone: 'landscape', accent: '#5fd0bd',
+    pitch: 'Забрось, дождись поклёвки и удержи рыбу в полосе.' },
+  { id: 'spoon', name: 'Подрывник Спун', genre: 'Бомбермен', length: '3 минуты на этап', kinds: ['action'], controls: ['keyboard', 'touch'], phone: 'landscape', accent: '#f2c14e',
+    pitch: 'Взрывай стены, собирай ключи и не попади под свой огонь.' },
+  { id: 'sweeper', name: 'Сапёр Сплин', genre: 'Головоломка', length: '3 минуты', kinds: ['quick', 'think'], controls: ['mouse', 'touch'], phone: 'any', accent: '#93d46b',
+    pitch: 'Сапёр на время. Echo Slash открывает одну клетку без риска.' },
 ];
 
 // Sections of the hub: [id, label].

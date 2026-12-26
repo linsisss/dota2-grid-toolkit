@@ -1,134 +1,138 @@
-/* Dotadle (src/dotadle/DotadleApp.jsx): one screen on a computer — the picture as tall as the window
-   allows on the left, the game on the right (it scrolls inside itself on a short window). */
-.dle-page { --nav:72px; height:100dvh; }
-.dle-page .catalog-nav { padding:14px 32px; }
-.dle-page .catalog-main { display:flex; min-height:0; margin:0 auto; padding:4px 32px 22px; }
-.dle { flex:1; min-height:0; display:grid; grid-template-columns:auto minmax(0, 1fr); gap:32px; }
+/* Dotadle (src/dotadle/DotadleApp.jsx): the portrait in symbols and the tries on the left, the search and the hints on
+   the right; on a phone one under the other, a guess is a card. Colours and controls: src/shell/shell.css, src/site-kit.css. */
+.dle-page { --dle-same: #2f7a51; --dle-near: #86620f; --dle-other: #7c343b; }
+:root .dle-page .dle-title { font-size: 26px; }
+.dle-title span { margin-left: 8px; color: var(--gs-muted); font-size: 16px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 
-.dle-picture { display:flex; flex-direction:column; gap:8px; margin:0; }
-.dle-frame { position:relative; height:max(420px, min(calc(100dvh - var(--nav) - 62px), calc(44vw * 376 / 284))); aspect-ratio:284 / 376; container-type:size;
-  overflow:hidden; border:1px solid var(--cat-line); border-radius:16px; background:#0d0c11; }
+.dle { display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 24px; align-items: start; }
+.dle-picture { min-width: 0; margin: 0; }
+.dle-frame { position: relative; display: block; aspect-ratio: 284 / 376; overflow: hidden; border-radius: 16px; background: var(--gs-field); container-type: size; }
 /* A monospace symbol is about 0.6 of its size wide; 0.62 leaves room. */
-.dle-frame pre { position:absolute; inset:0; margin:0; padding:12px; overflow:hidden; color:var(--cat-accent);
-  font:400 calc((100cqw - 24px) / var(--columns) / .62)/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space:pre; }
-.dle-frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; animation:dle-reveal 1.2s .3s ease forwards; }
-@keyframes dle-reveal { to { opacity:1; } }
-.dle-picture figcaption { max-width:100%; color:var(--cat-muted); font-size:13px; text-align:center; }
+.dle-frame pre { position: absolute; inset: 0; margin: 0; padding: 12px; overflow: hidden; background: var(--gs-field); color: #e6def9; font: 700 calc((100cqw - 24px) / var(--columns) / .62)/calc((100cqh - 24px) / var(--rows)) ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre; }
+.dle-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dle-picture figcaption { display: grid; grid-template-columns: 1fr auto; gap: 14px 12px; margin-top: 14px; color: var(--gs-muted); }
+.dle-picture figcaption b { display: none; }
+.dle-tries { grid-column: 1 / -1; display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dle-tries li { position: relative; flex: 1; height: 6px; overflow: hidden; border-radius: 3px; background: var(--gs-control); }
+.dle-tries li::before { content: ''; position: absolute; inset: 0; border-radius: 3px; background: var(--gs-accent); scale: 0 1; transform-origin: 0 50%; transition: scale .5s var(--gs-out); }
+.dle-tries li.is-used::before { scale: 1; } .dle-tries li.is-right::before { background: #4fae7b; }
+.dle-mode { display: none; }
+.dle-next-hero { font-variant-numeric: tabular-nums; } .dle-picture figcaption > span { white-space: nowrap; }
+.dle-yesterday { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 14px; border-radius: 16px; background: var(--gs-surface); }
+.dle-yesterday img { flex: none; border-radius: 10px; object-fit: cover; object-position: 50% 10%; }
+.catalog-page .dle-yesterday p { display: grid; gap: 3px; margin: 0; } .dle-yesterday small { color: var(--gs-muted); font-size: 14px; } .dle-yesterday b { font-size: 18px; font-weight: 700; line-height: 1.2; } .dle-yesterday span { color: var(--gs-text); font-size: 14px; }
 
-.dle-side { min-height:0; overflow:auto; display:flex; flex-direction:column; gap:14px; padding-right:2px; }
-.dle-head { display:flex; align-items:center; justify-content:space-between; gap:12px 20px; flex-wrap:wrap; }
-.dle-head h1 { margin:0; font-size:clamp(30px, 3.4vw, 42px); line-height:1; letter-spacing:-.02em; }
-.dle-head h1 span { color:var(--cat-muted); font-weight:400; }
-.dle-head-actions { display:flex; gap:8px; }
-.dle-head-actions .catalog-button { min-height:38px; padding:8px 14px; font-size:14px; }
-.dle-play { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:16px; }
-.dle-note { margin:-6px 0 0; color:var(--cat-muted); font-size:13px; }
+.dle-side { display: grid; gap: 16px; min-width: 0; }
+.dle-side > * { margin: 0; min-width: 0; }
+.dle-search { position: relative; z-index: 4; display: flex; align-items: center; }
+.dle-search > svg { position: absolute; left: 18px; color: var(--gs-muted); pointer-events: none; }
+:root .dle-page .catalog-main .dle-search input { width: 100%; min-height: 52px; margin: 0; padding: 0 16px 0 48px; border: 0; border-radius: 10px; background: var(--gs-field); color: var(--gs-ink); font: inherit; font-size: 16px; }
+:root[data-keys] .dle-page .dle-search input:focus { outline: 2px solid var(--gs-accent); outline-offset: 0; }
+.dle-search ul, .dle-search-none { position: absolute; z-index: 5; inset: calc(100% + 8px) 0 auto; margin: 0; padding: 6px; border-radius: 12px; background: var(--gs-raised); box-shadow: 0 18px 40px #0008; list-style: none; }
+.catalog-page .dle-search-none { max-width: none; padding: 14px 16px; color: var(--gs-text); font-size: 15px; }
+.dle-search li { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 10px; border-radius: 8px; cursor: pointer; }
+.dle-search li[aria-selected=true] { background: var(--gs-control-hover); }
+.dle-search li img { border-radius: 4px; }
+.dle-search li.dle-search-maybe { min-height: 32px; color: var(--gs-muted); font-size: 14px; cursor: default; }
 
-.dle-search { position:relative; display:flex; align-items:center; }
-.dle-search > svg { position:absolute; left:14px; color:var(--cat-muted); pointer-events:none; }
-.dle-page .dle-search input { width:100%; min-height:48px; padding:12px 16px 12px 42px; border:1px solid var(--cat-line); border-radius:12px; background:var(--cat-field); color:var(--cat-ink); font:inherit; font-size:16px; }
-.dle-page .dle-search input:focus { outline:2px solid var(--cat-accent); outline-offset:1px; }
-.dle-search ul { position:absolute; z-index:5; inset:calc(100% + 6px) 0 auto; margin:0; padding:6px; list-style:none; border:1px solid var(--cat-line); border-radius:12px; background:var(--cat-panel); box-shadow:0 18px 40px #0009; }
-.dle-search-none { position:absolute; z-index:5; inset:calc(100% + 6px) 0 auto; margin:0; padding:12px 14px; border:1px solid var(--cat-line); border-radius:12px; background:var(--cat-panel); color:var(--cat-muted); font-size:13px; }
-.dle-search li.dle-search-maybe { padding:4px 10px; color:var(--cat-muted); font-size:12px; cursor:default; }
-.dle-search li { display:flex; align-items:center; gap:12px; padding:7px 10px; border-radius:8px; cursor:pointer; }
-.dle-search li[aria-selected=true] { background:#c4b5ed22; }
-.dle-search li img { border-radius:4px; }
-.dle-tries { display:flex; gap:6px; margin:0; padding:0; list-style:none; }
-.dle-tries li { width:22px; height:6px; border-radius:3px; background:#ffffff24; }
-.dle-tries li.is-used { background:#e0707a; }
+.dle-known { padding: 18px; border-radius: 16px; background: var(--gs-surface); }
+:root .dle-page .dle-known h2 { margin: 0 0 14px; font-size: 19px; line-height: 1.2; }
+.dle-known dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.dle-known dl > div { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-width: 0; min-height: 76px; box-sizing: border-box; padding: 12px 14px 14px; border-radius: 12px; background: #1b1b21; transition: background-color .5s .5s; }
+.dle-known dt { color: var(--gs-muted); font-size: 13px; line-height: 1; } .dle-known .is-same dt { color: #d6f3e2; } .dle-known .is-near dt { color: #fbeccb; }
+.dle-known dd { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; } .dle-known dd img { border-radius: 50%; background: #17171c; } .dle-known svg { flex: none; }
+.dle-known .dle-known-roles { grid-column: 1 / -1; } .dle-known-roles dd { flex-wrap: wrap; gap: 6px; font-size: 14px; font-weight: 600; }
+.dle-known-roles dd > * { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; } .dle-known-roles span { padding: 0 10px; border-radius: 8px; background: #00000038; } .dle-known-roles s { padding: 0 6px; color: #ffffffb8; } .dle-known-roles:not(.is-same, .is-near) s { color: var(--gs-muted); }
+.dle-known.is-empty dd { color: var(--gs-muted); } .dle-known.is-empty .dle-known-roles dd { color: var(--gs-text); }
+/* The attributes it is not. */
+.dle-not { display: flex; gap: 8px; } .dle-not > span { position: relative; } .dle-not img { display: block; opacity: .55; } .dle-not > span::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: #ff8f9d; rotate: -45deg; }
 
-.dle-hints { width:100%; border-collapse:separate; border-spacing:0 4px; font-size:13px; table-layout:fixed; }
-.dle-hints thead th { padding:0 8px 2px; color:var(--cat-muted); font-size:12px; font-weight:500; text-align:center; }
-.dle-hints thead th:first-child { width:26%; text-align:left; }
-.dle-hints thead th:nth-child(2) { width:10%; } .dle-hints thead th:nth-child(4) { width:30%; }
-/* The guessed hero's roles; the ones the hidden hero has too stand out. */
-.dle-hints td.dle-roles { font-size:11.5px; line-height:1.25; }
-.dle-roles span { color:#ffffff99; }
-.dle-roles span.is-common { color:#fff; font-weight:600; }
-.dle-hints tbody th, .dle-hints td { height:36px; padding:5px 8px; background:var(--cat-panel); text-align:center; vertical-align:middle; }
-.dle-hints tbody th { border-radius:9px 0 0 9px; font-weight:500; text-align:left; }
-.dle-hero { display:flex; align-items:center; gap:10px; min-width:0; }
-.dle-hero span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dle-hero img { flex:none; border-radius:4px; }
-.dle-hints td:last-child { border-radius:0 9px 9px 0; }
-.dle-hints td img { display:block; margin:auto; }
-.dle-hints .is-same, .dle-guide-read .is-same { background:#2f6b45; }
-.dle-hints .is-near, .dle-guide-read .is-near { background:#7a6528; }
-.dle-hints .is-other, .dle-guide-read .is-other { background:#6b2f37; }
-.dle-hints tr.is-correct th { background:#2f6b45; }
-.dle-hints tr.is-empty th, .dle-hints tr.is-empty td { background:#ffffff07; }
-.dle-arrow { margin-left:5px; }
+.dle-hints { width: calc(100% + 14px); margin: -4px -7px -7px; border-collapse: separate; border-spacing: 7px; table-layout: fixed; }
+.dle-hints .is-short { display: none; }
+.dle-hints thead th { padding: 0; color: var(--gs-muted); font-size: 14px; font-weight: 400; text-align: center; }
+.dle-hints thead th:first-child { width: 190px; text-align: left; }
+.dle-hints tbody th { padding: 0; font-weight: 600; text-align: left; }
+.dle-hints td { height: 52px; padding: 0 4px; border-radius: 10px; color: #fff; font-size: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.dle-hints td > :is(img, svg) { display: block; margin: auto; } .dle-hints td > img { border-radius: 50%; background: #17171c; }
+.dle-hints td > span { display: inline-flex; align-items: center; gap: 4px; } .dle-hints td svg { flex: none; }
+.dle-hero { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 16px; line-height: 1.2; } .dle-hero span { min-width: 0; overflow-wrap: anywhere; }
+.dle-hero img { flex: none; border-radius: 10px; object-fit: cover; object-position: 50% 12%; }
+.dle-hints .is-slot th { color: var(--gs-muted); font-size: 15px; font-weight: 400; } .dle-hints .is-slot td { background: #24242b; }
+.is-same { background: var(--dle-same); } .is-near { background: var(--dle-near); } .is-other { background: var(--dle-other); }
+.dle-hints .is-correct th { color: #a6e3bd; }
 
-.dle-gate, .dle-coach, .dle-result { display:grid; gap:10px; padding:16px 20px; border:1px solid var(--cat-line); border-radius:14px; background:var(--cat-panel); }
-.dle-gate h2, .dle-coach h2, .dle-result h2 { margin:0; font-size:20px; line-height:1.25; }
-.dle-gate p, .dle-coach p { margin:0; color:var(--cat-muted); }
-.dle-coach ul { display:grid; gap:4px; margin:0; padding-left:20px; }
-.dle-actions { display:flex; flex-wrap:wrap; gap:10px; }
-.dle-share { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
-.dle-share > span { font-size:15px; line-height:1.15; white-space:pre; letter-spacing:1px; }
-.dle-result .catalog-muted { margin:0; font-size:13px; }
-.dle-reminder { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0; color:var(--cat-muted); font-size:13px; }
-.dle-reminder svg { color:var(--cat-accent); }
-.dle-reminder .catalog-link { padding:0; border:0; background:none; color:var(--cat-accent); font:inherit; cursor:pointer; }
-.dle-side > .dle-reminder { margin-top:-8px; }
-.dle-friend { display:flex; align-items:center; gap:14px; margin:0; padding:10px 14px; border:1px solid #c4b5ed40; border-radius:12px; background:#c4b5ed12; font-size:14px; }
-.dle-friend > span { font-size:11px; line-height:1.1; white-space:pre; letter-spacing:1px; }
-.dle-spoiler { display:flex; align-items:center; gap:10px; margin:0; padding:7px 12px; border-radius:10px; background:#c4b5ed1a; color:var(--cat-ink); font-size:13px; line-height:1.4; }
-.dle-spoiler span { font-size:18px; }
-.dle-result .catalog-muted a { color:var(--cat-accent); }
-.dle-stats { display:flex; align-items:flex-end; gap:24px; flex-wrap:wrap; }
-.dle-stats dl { display:flex; gap:22px; margin:0; }
-.dle-stats dl div { display:grid; text-align:center; }
-.dle-stats dd { margin:0; font-size:22px; font-weight:600; line-height:1.1; }
-.dle-stats dt { color:var(--cat-muted); font-size:12px; }
-.dle-next { display:flex; align-items:center; gap:6px; margin:0; max-width:260px; color:var(--cat-muted); font-size:12px; }
-.dle-next svg { color:var(--cat-accent); }
-.dle-dist { display:flex; align-items:flex-end; gap:5px; height:44px; margin:0; padding:0; list-style:none; }
-.dle-dist li { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:2px; width:18px; height:100%; }
-.dle-dist i { width:100%; border-radius:3px; background:var(--cat-accent); opacity:.85; }
-.dle-dist span { color:var(--cat-muted); font-size:10px; }
+.dle-coach, .dle-result, .dle-perks, .dle-friend { display: grid; gap: 12px; padding: 20px 24px; border-radius: 12px; background: var(--gs-surface); }
+:root .dle-page :is(.dle-coach, .dle-perks, .dle-numbers) h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+.dle-coach, .dle-perks, .dle-result { border-radius: 16px; }
+.dle-result { gap: 18px; padding: 24px; background: #1f4a34; } .dle-result.is-lost { background: #44262d; }
+.dle-result-head { display: flex; align-items: center; gap: 20px; } .dle-result-head > div { flex: 1; min-width: 0; } :root .dle-page .dle-result-head p { color: #d6f3e2; font-size: 16px; } :root .dle-page .is-lost .dle-result-head p { color: #ffd3d8; }
+:root .dle-page .dle-result h2 { margin: 6px 0 0; font-size: 34px; line-height: 1.1; } :root .dle-page .dle-result .catalog-button:not(.primary) { background: #ffffff1f; } :root .dle-page .dle-result .catalog-button:not(.primary):hover { background: #ffffff33; }
+.dle-result .dle-squares .is-same { background: #4fae7b; } .dle-result .dle-squares .is-near { background: #c4951f; } .dle-result .dle-squares .is-other { background: #a64650; } :root .dle-page .dle-result .dle-spoiler { color: #ffffffb8; font-size: 14px; }
+:root .dle-page :is(.dle-coach p, .dle-perks p, .dle-result p, .dle-first, .dle-friend) { max-width: none; margin: 0; color: var(--gs-text); font-size: 15px; line-height: 1.5; }
+.dle-coach ul { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--gs-text); }
+.dle-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dle-squares, .dle-squares > span { display: grid; gap: 4px; }
+.dle-squares > span { grid-auto-flow: column; justify-content: start; }
+.dle-squares i { width: 18px; height: 18px; border-radius: 4px; }
+.dle-friend .dle-squares i { width: 12px; height: 12px; border-radius: 3px; }
+.catalog-page .dle-friend { grid-template-columns: auto 1fr; align-items: center; background: var(--gs-feature); color: #e4def5; }
+.dle-reminder { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; background: var(--gs-surface); } :root .dle-page .dle-reminder p { flex: 1; max-width: none; margin: 0; color: var(--gs-text); font-size: 15px; line-height: 1.45; } :root .dle-reminder .catalog-button { min-height: 40px; }
+.dle-reminder > svg, .dle-perks li svg { flex: none; color: var(--gs-accent); }
+.dle-numbers, .dle ~ .dle-perks { margin-top: 24px; } .dle-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .dle-numbers > section { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-width: 0; padding: 22px 24px; border-radius: 16px; background: var(--gs-surface); }
+.dle-numbers dl { display: flex; flex-wrap: wrap; gap: 12px 56px; margin: 0; } .dle-numbers dl div { display: grid; gap: 2px; } .dle-numbers dd { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.15; } .dle-numbers dt { color: var(--gs-muted); font-size: 14px; }
+.catalog-page .dle-next { display: flex; align-items: center; gap: 10px; max-width: none; margin: 0; color: var(--gs-text); font-size: 15px; }
+.dle-dist { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; margin: 0; padding: 0; list-style: none; } .dle-dist li { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--gs-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.dle-dist i { width: 100%; border-radius: 5px; background: #4a4163; transform-origin: 50% 100%; } .dle-dist .is-right i { background: #4fae7b; } .dle-dist span:last-child { color: var(--gs-muted); }
+.dle-perks ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px 20px; margin: 0; padding: 0; list-style: none; }
+.dle-perks li { display: flex; align-items: center; gap: 10px; }
+.dle-perks .catalog-button { justify-self: start; }
 
-.dle-guide { display:grid; gap:12px; padding:18px 24px 22px; }
-.dle-guide p, .dle-guide ol { margin:0; }
-.dle-guide ol { display:grid; gap:6px; padding-left:20px; }
-.dle-guide-title { font-weight:500; }
-.dle-guide-read { display:grid; gap:6px; margin:0; padding:0; list-style:none; font-size:14px; }
-.dle-guide-read li { display:flex; align-items:center; gap:10px; }
-.dle-guide-read span { flex:none; width:14px; height:14px; border-radius:4px; }
-.dle-hints.is-sample tbody th { width:32%; }
+.dle-guide { --dle-same: #2f7a51; --dle-near: #86620f; --dle-other: #7c343b; display: grid; gap: 20px; padding: 18px 24px 24px; }
+.dle-guide p { margin: 0; line-height: 1.5; }
+.dle-sample { display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: #26262e; } .dle-sample > div { display: flex; align-items: center; gap: 12px; } .dle-sample img { border-radius: 8px; } .dle-sample p { display: grid; } .dle-sample small { color: #a3a1b0; font-size: 14px; } .dle-sample p b { font-size: 18px; }
+.dle-sample dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; } .dle-sample dl > div { display: grid; gap: 3px; padding: 9px 12px 11px; border-radius: 10px; color: #fff; } .dle-sample dl > div:nth-child(3) { grid-column: 1 / -1; } .dle-sample dt { color: #ffffffd9; font-size: 13px; } .dle-sample dd { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 15px; font-weight: 700; }
+.dle-guide-read { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; } .dle-guide-read li { display: flex; align-items: flex-start; gap: 12px; } .dle-guide-read span { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 6px; } .dle-guide-read p { color: #c9c7d4; line-height: 1.4; } .dle-guide-read b { color: #f3f2f7; }
 
-@media (max-width: 760px) {
-  .dle-page { height:auto; }
-  .dle-page .catalog-nav { padding:16px 20px; }
-  .dle-page .catalog-main { display:block; padding:0 16px 32px; }
-  .dle { grid-template-columns:1fr; gap:18px; }
-  .dle-picture { align-items:center; }
-  .dle-frame { height:min(56dvh, calc((100vw - 32px) * 376 / 284)); }
-  .dle-side { overflow:visible; }
-  .dle-head h1 { font-size:30px; }
-  .dle-play { grid-template-columns:1fr; gap:10px; }
-  .dle-hints { font-size:12px; }
-  .dle-hints thead th { padding:0 3px 2px; font-size:10px; }
-  .dle-hints thead th:first-child { width:30%; }
-  .dle-hints tbody th, .dle-hints td { padding:5px 3px; }
-  .dle-hero img { display:none; }
-  .dle-hints td.dle-roles { font-size:10px; }
-  .dle-stats { gap:14px; }
-  .dle-stats dl { gap:14px; }
+/* A new guess: its cells turn over one after another, then the portrait has come into focus. */
+@keyframes dle-cell { from { opacity: 0; transform: perspective(400px) rotateX(-90deg); } 60% { opacity: 1; } }
+@keyframes dle-focus { from { opacity: 0; filter: blur(9px); } }
+@keyframes dle-reveal { from { opacity: 0; scale: 1.05; } }
+@keyframes dle-grow { from { scale: 1 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .dle-hints tbody th { animation: shell-rise .35s var(--gs-out) backwards; }
+  .dle-hints td { animation: dle-cell .45s var(--gs-out) backwards; }
+  .dle-hints :nth-child(2) { animation-delay: .1s; } .dle-hints td:nth-child(3) { animation-delay: .22s; } .dle-hints td:nth-child(4) { animation-delay: .34s; }
+  .dle-hints td:nth-child(5) { animation-delay: .46s; } .dle-hints td:nth-child(6) { animation-delay: .58s; }
+  .dle-frame pre { animation: dle-focus .85s ease backwards; }
+  .dle-frame img { animation: dle-reveal 1.2s .3s var(--gs-out) backwards; }
+  .dle-dist i { animation: dle-grow .6s var(--gs-out) backwards; }
+  .dle-search ul { animation: shell-rise .2s var(--gs-out); }
+  .dle-known { animation: shell-rise .4s var(--gs-out) backwards; } .dle-known dd { animation: dle-reveal .6s .5s ease backwards; }
+  .dle-hints .is-slot :is(th, td) { animation: none; }
+  .dle-result { animation: shell-rise .5s .5s var(--gs-out) backwards; }
 }
 
-.dle-result-foot { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; font-size:13px; }
-.dle-result-foot .dle-reminder { margin:0; }
-
-/* A guest's game (2026-10-19): what signing in gives, under the search and in the result. */
-.dle-perks { display:grid; gap:10px; padding:14px 16px; border:1px solid color-mix(in srgb, var(--cat-accent) 34%, transparent); border-radius:14px;
-  background:color-mix(in srgb, var(--cat-accent) 7%, var(--cat-panel)); }
-.dle-perks p { display:grid; gap:2px; margin:0; color:var(--cat-muted); font-size:13.5px; line-height:1.45; }
-.dle-perks p b { color:var(--cat-ink); font-size:15px; }
-.dle-perks ul { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px 14px; margin:0; padding:0; list-style:none; font-size:13px; }
-.dle-perks li { display:flex; align-items:center; gap:7px; }
-.dle-perks li svg { flex:none; color:var(--cat-accent); }
-.dle-perks .catalog-button { justify-self:start; }
-.dle-result .dle-perks { margin-top:4px; }
-@media (max-width: 640px) { .dle-perks ul { grid-template-columns:1fr; } }
+@media (max-width: 1180px) and (min-width: 761px) { .dle-hints thead th { font-size: 13px; } .dle { grid-template-columns: 260px minmax(0, 1fr); gap: 20px; } .dle-picture figcaption { grid-template-columns: 1fr; gap: 10px; } .dle-hints thead th:first-child { width: 130px; } .dle-hero { font-size: 14px; } }
+@media (max-width: 1420px) and (min-width: 761px) { .dle-known dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .dle-title span, .dle-top-mode { display: none; }
+  :root .dle-mode { order: 3; display: inline-flex; justify-self: start; min-height: 36px; padding: 0 12px; font-size: 14px; }
+  :root .dle-help { width: 44px; padding: 0; } .dle-help span { display: none; }
+  .dle { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .dle-picture { display: grid; grid-template-columns: minmax(0, 178px) minmax(140px, 1fr); gap: 16px; align-items: center; }
+  .dle-frame pre { padding: 7px; font-size: calc((100cqw - 14px) / var(--columns) / .62); line-height: calc((100cqh - 14px) / var(--rows)); }
+  /* The countdown breaks into two lines beside the portrait: in one it pushed the page wider than the phone. */
+  .dle-picture figcaption { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; } .dle-picture figcaption > span { white-space: normal; }
+  .dle-picture figcaption b { display: block; color: var(--gs-ink); font-size: 17px; font-weight: 600; }
+  .dle-tries { order: 1; } .dle-next-hero { order: 2; font-size: 14px; }
+  .dle-side { gap: 14px; }
+  .dle-coach, .dle-result, .dle-perks { padding: 16px; }
+  .dle-side > .dle-first { order: 0; } .dle-yesterday { grid-column: 1 / -1; margin: 0; padding: 12px; }
+  .dle-known { padding: 14px; } .dle-known dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dle-known dl > div { min-height: 70px; }
+  .dle-hints { width: calc(100% + 10px); margin: -2px -5px -5px; border-spacing: 5px; } .dle-hints .is-long { display: none; } .dle-hints .is-short { display: inline; }
+  .dle-hints thead th { font-size: 12px; } .dle-hints thead th:first-child { width: 52px; font-size: 0; } .dle-hero span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dle-hints td { padding: 0; font-size: 14px; } .dle-hints .is-slot th { text-align: center; font-size: 14px; }
+  .dle-result { padding: 18px 16px; } :root .dle-page .dle-result h2 { font-size: 26px; } .dle-actions .catalog-button { flex: 1 1 100%; justify-content: center; }
+  .dle-reminder { flex-wrap: wrap; } .dle-numbers { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; } .dle ~ .dle-perks { margin-top: 14px; } .dle-numbers > section { padding: 16px; } .dle-numbers dl { justify-content: space-between; gap: 12px; }
+  .dle-guide { padding: 16px; }
+}

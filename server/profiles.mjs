@@ -1,7 +1,8 @@
 import { createHmac, randomInt } from 'node:crypto';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { fail } from './catalog-store.mjs';
-import { GRANTED_BADGES, profileBadges } from '../scripts/profile-badges.mjs';
+import { GRANTED_BADGES, badgeOf, isHiddenBadge, orderBadges, profileBadges } from '../scripts/profile-badges.mjs';
+import { COVER_ZOOM } from '../scripts/background-document.mjs';
 import { NOTIFICATION_IDS } from '../scripts/profile-notifications.mjs';
 import { dotadleBest } from './dotadle-stats.mjs';
 
@@ -45,6 +46,21 @@ export function cleanBio(value) {
 }
 const pick = (list) => list[randomInt(list.length)];
 
+// The middle square of a picture as a `size` px WebP. A large one goes down by halves: one step from 4000 px is jagged.
+export function squarePicture(image, size, quality) {
+  let side = Math.min(image.width, image.height), source = image, x = (image.width - side) / 2, y = (image.height - side) / 2;
+  const draw = (to) => { const canvas = createCanvas(to, to), ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(source, x, y, side, side, 0, 0, to, to); source = canvas; side = to; x = y = 0; };
+  while (side > size * 2) draw(Math.ceil(side / 2));
+  draw(size);
+  return source.encode('webp', quality);
+}
+
+// hsl → #rrggbb: the canvas of the server's pictures knows no hsl() in an SVG and drew the pattern black (fixed 2026-12-26).
+const hex = (hue, saturation, light) => '#' + [0, 8, 4].map((n) => {
+  const k = (n + hue / 30) % 12, l = light / 100;
+  return Math.round(255 * (l - saturation / 100 * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+}).join('');
+export const pictureType = (bytes) => bytes[0] === 0x89 ? 'image/png' : bytes[0] === 0x52 ? 'image/webp' : 'image/jpeg';
 // The avatar made from a profile's key: a 5 × 5 mirrored pattern on a two-colour gradient, as SVG.
 export function patternAvatar(key) {
   const h = createHmac('sha256', 'gridstudio-avatar').update(key).digest();
@@ -55,8 +71,8 @@ export function patternAvatar(key) {
     for (const cx of x === 2 ? [2] : [x, 4 - x]) cells += `<rect x="${18 + cx * 12}" y="${18 + y * 12}" width="12" height="12" rx="2"/>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">`
-    + `<stop offset="0" stop-color="hsl(${hue} 55% 42%)"/><stop offset="1" stop-color="hsl(${hue2} 60% 26%)"/></linearGradient></defs>`
-    + `<rect width="96" height="96" fill="url(#g)"/><g fill="hsl(${hue} 80% 88%)" fill-opacity=".92">${cells}</g></svg>`;
+    + `<stop offset="0" stop-color="${hex(hue, 55, 42)}"/><stop offset="1" stop-color="${hex(hue2, 60, 26)}"/></linearGradient></defs>`
+    + `<rect width="96" height="96" fill="url(#g)"/><g fill="${hex(hue, 80, 88)}" fill-opacity=".92">${cells}</g></svg>`;
 }
 
 export class Profiles {
@@ -67,6 +83,17 @@ export class Profiles {
       created INTEGER NOT NULL)`);
     // The bot's messages one switched off (scripts/profile-notifications.mjs), comma-separated.
     if (!store.all('PRAGMA table_info(profiles)').some((column) => column.name === 'muted')) store.db.exec("ALTER TABLE profiles ADD COLUMN muted TEXT NOT NULL DEFAULT ''");
+    // The workshop background behind the profile (2026-12-26): its number, 0 — none, null — not chosen
+    // (server/catalog-backgrounds.mjs profileCover).
+    if (!store.all('PRAGMA table_info(profiles)').some((column) => column.name === 'cover')) store.db.exec('ALTER TABLE profiles ADD COLUMN cover INTEGER');
+    // How it is placed there: «<background> <x> <y> <zoom>»; for another background it says nothing.
+    if (!store.all('PRAGMA table_info(profiles)').some((column) => column.name === 'cover_frame')) store.db.exec("ALTER TABLE profiles ADD COLUMN cover_frame TEXT NOT NULL DEFAULT ''");
+    // The avatar for the profile page itself (512 px); the lists have the small one in `profiles.image`.
+    store.db.exec('CREATE TABLE IF NOT EXISTS profile_pictures(account TEXT PRIMARY KEY, image BLOB NOT NULL)');
+    // The order the owner dragged the badges into: their ids by spaces (scripts/profile-badges.mjs orderBadges).
+    if (!store.all('PRAGMA table_info(profiles)').some((column) => column.name === 'badge_order')) store.db.exec("ALTER TABLE profiles ADD COLUMN badge_order TEXT NOT NULL DEFAULT ''");
+    // The ones the owner took off their name: the same way.
+    if (!store.all('PRAGMA table_info(profiles)').some((column) => column.name === 'badge_hidden')) store.db.exec("ALTER TABLE profiles ADD COLUMN badge_hidden TEXT NOT NULL DEFAULT ''");
     // Badges an admin gave (scripts/profile-badges.mjs); the like ones are not stored. A given badge's
     // owner gets one message from the bot (server/catalog-telegram.mjs deliverBadgeNotices), once per badge.
     store.db.exec(`CREATE TABLE IF NOT EXISTS profile_badges(account TEXT NOT NULL, badge TEXT NOT NULL, granted INTEGER NOT NULL, PRIMARY KEY(account, badge));
@@ -112,8 +139,9 @@ export class Profiles {
     return row;
   }
   avatarURL(row) { return `/api/catalog/profiles/${row.key}/avatar?v=${row.avatar === 'pattern' ? 'p' : row.avatar === 'telegram' ? `t${this.telegramVersion(row.account) || ''}` : row.version}`; }
+  largeURL(row) { return `${this.avatarURL(row)}${row.avatar === 'pattern' ? '' : '&large'}`; }
   telegramVersion(account) { return this.store.get('SELECT version FROM account_avatars WHERE account=?', account)?.version || ''; }
-  // What the site shows for an account: { key, name, avatar, badges } — the badges as small icons by the
+  // What the site shows for an account: { key, name, avatar, badges } — the first two of the badges stand by the
   // name (src/catalog/Badges.jsx BadgeIcons).
   creator(account) {
     if (!account) return null;
@@ -134,13 +162,13 @@ export class Profiles {
     this.likeCache.set(id, { likes, at: now });
     return likes;
   }
-  // The picture behind avatarURL: { type, body }.
-  avatar(key) {
+  // The picture behind avatarURL: { type, body }; `large`: 512 px, for the profile's own page.
+  avatar(key, large = false) {
     const row = this.byKey(key);
-    if (row.avatar === 'custom' && row.image) return { type: 'image/webp', body: row.image };
+    if (row.avatar === 'custom' && row.image) return { type: 'image/webp', body: (large && this.store.get('SELECT image FROM profile_pictures WHERE account=?', row.account)?.image) || row.image };
     if (row.avatar === 'telegram') {
-      const photo = this.store.get('SELECT image FROM account_avatars WHERE account=?', row.account)?.image;
-      if (photo) return { type: photo[0] === 0x89 ? 'image/png' : 'image/jpeg', body: photo };
+      const photo = this.store.get(`SELECT ${large ? 'COALESCE(p.image, a.image)' : 'a.image'} image FROM account_avatars a LEFT JOIN account_photos p ON p.account=a.account AND p.version=a.version WHERE a.account=?`, row.account)?.image;
+      if (photo) return { type: pictureType(photo), body: photo };
     }
     return { type: 'image/svg+xml', body: Buffer.from(patternAvatar(row.key)) };
   }
@@ -148,7 +176,7 @@ export class Profiles {
   own(account) {
     const row = this.ensure(account), username = this.store.get('SELECT username FROM accounts WHERE id=?', String(account))?.username || '';
     const next = row.changed ? row.changed + NICK_DAYS * 86_400_000 : 0;
-    return { key: row.key, nickname: row.nickname, bio: row.bio, telegram: !!row.telegram, username, avatar: this.avatarURL(row), avatarMode: row.avatar,
+    return { key: row.key, nickname: row.nickname, bio: row.bio, telegram: !!row.telegram, username, avatar: this.largeURL(row), avatarMode: row.avatar,
       telegramPhoto: !!this.telegramVersion(row.account), nicknameAt: next > this.store.now() ? next : 0, notifications: this.notifications(account) };
   }
   // Which of the bot's messages one gets: { review: true, comments: false, … }.
@@ -157,7 +185,7 @@ export class Profiles {
     return Object.fromEntries(NOTIFICATION_IDS.map((id) => [id, !muted.has(id)]));
   }
   wants(account, kind) { return this.notifications(account)[kind] !== false; }
-  update(account, { nickname, bio, telegram, notifications } = {}) {
+  update(account, { nickname, bio, telegram, notifications, cover, coverFrame, badges, hiddenBadges } = {}) {
     return this.store.tx(() => {
       const row = this.ensure(account), now = this.store.now();
       if (nickname !== undefined && nickname !== row.nickname) {
@@ -171,6 +199,21 @@ export class Profiles {
       }
       if (bio !== undefined) this.store.run('UPDATE profiles SET bio=? WHERE account=?', cleanBio(bio), row.account);
       if (telegram !== undefined) this.store.run('UPDATE profiles SET telegram=? WHERE account=?', telegram ? 1 : 0, row.account);
+      if (cover !== undefined) {
+        if (!Number.isSafeInteger(cover) || cover < 0) fail(400, 'Неверный фон профиля.');
+        const chosen = cover ? this.store.get('SELECT status, tags FROM backgrounds WHERE id=?', cover) : null;
+        if (cover && chosen?.status !== 'approved') fail(404, 'Фон не найден.');
+        if (chosen && JSON.parse(chosen.tags).includes('18+')) fail(409, 'Фон 18+ в профиль поставить нельзя.');
+        this.store.run('UPDATE profiles SET cover=? WHERE account=?', cover, row.account);
+      }
+      if (coverFrame !== undefined) {
+        const { id, x, y, zoom } = coverFrame || {}, within = (value, from, to) => typeof value === 'number' && value >= from && value <= to;
+        if (!Number.isSafeInteger(id) || id < 1 || !within(x, 0, 100) || !within(y, 0, 100) || !within(zoom, 1, COVER_ZOOM)) fail(400, 'Неверный кадр фона.');
+        this.store.run('UPDATE profiles SET cover_frame=? WHERE account=?', [id, x, y, zoom].map((value) => Math.round(value * 100) / 100).join(' '), row.account);
+      }
+      const listed = (ids, problem) => { if (!Array.isArray(ids) || new Set(ids).size !== ids.length || ids.some((id) => typeof id !== 'string' || !badgeOf(id))) fail(400, problem); return ids.join(' '); };
+      if (badges !== undefined) this.store.run('UPDATE profiles SET badge_order=? WHERE account=?', listed(badges, 'Неверный порядок значков.'), row.account);
+      if (hiddenBadges !== undefined) this.store.run('UPDATE profiles SET badge_hidden=? WHERE account=?', listed(hiddenBadges, 'Неверный список скрытых значков.'), row.account);
       if (notifications !== undefined) {
         if (!notifications || typeof notifications !== 'object' || Object.entries(notifications).some(([id, on]) => !NOTIFICATION_IDS.includes(id) || typeof on !== 'boolean')) fail(400, 'Неверные настройки уведомлений.');
         const next = { ...this.notifications(row.account), ...notifications };
@@ -180,7 +223,8 @@ export class Profiles {
     });
   }
   // The avatar: 'pattern', 'telegram' (the photo taken at sign-in) or a picture of their own (`bytes`),
-  // cut to a square in the middle, 256 px, WebP, without the camera's metadata.
+  // cut to a square in the middle (the page sends it already placed, src/catalog/AvatarCrop.jsx): WebP, 256 px for the lists and
+  // 512 px for the profile, without the camera's metadata.
   async setAvatar(account, mode, bytes = null) {
     const row = this.ensure(account);
     if (mode === 'custom') {
@@ -189,29 +233,35 @@ export class Profiles {
       let image;
       try { image = await loadImage(Buffer.from(bytes)); } catch { fail(415, 'Это не картинка PNG, JPEG, WebP или GIF.'); }
       if (!image.width || !image.height || image.width * image.height > 40_000_000) fail(415, 'Картинка слишком большая.');
-      const side = Math.min(image.width, image.height), canvas = createCanvas(256, 256), ctx = canvas.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 256, 256);
-      const webp = await canvas.encode('webp', 86);
+      const webp = await squarePicture(image, 256, 88), large = await squarePicture(image, 512, 90);
+      this.store.run('INSERT INTO profile_pictures VALUES(?,?) ON CONFLICT(account) DO UPDATE SET image=excluded.image', row.account, large);
       this.store.run("UPDATE profiles SET avatar='custom', image=?, version=? WHERE account=?", webp, createHmac('sha256', 'v').update(webp).digest('hex').slice(0, 12), row.account);
     } else if (mode === 'telegram') {
       if (!this.telegramVersion(row.account)) fail(409, 'Фото из Telegram нет: оно появится после следующего входа, если в Telegram есть фото профиля.');
       this.store.run("UPDATE profiles SET avatar='telegram' WHERE account=?", row.account);
-    } else if (mode === 'pattern') this.store.run("UPDATE profiles SET avatar='pattern', image=NULL, version=NULL WHERE account=?", row.account);
+    } else if (mode === 'pattern') {
+      this.store.run("UPDATE profiles SET avatar='pattern', image=NULL, version=NULL WHERE account=?", row.account);
+      this.store.run('DELETE FROM profile_pictures WHERE account=?', row.account);
+    }
     else fail(400, 'Неизвестная аватарка.');
     return this.own(account);
   }
   // The public part: who, about, Telegram if shown, since when.
   card(row) {
     const username = row.telegram ? this.store.get('SELECT username FROM accounts WHERE id=?', row.account)?.username || '' : '';
-    return { key: row.key, nickname: row.nickname, bio: row.bio, avatar: this.avatarURL(row), telegram: username ? `@${username}` : '', joined: row.created };
+    return { key: row.key, nickname: row.nickname, bio: row.bio, avatar: this.largeURL(row), telegram: username ? `@${username}` : '', joined: row.created };
   }
-  // ——— Badges: the given ones and, with the account's likes, the earned one, in the list's order.
+  // ——— Badges: the given ones and, with the account's likes, the earned one, in their owner's order.
   // A moderator (server/moderators.mjs, its table made by the API) has the role's badge.
-  badges(account, likes = 0) {
+  // Those the owner hid are nowhere but in `hiddenBadges`, for the owner and the admins.
+  badges(account, likes = 0) { return this.badgeLists(account, likes).badges; }
+  badgeLists(account, likes = 0) {
     this.moderated ||= !!this.store.get("SELECT 1 x FROM sqlite_master WHERE name='moderators'");
     const moderator = this.moderated && !!this.store.get('SELECT 1 x FROM moderators WHERE account=?', String(account));
-    return profileBadges(this.store.all('SELECT badge FROM profile_badges WHERE account=?', String(account)).map((row) => row.badge), likes, { moderator, streak: dotadleBest(this.store, String(account)) });
+    const all = profileBadges(this.store.all('SELECT badge FROM profile_badges WHERE account=?', String(account)).map((row) => row.badge), likes, { moderator, streak: dotadleBest(this.store, String(account)) });
+    if (!all.length) return { badges: all, hiddenBadges: all };
+    const row = this.store.get('SELECT badge_order, badge_hidden FROM profiles WHERE account=?', String(account)), ids = orderBadges(all, row?.badge_order);
+    return { badges: ids.filter((id) => !isHiddenBadge(id, row?.badge_hidden)), hiddenBadges: ids.filter((id) => isHiddenBadge(id, row?.badge_hidden)) };
   }
   // An admin gives (`on`) or takes back a badge → whether anything changed.
   setBadge(key, badge, on) {

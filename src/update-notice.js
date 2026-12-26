@@ -20,6 +20,9 @@ const enabled = () => import.meta.env?.PROD && /^https?:$/.test(location.protoco
 // A game takes the whole window: said once it is closed.
 const busy = () => document.visibilityState !== 'visible' || !!document.fullscreenElement || new URLSearchParams(location.search).has('game');
 
+// A newer version was seen: the next page is opened as a new document (src/site/Site.jsx), which brings it.
+export const updateSeen = () => !!(card || later);
+
 export function checkForUpdate({ atLeast = SOON } = {}) {
   if (!started || card || Date.now() - lastCheck < atLeast) return checking || Promise.resolve();
   lastCheck = Date.now();

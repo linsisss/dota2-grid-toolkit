@@ -98,7 +98,7 @@ export function MyHeroesDialog({ editor }) {
   function apply() {
     editor.addMetaGrid(
       t('Мои герои'),
-      t('МОИ ГЕРОИ'),
+      t('Мои герои'),
       groups.map((rows) => rows.map((hero) => hero.id)),
       {
         labels: groups.map((rows) => rows.map(lines)),

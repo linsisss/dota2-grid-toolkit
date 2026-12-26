@@ -58,7 +58,7 @@ export function Modal({ title, onClose, children, size = 'sm', icon = 'sparkle',
     }}>
     <header className="catalog-dialog-header"><span className="win-icon" data-tone={tone || undefined} aria-hidden="true"><Icon name={icon}/></span>
       <div className="win-heading"><h2 id={heading}>{title}</h2>{lead && <p>{lead}</p>}</div>
-      <button className="catalog-icon catalog-dialog-close win-close" onClick={close} aria-label={t('Закрыть')}><Icon name="close"/></button></header>{children}
+      <button className="catalog-icon catalog-dialog-close win-close" onClick={close} aria-label={t('Закрыть')}><Icon name="close"/></button></header>{typeof children === 'function' ? children(close) : children}
   </dialog>;
 }
 export function Captcha({ config, onToken, action = 'submit', reset = 0, hideSuccess = false }) {

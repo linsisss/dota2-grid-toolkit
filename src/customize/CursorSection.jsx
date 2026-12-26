@@ -130,7 +130,7 @@ export function useCursors() {
   const files = () => cursorFiles(Object.fromEntries(active.map(([id, role]) => [id, { hot: role.hot || null, render: (size) => roleRGBA(role, size) }])));
   const creditLine = fromPack ? creditsLine(pack.credits) : '';
   const summary = !active.length ? '' : mode === 'own' ? t('Свой курсор: {count} из {all}', { count: active.length, all: CURSOR_IDS.length })
-    : `${t('d2pfx: «{name}» · автор: {author}', { name: pack?.name, author: creditLine })}${edited ? ` · ${t('изменено: {count}', { count: edited })}` : ''}`;
+    : `${t('d2pfx: «{name}», автор: {author}', { name: pack?.name, author: creditLine })}${edited ? `, ${t('изменено: {count}', { count: edited })}` : ''}`;
   // The archive's read-me: the pack, where it is from and who made it.
   const credits = fromPack ? [t('Курсоры: пак «{name}» с {site} ({page}).', { name: pack.name, site: D2PFX.name, page: pack.page }),
     ...pack.credits.map((credit) => `${credit.kind === 'source' ? t('Источник:') : credit.kind === 'sender' ? t('Прислал:') : credit.kind === 'modded' ? t('Переделал:') : t('Автор:')} ${creditText(credit)}`),
@@ -181,7 +181,7 @@ export function CursorFields({ cur }) {
       {cur.pack && count > 0 && <div className="cur-chosen">
         <span className="cur-chosen-icons" aria-hidden="true">{cur.active.slice(0, 6).map(([id, role]) => <img key={id} src={roleURL(role, 32)} width="24" height="24" alt=""/>)}</span>
         <span className="cur-chosen-text"><b>{cur.pack.name}</b><PackCredits pack={cur.pack}/>
-          <small>{t('Курсоров: {count}', { count })}{cur.edited ? ` · ${t('изменено: {count}', { count: cur.edited })}` : ''} · <a href={cur.pack.page} target="_blank" rel="noopener noreferrer">{t('пак на d2pfx')}</a></small></span>
+          <small>{t('Курсоров: {count}', { count })}{cur.edited ? `, ${t('изменено: {count}', { count: cur.edited })}` : ''}, <a href={cur.pack.page} target="_blank" rel="noopener noreferrer">{t('пак на d2pfx')}</a></small></span>
         <button type="button" className="catalog-button" onClick={() => setCreator(true)}><Icon name="edit"/>{t('Изменить')}</button>
       </div>}
       <PackGallery cur={cur}/>

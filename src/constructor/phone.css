@@ -1,0 +1,104 @@
+/* The constructor under 1100 px: phones, portrait tablets, narrow windows (2026-12-26; its logic is compact.js). Dota's
+   screen is on top, one panel under it (the shelf or the settings), the library is the bar at the bottom. A phone on its
+   side has the screen on the left and the panel on the right. Laid over look.css. */
+@media (max-width:1099px) {
+  :root .kz-app .kz, :root .kz-app .kz.has-shelf, :root .kz-app .kz.kz-ed {
+    --kz-left:0px; --kz-right:0px; --ed-left:0px; --ed-right:0px;
+    --kz-bar-h:104px; --kz-dock-h:calc(64px + env(safe-area-inset-bottom)); --kz-view:clamp(190px, calc(56.25vw + 20px), 42dvh);
+    --kz-view-w:100%; --kz-panel-top:calc(var(--kz-bar-h) + var(--kz-view)); --kz-panel-left:0px;
+  }
+  :root .kz-app .kz {
+    .kz-top { grid-template:'brand undo redo help build' 56px 'scenes scenes scenes scenes scenes' 48px / minmax(0,1fr) auto auto auto auto; gap:0 2px; height:var(--kz-bar-h); padding:0 10px 0 4px; }
+    .kz-brand { grid-area:brand; justify-self:stretch; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px; min-width:0; padding:0; }
+    .kz-doc { display:block; min-width:0; max-width:100%; padding:0 4px; justify-self:start; overflow:hidden; }
+    .kz-doc > span { max-width:100%; } .kz-doc small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .kz-tools-pill { display:contents; }
+    .kz-undo { grid-area:undo; } .kz-redo { grid-area:redo; } .kz-lesson { grid-area:help; } .kz-ratio-btn { grid-row:2; grid-column:4 / -1; justify-self:end; }
+    .kz-tools-pill .catalog-button.kz-build { grid-area:build; min-height:42px; margin-left:6px; padding:0 16px; }
+    .kz-scenes { grid-area:scenes; align-self:center; min-width:0; margin-right:78px; overflow:auto hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
+    .kz-scenes button { flex:none; height:40px; padding:0 12px; }
+
+    .kz-stage { left:0; right:auto; top:var(--kz-bar-h); bottom:auto; width:var(--kz-view-w); height:var(--kz-view); }
+    .kz-area { padding:10px; touch-action:pan-x pan-y; }
+    .kz-slot { touch-action:pan-x pan-y; } .kz-slot.is-on { touch-action:none; }
+    .kz-shelf, .kz-insp, .kz-insp.is-wide { left:var(--kz-panel-left); right:0; top:var(--kz-panel-top); bottom:var(--kz-dock-h); width:auto; max-width:none; box-shadow:none; border-top:1px solid var(--kz-soft); }
+    .kz-insp { z-index:15; } .kz-shelf { z-index:16; }
+    .kz-shelf.is-closed { transform:none; }
+    .kz-shelf-row { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); overscroll-behavior:contain; }
+    .kz-insp-body { overscroll-behavior:contain; }
+    .kz-insp-head, .kz-shelf-head { min-height:52px; }
+
+    .kz-dock { left:0; right:0; top:auto; bottom:0; width:auto; height:var(--kz-dock-h); flex-direction:row; gap:2px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--kz-soft); overflow:auto hidden; overscroll-behavior-x:contain; }
+    .kz-dock button { flex:1 0 auto; min-width:70px; min-height:0; height:55px; padding:4px 6px; font-size:12.5px; }
+    .kz-dock-gap { display:none; }
+    .kz-dock button span { font-size:12px; }
+    .kz-dock button span { position:relative; white-space:nowrap; }
+    .kz-dock-count { position:absolute; left:calc(50% + 6px); bottom:21px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:var(--cat-accent); box-shadow:0 0 0 2px var(--kz-bar); color:#1c1728; font-size:11px; font-style:normal; font-weight:700; line-height:17px; text-align:center; }
+    .kz-dock button[aria-pressed=true] .kz-dock-count { background:#1c1728; box-shadow:0 0 0 2px var(--cat-accent); color:#f3f2f7; }
+
+    /* The zoom is two fingers; what is left of the pill is the way back to the whole screen. */
+    .kz-zoom, .kz-ed-zoom { display:none; }
+    &.is-zoomed :is(.kz-zoom, .kz-ed-zoom) { display:flex; left:auto; right:10px; top:calc(var(--kz-bar-h) + var(--kz-view) - 54px); bottom:auto; transform:none; }
+    &.is-zoomed :is(.kz-zoom, .kz-ed-zoom) > :not(.kz-iconbtn, .kz-zoom-val) { display:none; }
+    .kz-toast { left:50%; bottom:calc(var(--kz-dock-h) + 12px); width:max-content; max-width:calc(100vw - 24px); box-sizing:border-box; }
+    .kz-notice { left:50%; top:calc(var(--kz-bar-h) + 8px); width:min(560px, calc(100vw - 24px)); }
+    .kz-docpop { left:8px; top:58px; width:min(420px, calc(100vw - 16px)); max-height:calc(100dvh - 80px); box-sizing:border-box; overflow:auto; }
+
+    .kz-row-tools { display:flex; gap:6px; padding:2px 16px 12px; overflow:auto hidden; scrollbar-width:none; }
+    .kz-row-tools:empty, .kz-row-tools .kz-sep { display:none; }
+    .kz-row-tools button { flex:1 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:44px; height:44px; padding:0 12px; border:0; border-radius:8px; background:var(--kz-control); color:#dcdae4; font-size:14.5px; font-weight:600; }
+    .kz-row-tools button svg { width:18px; height:18px; }
+    .kz-row-tools button[aria-pressed=true] { color:var(--cat-accent); }
+    .kz-row-tools button.is-danger { color:#ff9aa4; }
+
+    /* «Редактор виджета» */
+    &.kz-ed { --kz-view:clamp(200px, 38dvh, 420px); }
+    .kz-de-stage { left:0; right:auto; top:var(--kz-bar-h); bottom:auto; width:var(--kz-view-w); height:var(--kz-view); }
+    .kz-de-area { padding:54px 18px 18px; touch-action:pan-x pan-y; }
+    .kz-ed-title { grid-area:brand; padding:0; min-width:0; } .kz-ed-back { padding:0 8px; }
+    input.kz-ed-name { width:100%; padding:0 4px; }
+    .kz-ed-actions > .kz-vr { display:none; }
+    &.kz-ed .kz-top { grid-template:'brand undo redo build' 56px 'scenes scenes scenes scenes' 48px / minmax(0,1fr) auto auto auto; }
+    &.kz-ed .kz-scenes { margin-right:94px; }
+    .kz-ed-save, .kz-ed-pub { grid-row:2; grid-column:3 / -1; justify-self:end; } .kz-ed-save { margin-right:46px; }
+    .kz-ed-ctx { left:10px; top:calc(var(--kz-bar-h) + 6px); }
+    .kz-ed-badge { left:10px; right:auto; top:calc(var(--kz-bar-h) + var(--kz-view) - 40px); max-width:calc(100vw - 20px); box-sizing:border-box; }
+    .kz-ed-left, .kz-ed-insp { left:var(--kz-panel-left); right:0; top:var(--kz-panel-top); bottom:var(--kz-dock-h); width:auto; border-top:1px solid var(--kz-soft); }
+    &.kz-ed:not(.is-settings) .kz-ed-insp, &.kz-ed.is-settings .kz-ed-left { display:none; }
+    &.is-blocks :is(.kz-ed-h.is-layers, .kz-ed-layers), &.is-layers :is(.kz-ed-h:not(.is-layers), .kz-ed-palette) { display:none; }
+    .kz-ed-palette { max-height:none; flex:1; }
+    .kz-ed-pal { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); }
+    .kz-ed-h.is-layers { border-top:0; }
+    .kz-de-empty { gap:5px; width:min(330px, 84vw); padding:10px 12px; }
+    .kz-de-empty > svg, .kz-de-empty .kz-ed-tpl small { display:none; }
+  }
+}
+/* A phone on its side. */
+@media (max-width:1099px) and (max-height:520px) and (orientation:landscape) {
+  :root .kz-app .kz, :root .kz-app .kz.has-shelf, :root .kz-app .kz.kz-ed { --kz-bar-h:52px; --kz-dock-h:52px; --kz-view:calc(100dvh - var(--kz-bar-h) - var(--kz-dock-h)); --kz-view-w:52%; --kz-panel-top:var(--kz-bar-h); --kz-panel-left:52%; }
+  :root .kz-app .kz {
+    .kz-top { grid-template:'brand scenes undo redo ratio help build' 52px / auto minmax(0,1fr) auto auto auto auto auto; }
+    &.kz-ed .kz-top { grid-template:'brand scenes undo redo save pub build' 52px / minmax(120px,auto) minmax(0,1fr) auto auto auto auto auto; }
+    &.kz-ed .kz-scenes { margin-right:0; } .kz-ed-save { grid-area:save; margin:0; } .kz-ed-pub { grid-area:pub; }
+    .kz-doc small, .kz-ed-pub .kz-label { display:none; }
+    .kz-doc > span { max-width:110px; }
+    .kz-ratio-btn { grid-area:ratio; }
+    .kz-scenes { margin:0 0 0 6px; }
+    .kz-dock { padding-block:3px; } .kz-dock button { grid-auto-flow:column; align-items:center; justify-content:center; gap:7px; height:44px; padding:0 12px; }
+    .kz-dock-count { left:-14px; bottom:6px; }
+    .kz-shelf, .kz-insp, .kz-insp.is-wide, .kz-ed-left, .kz-ed-insp { border-top:0; border-left:1px solid var(--kz-soft); }
+  }
+}
+/* Fingers, on any width: the shelves scroll under them, the corners are easier to catch, the fields do not make iOS zoom in. */
+@media (pointer:coarse) {
+  :root .kz-app .kz {
+    .kz-tile, .kz-wk-pv, .kz-ed-blk { touch-action:pan-y; }
+    .kz-handle { width:11px; height:11px; }
+    .kz-handle::after { content:''; position:absolute; inset:-11px; translate:var(--hx, 0) var(--hy, 0); }
+    .kz-handle[data-h*=w] { --hx:-9px; } .kz-handle[data-h*=e] { --hx:9px; } .kz-handle[data-h*=n] { --hy:-9px; } .kz-handle[data-h*=s] { --hy:9px; }
+    .kz-design-tile .kz-tile-acts { opacity:1; } .kz-tile-acts button { width:34px; height:34px; }
+    .kz-layer { height:46px; } .kz-layer .kz-act { opacity:1; min-width:40px; min-height:40px; } .kz-grip { position:relative; } .kz-grip::after { content:''; position:absolute; inset:-12px -10px; }
+    .kz-rows button { min-height:48px; }
+    :is(input:not([type=range], [type=checkbox], [type=color]), select, textarea) { font-size:16px; }
+  }
+}

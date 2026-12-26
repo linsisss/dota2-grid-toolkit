@@ -1,0 +1,21 @@
+/* The acted canvas (src/intro/scene.jsx): everything stands by `transform` and moves to its next place. */
+.sc-stage { position: relative; width: 100%; overflow: hidden; border-radius: 12px; background: #0f0f13; box-shadow: 0 0 0 1px #2c2c36; user-select: none; }
+.sc-in { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.sc-group { position: absolute; left: 0; top: 0; z-index: 1; transition: transform .75s cubic-bezier(.45, .05, .2, 1), width .75s cubic-bezier(.45, .05, .2, 1), height .75s cubic-bezier(.45, .05, .2, 1), opacity .35s; }
+.sc-group.is-hidden { opacity: 0; }
+.sc-group b { position: absolute; left: 0; top: 0; color: #a9b8b2; font: 600 16px/22px RadianceM, Radiance, sans-serif; letter-spacing: .04em; white-space: nowrap; }
+.sc-group img { position: absolute; left: 0; top: 0; border-radius: 2px; object-fit: cover; opacity: 0; transition: transform .75s cubic-bezier(.45, .05, .2, 1), width .75s cubic-bezier(.45, .05, .2, 1), height .75s cubic-bezier(.45, .05, .2, 1), opacity .25s; }
+.sc-group img.is-in { opacity: 1; }
+.sc-group img.is-lifted { z-index: 2; box-shadow: 0 0 0 3px #c4b5ed, 0 14px 26px #000c; }
+.sc-plus { position: absolute; left: 0; top: 0; display: grid; place-items: center; box-sizing: border-box; border: 2px dashed #6d6a80; border-radius: 4px; color: #a3a1b0; font: 400 34px/1 sans-serif; transition: transform .35s, opacity .25s; }
+.sc-frame { position: absolute; inset: -10px; border: 2px solid #c4b5ed; border-radius: 2px; opacity: 0; transition: opacity .25s; }
+.is-framed > .sc-frame { opacity: 1; }
+.sc-frame i { position: absolute; width: 11px; height: 11px; border-radius: 2px; background: #f3f2f7; box-shadow: 0 0 0 2px #7d6bb8; }
+.sc-frame i:nth-child(1) { left: -7px; top: -7px; } .sc-frame i:nth-child(2) { right: -7px; top: -7px; } .sc-frame i:nth-child(3) { left: -7px; bottom: -7px; } .sc-frame i:nth-child(4) { right: -7px; bottom: -7px; }
+.sc-pointer { position: absolute; left: 0; top: 0; z-index: 9; width: 46px; height: 46px; margin: -5px 0 0 -8px; overflow: visible; transition: transform .7s cubic-bezier(.45, .05, .2, 1), opacity .3s; filter: drop-shadow(0 5px 8px #000a); }
+.sc-pointer path { fill: #f6f5fa; stroke: #17171c; stroke-width: 1.6; stroke-linejoin: round; transition: scale .16s, fill .16s; transform-origin: 4px 3px; }
+.sc-pointer.is-down path { scale: .84; fill: #d9cdf7; }
+.sc-pointer.is-hidden { opacity: 0; }
+.sc-symbols i { position: absolute; margin: -14px 0 0 -14px; width: 28px; text-align: center; color: #d8cdf5; font: 400 25px/28px RadianceM, Radiance, 'Segoe UI Symbol', sans-serif; opacity: 0; scale: .2; transition: opacity .16s, scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+.sc-symbols.is-on i { opacity: 1; scale: 1; }
+@media (prefers-reduced-motion: reduce) { .sc-in *, .sc-in { transition: none !important; animation: none !important; } }

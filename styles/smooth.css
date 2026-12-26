@@ -50,7 +50,7 @@
 }
 :root :is(.button, .catalog-button, .account-button, .workspace-create, .grid-choice):not(:disabled):not([aria-disabled='true']):hover { translate: 0 -1px; }
 :root :is(.button, .catalog-button, .account-button, .workspace-create, .grid-choice):not(:disabled):not([aria-disabled='true']):active { translate: 0; scale: .97; transition-duration: 90ms; }
-:root :is(.button.primary, .catalog-button.primary):not(:disabled):hover { box-shadow: 0 10px 26px -12px #c4b5edcc; }
+:root :is(.button.primary, .catalog-button.primary):not(:disabled):hover { box-shadow: none; }
 /* Round icon buttons and the tool dock: the icon itself leans in. */
 :root :is(.icon-button, .catalog-icon) > svg, :root .tool-button [data-icon] > svg { transition: scale var(--smooth-quick) var(--smooth), rotate var(--smooth-quick) var(--smooth); }
 :root :is(.icon-button, .catalog-icon):not(:disabled):hover > svg, :root .tool-button:not(:disabled):hover [data-icon] > svg { scale: 1.1; }

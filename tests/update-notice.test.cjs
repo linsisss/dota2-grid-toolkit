@@ -8,7 +8,10 @@ const read = (path) => readFileSync(path, 'utf8');
 test('every page watches for a new version, and the build says which one it is', () => {
   const pages = ['src/landing/home.jsx', 'src/main.jsx', ...readdirSync('src').map((dir) => `src/${dir}/main.jsx`).filter((path) => existsSync(path) && !/landing|design/.test(path))];
   assert.ok(pages.length >= 7);
-  for (const page of pages) assert.match(read(page), /\nwatchUpdates\(\);/, page);
+  // The pages of the site's one frame start through src/site/Site.jsx.
+  const start = read('src/site/Site.jsx');
+  assert.match(start, /\n {2}watchUpdates\(\);/);
+  for (const page of pages) assert.match(read(page), /\nwatchUpdates\(\);|\nstartSite\('\w+', \w+\);/, page);
   const config = read('vite.config.mjs');
   assert.match(config, /fileName: 'version\.json', source: JSON\.stringify\(\{ version: APP_VERSION \}\)/);
   assert.match(config, /__APP_VERSION__: JSON\.stringify\(APP_VERSION\)/, 'the pages and the file have one version');

@@ -1,11 +1,9 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
+import { createCanvas, GlobalFonts, loadImage, Path2D } from '@napi-rs/canvas';
 import { renderCatalogPreview } from './catalog-preview.mjs';
 import { OG_SIZE, ogTags } from '../scripts/og-pages.mjs';
-import { badgeMarkSVG } from '../scripts/badge-marks.mjs';
-import { badgesByWeight } from '../scripts/profile-badges.mjs';
 
 // Link previews (Open Graph) for a work shared from the workshop: a grid (/workshop?id=…) or a menu
 // background (/background?background=…). Messengers do not run the page's script, so nginx hands
@@ -162,13 +160,12 @@ export async function guidePreviewImage({ title, section, author, cover: coverFi
 }
 
 
+const HEART = 'M16 29C5.6 21.8 2 16.6 2 11C2 6.4 5.4 3 9.6 3C12.4 3 14.7 4.5 16 6.9C17.3 4.5 19.6 3 22.4 3C26.6 3 30 6.4 30 11C30 16.6 26.4 21.8 16 29Z';
 // A creator's profile (server/profiles.mjs, asked for on 2026-10-03): the avatar in a ring, the nickname,
-// the badges as their medals with names (scripts/badge-marks.mjs, the rare ones first), and the counts; the
+// the badges as their words (scripts/profile-badges.mjs, in the owner's order), and the counts; the
 // site's lilac glow behind. `avatar`: the picture's bytes.
 export async function profilePreviewImage({ nickname, avatar, badges, stats }) {
   const picture = avatar ? await loadImage(Buffer.from(avatar)).catch(() => null) : null;
-  const shown = badgesByWeight(badges.map((badge) => badge.id));
-  const medals = await Promise.all(shown.map((badge) => loadImage(Buffer.from(badgeMarkSVG(badge, 96))).catch(() => null)));
   return jpeg((context, width, height) => {
     const glow = context.createRadialGradient(width * 0.2, height * 0.1, 0, width * 0.2, height * 0.1, width);
     glow.addColorStop(0, '#c4b5ed40'); glow.addColorStop(1, '#0f0e1300');
@@ -185,16 +182,17 @@ export async function profilePreviewImage({ nickname, avatar, badges, stats }) {
     context.font = `${nameSize}px PreviewMontserrat`;
     while (context.measureText(nickname).width > room && nameSize > 40) context.font = `${(nameSize -= 4)}px PreviewMontserrat`;
     context.fillStyle = '#f4f1fa'; context.fillText(nickname, left, y + 92);
-    // Badges: a medal and its name each, as many as fit on one line; the rest as medals alone.
+    // Badges: as many as fit on one line.
     let at = left;
-    context.font = '24px PreviewMontserrat';
-    shown.forEach((badge, i) => {
-      const label = context.measureText(badge.label).width, named = at + 48 + label <= width - 72 && (i < 2 || shown.length <= 3);
-      if (at + 44 > width - 72) return;
-      if (medals[i]) context.drawImage(medals[i], at, y + 122, 44, 44);
-      at += 52;
-      if (named) { context.fillStyle = badge.rare ? '#efeaf5' : '#c9c1d6'; context.fillText(badge.label, at, y + 152); at += label + 24; }
-    });
+    context.font = '26px PreviewMontserrat';
+    for (const badge of badges) {
+      const word = context.measureText(badge.word).width, wide = word + 32 + (badge.heart ? 30 : 0);
+      if (at + wide > width - 72) break;
+      context.beginPath(); context.roundRect(at, y + 122, wide, 46, 12); context.fillStyle = `${badge.colour}29`; context.fill();
+      context.fillStyle = badge.colour; context.fillText(badge.word, at + 16, y + 154);
+      if (badge.heart) { context.save(); context.translate(at + 16 + word + 8, y + 134); context.scale(0.7, 0.7); context.fill(new Path2D(HEART)); context.restore(); }
+      at += wide + 10;
+    }
     context.fillStyle = '#afa7bf'; context.font = '30px PreviewMontserrat';
     context.fillText(stats, left, y + (badges.length ? 222 : 160));
     context.fillStyle = '#c4b5ed'; context.font = '26px PreviewMontserrat';

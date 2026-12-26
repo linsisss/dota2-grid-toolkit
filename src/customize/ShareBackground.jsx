@@ -47,7 +47,7 @@ export function ShareBackground({ video, aspect, onSent, onClose }) {
       <Captcha config={config} action="background" reset={reset} onToken={setCaptcha}/>
       {(error || configError) && <Notice error>{error || configError}</Notice>}
       <p className="catalog-muted">{rich(t('Отправляя фон, ты принимаешь {rules}. Бери только то, что можно показывать всем.'), { rules: <a href={RULES_PATH} target="_blank" rel="noreferrer">{t('правила мастерской')}</a> })}</p>
-      <button className="catalog-button primary" disabled={busy || !captcha || !title.trim()}>{busy ? t('Отправляем…') : t('Отправить на проверку')}</button>
+      <button className="catalog-button primary" disabled={busy || !captcha || !title.trim() || !!similar[0]?.copy}>{busy ? t('Отправляем…') : t('Отправить на проверку')}</button>
     </>}
   </form></Modal>;
 }

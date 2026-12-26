@@ -192,3 +192,11 @@ test('subscribing over HTTP needs Telegram, shows in the work card and refuses g
   assert.equal((await call(`/works/${linked.id}/subscribe`, 'PUT', { subscribed: 'yes' })).status, 400);
   assert.deepEqual((await call(`/works/${linked.id}/subscribe`, 'PUT', { subscribed: false })).body, { followable: true, subscribed: false });
 });
+
+// Beside a grid with no tags (2026-12-26: a bare 0 after ORDER BY is a column's number to SQLite, the answer was a 500).
+test('the grids beside one without tags are found too', async t => {
+  const { store } = await fixture(t), ids = [1, 2].map(x => store.save(input(x), identity(x)).id);
+  for (const id of ids) { const { revision } = store.get('SELECT id revision FROM revisions WHERE work=?', id); store.moderate(id, { action: 'approve', revision }, { actor: 'test' }); }
+  const beside = store.around(ids[0]);
+  assert.deepEqual(beside.similar.map(card => card.id), [ids[1]]);
+});

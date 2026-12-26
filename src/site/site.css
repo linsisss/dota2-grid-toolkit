@@ -1,0 +1,15 @@
+/* The site's one frame (src/site/Site.jsx). The next page is made out of sight, as wide as it will be. */
+.shell-main[data-next] { position: absolute; z-index: -1; inset: 0 0 auto; max-height: 100dvh; overflow: hidden; visibility: hidden; pointer-events: none; }
+.shell-pages { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; }
+/* A page changed inside the frame does not arrive piece by piece: it is simply there. */
+.shell.is-moved .shell-main > *, .shell.is-moved .shell-group { animation: none; }
+/* Only when the wait is long enough to be noticed: a thin line on top. */
+html.is-going::after { content: ''; position: fixed; z-index: 90; inset: 0 auto auto 0; width: 100%; height: 2px; background: var(--gs-accent); transform-origin: 0 50%; animation: site-going 6s cubic-bezier(.1, .7, .2, 1) forwards; }
+@keyframes site-going { from { transform: scaleX(0); } to { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { html.is-going::after { animation: none; transform: scaleX(.5); } }
+/* The constructor of «Оформление Dota» takes the window: the menu waits behind it. */
+.catalog-page.shell.is-whole { display: block; }
+.shell.is-whole :is(.shell-side, .shell-top, .shell-footer, .shell-tabs) { display: none; }
+.catalog-page.shell.is-whole .shell-main:not([data-next]) { max-width: none; margin: 0; padding: 0; }
+.catalog-page.shell .shell-main[data-next]:has(> .kz-app) { position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; }
+html:has(:is(.shell.is-whole, .cz-page)) .season-garland { display: none; }

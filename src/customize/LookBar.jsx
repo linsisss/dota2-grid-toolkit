@@ -146,7 +146,7 @@ export function LookBar({ looks, auth }) {
   const studio = `${STUDIO_PATH}&show=looks`;
   const line = looks.link
     ? <>{looks.status === 'saving' || looks.status === 'pending' ? t('Сохраняем в Студию…') : looks.status === 'failed' ? t('Не сохранилось в Студии.') : t('Сохраняется в Студии:')} <a href={studio}>{lang === 'en' ? `“${looks.link.name}”` : `«${looks.link.name}»`}</a>
-      {auth && !auth.loading && !auth.user && <> · <button type="button" className="catalog-link" onClick={() => auth.requestLogin(t('Войди, чтобы оформление было в аккаунте: на другом компьютере оно откроется в Студии.'))}>{t('Войди, чтобы оно было в аккаунте')}</button></>}</>
+      {auth && !auth.loading && !auth.user && <>, <button type="button" className="catalog-link" onClick={() => auth.requestLogin(t('Войди, чтобы оформление было в аккаунте: на другом компьютере оно откроется в Студии.'))}>{t('Войди, чтобы оно было в аккаунте')}</button></>}</>
     : t('Всё на странице запоминается в этом браузере. Сохрани в Студию, чтобы держать несколько вариантов.');
   return <div className="cz-look">
     <div className="cz-look-actions">

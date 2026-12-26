@@ -146,10 +146,10 @@
   display: flex; flex-direction: column; border: 2px solid; border-image: linear-gradient(var(--gold1), var(--gold2) 50%, var(--gold3)) 1; background: linear-gradient(var(--charcoal-light), var(--charcoal-dark));
   box-shadow: 0 12px 80px -4px rgba(0, 0, 0, 0.7); animation: ch-pop 0.25s cubic-bezier(0, 0.9, 0, 0.9); }
 .ch-popup .SetupScreen .Header { position: relative; width: 100%; margin-top: 12px; display: flex; flex-direction: column; align-items: center; }
-.ch-popup .SetupScreen .EncounterGraphic { height: 100px; -webkit-mask: linear-gradient(rgba(255, 255, 255, 0), #fff 30%); mask: linear-gradient(rgba(255, 255, 255, 0), #fff 30%); }
-.ch-popup .SetupScreen .Title { position: absolute; left: 0; right: 0; top: 46px; font: 700 40px 'MGReaver', 'MGRadiance', serif; text-transform: uppercase; letter-spacing: 2px; text-align: center;
+.ch-popup .SetupScreen .EncounterGraphic { height: 58px; -webkit-mask: linear-gradient(rgba(255, 255, 255, 0), #fff 30%); mask: linear-gradient(rgba(255, 255, 255, 0), #fff 30%); }
+.ch-popup .SetupScreen .Title { position: static; margin: 2px 0 14px; font: 700 40px 'MGReaver', 'MGRadiance', serif; text-transform: uppercase; letter-spacing: 2px; text-align: center;
   background: linear-gradient(#f9e7cd, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.8)); }
-.ch-popup .ColumnContainer { display: flex; gap: 24px; width: 100%; height: 400px; padding: 0 24px; box-sizing: border-box; }
+.ch-popup .ColumnContainer { display: flex; gap: 24px; width: 100%; height: 410px; padding: 0 24px; box-sizing: border-box; }
 .ch-popup .Column1 { flex: 1; height: 100%; overflow-y: auto; padding-bottom: 24px; padding-right: 8px; scrollbar-width: thin; -webkit-mask: linear-gradient(#fff 85%, transparent); mask: linear-gradient(#fff 85%, transparent); }
 .ch-popup .Column2 { flex: 1; height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .ch-popup .HowToPlaySection { width: 100%; display: flex; flex-direction: column; padding-right: 12px; box-sizing: border-box; }

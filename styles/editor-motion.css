@@ -7,7 +7,7 @@
 :root {
   --em-ease: cubic-bezier(.2, .8, .2, 1);
   --em-spring: cubic-bezier(.3, 1.3, .45, 1);
-  --em-glass: radial-gradient(120% 90% at 0% 0%, #c4b5ed1c, transparent 60%), #1f1b27f5;
+  --em-glass: #26262ef5;
   --em-gradient: linear-gradient(90deg, #8f7fd6, #c4b5ed 60%, #f0c987);
 }
 @keyframes em-pop { 0% { scale: .55; rotate: -18deg; opacity: .4; } 60% { scale: 1.12; rotate: 4deg; opacity: 1; } 100% { scale: 1; rotate: 0deg; } }
@@ -39,16 +39,16 @@
 .studio-navigation .mode-tabs[data-indicator='ready']::before,
 .studio-navigation .mode-tabs[data-indicator='ready']::after { transition: translate .48s var(--em-spring), width .36s var(--em-ease); }
 .studio-navigation .mode-tabs button { position: relative; z-index: 1; transition: color .25s ease; }
-.studio-navigation .mode-tabs button[aria-selected='true'] { color: #efeaf5; }
+.studio-navigation .mode-tabs button[aria-selected='true'] { color: #f3f2f7; }
 .studio-navigation .mode-tabs button[aria-selected='true'] svg { color: var(--accent); }
-.studio-navigation .mode-tabs button:not([aria-selected='true']):hover { color: #d3cce0; }
+.studio-navigation .mode-tabs button:not([aria-selected='true']):hover { color: #d6d4df; }
 .studio-navigation .mode-tabs svg { transition: color .25s ease, translate .3s var(--em-ease), rotate .3s var(--em-ease); }
 
 /* The dock: the active tool's fill slides from tool to tool; the tool that takes it pops. */
 .editor-toolbar .tool-dock[data-indicator]::before {
   content: ''; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
   width: var(--ind-w); height: var(--ind-h); translate: var(--ind-x) var(--ind-y); border-radius: 6px;
-  background: linear-gradient(180deg, #d7ccf7, #b8a6ea); box-shadow: 0 6px 18px -6px #c4b5edb3, inset 0 1px 0 #ffffff66;
+  background: linear-gradient(180deg, #d7ccf7, #b8a6ea); box-shadow: none;
 }
 .editor-toolbar .tool-dock[data-indicator='ready']::before { transition: translate .42s var(--em-spring), width .25s var(--em-ease), height .25s var(--em-ease); }
 .editor-toolbar .tool-dock[data-indicator] > * { position: relative; z-index: 1; }
@@ -62,7 +62,7 @@
 .drawing-tools[data-indicator]::before {
   content: ''; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: 6px;
   width: var(--ind-w); height: var(--ind-h); translate: var(--ind-x) var(--ind-y);
-  background: radial-gradient(circle at 50% 30%, #c4b5ed33, #c4b5ed12 70%); box-shadow: inset 0 0 0 1px var(--accent), 0 6px 18px -8px #c4b5ed99;
+  background: radial-gradient(circle at 50% 30%, #c4b5ed33, #c4b5ed12 70%); box-shadow: inset 0 0 0 1px var(--accent);
 }
 .drawing-tools[data-indicator='ready']::before { transition: translate .4s var(--em-spring), width .25s var(--em-ease), height .25s var(--em-ease); }
 .drawing-tools[data-indicator] > button { position: relative; z-index: 1; transition: color .2s ease, border-color .2s ease; }
@@ -73,13 +73,13 @@
 .library-panel .project-templates button { position: relative; overflow: hidden; }
 .library-panel .project-templates button:hover { transform: none; translate: 3px 0; background: #ffffff0c; }
 .library-panel .template-icon { display: inline-grid; place-items: center; transition: scale .3s var(--em-ease), rotate .3s var(--em-ease), color .2s; }
-.library-panel .project-templates button:hover .template-icon { transform: none; scale: 1.18; rotate: -8deg; color: var(--accent); }
+.library-panel .project-templates button:hover .template-icon { transform: none; color: var(--accent); }
 .library-panel .project-templates button > span:last-child { transition: translate .3s var(--em-ease), color .2s; }
 .library-panel .project-templates button:hover > span:last-child { translate: 2px -2px; color: var(--accent); }
 .library-panel .project-templates button.is-meta .template-icon { color: #f0c987; }
 .library-panel .project-templates button.is-meta::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, #c4b5ed17 50%, transparent 70%); translate: -100% 0; pointer-events: none; }
 .library-panel .project-templates button.is-meta:hover::after { translate: 100% 0; transition: translate .7s ease; }
-.library-panel .create-group-card:hover { box-shadow: 0 12px 28px -14px #c4b5ed80; }
+.library-panel .create-group-card:hover { box-shadow: none; }
 
 /* Properties: their parts arrive in turn when the panel opens (the fields of a new selection in
    scripts/app.mjs staggerIn); layers' eye and lock pop when they flip. */
@@ -93,7 +93,7 @@
 #redoButton:not(:disabled):active svg { rotate: 40deg; }
 #previewButton:hover svg { animation: em-blink .5s ease; }
 .help-button svg { transition: rotate .45s var(--em-spring); }
-.help-button:hover svg { rotate: 14deg; }
+
 .save-state[data-state='saved'] .save-state-dot { animation: em-dot .45s var(--em-spring); }
 
 /* An empty canvas: its icon floats, the lines rise in turn. */
@@ -101,14 +101,13 @@
 .empty-canvas:not([hidden]) > :nth-child(2) { animation-delay: 70ms; }
 .empty-canvas:not([hidden]) > :nth-child(3) { animation-delay: 130ms; }
 .empty-canvas:not([hidden]) > :nth-child(4) { animation-delay: 190ms; }
-.empty-canvas:not([hidden]) > [data-icon] svg { animation: em-float 3.6s ease-in-out .6s infinite; }
 
 /* Tooltips and the toast: the tour's glass; a toast's dot says whether all went well. */
-.studio-tooltip { border-color: #3d3747; border-radius: 10px; background: var(--em-glass); box-shadow: 0 14px 34px -12px #000e, inset 0 1px 0 #ffffff0f; }
+.studio-tooltip { border-color: #33333e; border-radius: 10px; background: var(--em-glass); box-shadow: 0 14px 34px -12px #000e; }
 .studio-tooltip:popover-open { animation: em-glass-in .2s var(--em-ease); }
-.studio-tooltip kbd { background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1c, inset 0 -1px 0 #00000059; border-radius: 5px; color: #efeaf5; }
-#toast.toast { display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 14px; border: 1px solid #3d3747; border-radius: 14px; background: var(--em-glass);
-  color: #efeaf5; font-size: 12.5px; box-shadow: 0 20px 50px -18px #000, inset 0 1px 0 #ffffff0f; backdrop-filter: blur(10px); }
+.studio-tooltip kbd { background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1c, inset 0 -1px 0 #00000059; border-radius: 5px; color: #f3f2f7; }
+#toast.toast { display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 14px; border: 1px solid #33333e; border-radius: 14px; background: var(--em-glass);
+  color: #f3f2f7; font-size: 12.5px; box-shadow: 0 20px 50px -18px #000; backdrop-filter: blur(10px); }
 #toast.toast[hidden] { display: none; }
 #toast.toast::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 #toast.toast.error { border-color: #6b3d45; background: radial-gradient(120% 90% at 0% 0%, #ff7a8a1f, transparent 60%), #241a20f5; }
@@ -128,7 +127,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .drawing-tools[data-indicator] > button.active { animation: em-tap .4s var(--em-spring); }
   .studio-navigation .mode-tabs[data-indicator] button[aria-selected='true'] svg { animation: em-pop .5s var(--em-spring); }
-  .studio-navigation .mode-tabs button:not([aria-selected='true']):hover svg { translate: 0 -1px; rotate: -8deg; }
+  .studio-navigation .mode-tabs button:not([aria-selected='true']):hover svg { translate: none; }
   .editor-toolbar .tool-dock[data-indicator] .tool-button.active [data-icon] > svg { animation: em-pop .45s var(--em-spring); }
   body.show-library .library-panel :is(.panel-intro, .mode-panel:not([hidden]) > *, .project-panel > *, .project-templates > *) { animation: em-slide .42s var(--em-ease) both; }
   body.show-library .library-panel .mode-panel:not([hidden]) > :nth-child(2), body.show-library .library-panel :is(.project-panel, .project-templates) > :nth-child(2) { animation-delay: 45ms; }
@@ -145,5 +144,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .studio-navigation .mode-tabs[data-indicator]::before, .studio-navigation .mode-tabs[data-indicator]::after, .editor-toolbar .tool-dock[data-indicator]::before, .drawing-tools[data-indicator]::before { transition: none !important; }
-  .layer-head .icon-swap, .canvas-controls .button.active svg, #previewButton:hover svg, .save-state-dot, .empty-canvas > *, .empty-canvas svg, #toast.toast, #toast.toast::before, .studio-tooltip { animation: none !important; }
+  .layer-head .icon-swap, .canvas-controls .button.active svg, #previewButton:hover svg, .save-state-dot, .empty-canvas > *, #toast.toast, #toast.toast::before, .studio-tooltip { animation: none !important; }
 }

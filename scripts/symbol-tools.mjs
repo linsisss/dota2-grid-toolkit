@@ -3,6 +3,9 @@ import { DOTA } from './dota-rendering.mjs';
 import { t } from './i18n.mjs';
 
 export const MAX_BRUSH_CHARS = 1000;
+// How a category is called: the Russian keys of data.mjs are short.
+const FULL = { 'Геом': 'Геометрия', 'Спец': 'Специальные' };
+export const categoryName = (name) => { const shown = t(name); return shown === name ? FULL[name] || name : shown; };
 const names = [
   ['.·:;•◉○●☉', 'точка точки круг круги dot circle'],
   ['★☆✪', 'звезда звезды star'], ['♡', 'сердце heart'],
@@ -25,7 +28,7 @@ export function searchSymbols(library, query = '', category = Object.keys(librar
   // A category is found by its name (a Russian key of data.mjs) and by its name on the page.
   return [...new Set(Object.entries(library).flatMap(([name, chars]) =>
     Array.from(chars).filter((ch) => code ? ch.codePointAt(0) === parseInt(code[1], 16) :
-      ch.toLowerCase() === q || name.toLowerCase().includes(q) || t(name).toLowerCase().includes(q) ||
+      ch.toLowerCase() === q || name.toLowerCase().includes(q) || categoryName(name).toLowerCase().includes(q) ||
       names.some(([glyphs, label]) => glyphs.includes(ch) && label.includes(q)))))];
 }
 export const symbols = (value) => [

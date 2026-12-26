@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { Icon } from '../catalog/Common.jsx';
 import { WIDGET_SCREEN } from '../../scripts/menu-widgets.mjs';
 import WidgetView from './WidgetView.jsx';
+import { PINCH, onTap, pinchZoom } from './compact.js';
 import { autoAnchor, fitRect, fixedOf, minOf, overlap, rectOf, shiftOf, snapRect } from './geometry.js';
 
 // The constructor's screen (the approved mockup's board, 2026-10-31): the scene the page draws (MenuScreen,
@@ -22,7 +23,7 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
   const dragging = useRef(null);
   const fitScale = box.w && box.h ? Math.max(0.05, Math.min(box.w / dims.W, box.h / dims.H)) : 0;
   const scale = zoom || fitScale;
-  const latest = useRef({}); latest.current = { dims, scale, widgets, snap, lines, locked, onCommit, live, onSelect };
+  const latest = useRef({}); latest.current = { fitScale, dims, scale, widgets, snap, lines, locked, onCommit, live, onSelect };
 
   // The area's free room (without its padding) → the scale that fits the screen.
   useLayoutEffect(() => {
@@ -43,7 +44,8 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
     const node = area.current;
     const wheel = (event) => { if (!(event.ctrlKey || event.metaKey)) return; event.preventDefault(); onZoom(Math.min(3, Math.max(0.15, latest.current.scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1)))); };
     node.addEventListener('wheel', wheel, { passive: false });
-    return () => node.removeEventListener('wheel', wheel);
+    const still = pinchZoom(node, { scale: () => latest.current.scale, fit: () => latest.current.fitScale, canvas: () => canvas.current, onZoom });
+    return () => { node.removeEventListener('wheel', wheel); still(); };
   }, [onZoom]);
 
   const others = (id) => latest.current.widgets.filter((w) => w.id !== id && !w.hidden).map((w) => rectOf(w, latest.current.dims));
@@ -56,16 +58,19 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
     const px = event.clientX, py = event.clientY;
     let moved = false;
     const move = (ev) => {
+      if (ev.pointerId !== event.pointerId) return;
       if (!moved && Math.hypot(ev.clientX - px, ev.clientY - py) < 3) return;
       if (!moved) { moved = true; document.body.classList.add('kz-dragging'); setHover(null); }
       onMove((ev.clientX - px) / latest.current.scale, (ev.clientY - py) / latest.current.scale, ev);
     };
-    const up = () => {
-      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    // `kept` is false when a second finger came down (compact.js): the drag was no drag.
+    const over = (kept) => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener(PINCH, drop);
       document.body.classList.remove('kz-dragging');
-      onEnd(moved);
+      onEnd(moved && kept);
     };
-    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    const up = (ev) => { if (ev.pointerId === event.pointerId) over(true); }, drop = () => over(false);
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener(PINCH, drop);
   }
   const show = (next) => { dragging.current = next; setDrag(next); latest.current.live.set(next && { id: next.id, rect: next.rect, anchor: next.anchor }); };
   const finish = (moved) => {
@@ -78,7 +83,7 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
     follow(event, (dx, dy, ev) => {
       const { rect, guides } = snapped({ ...start, x: start.x + dx, y: start.y + dy }, 'move', ev, widget.id);
       const fit = fitRect(round(rect), widget.anchor, d);
-      show({ id: widget.id, how: 'move', rect: fit.rect, anchor: fit.anchor, guides, tag: `X ${fit.rect.x} · Y ${fit.rect.y}` });
+      show({ id: widget.id, how: 'move', rect: fit.rect, anchor: fit.anchor, guides, tag: `X ${fit.rect.x}, Y ${fit.rect.y}` });
     }, finish);
   }
   function startResize(event, widget, corner) {
@@ -120,6 +125,8 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
   // { kind: 'apply', label, drop(), click() }; `start()` when the drag begins.
   function paletteDrag(event, spec) {
     if (event.button !== 0) return;
+    // A finger scrolls the shelf; its tap puts the thing on the screen.
+    if (event.pointerType === 'touch') { onTap(event, () => spec.click?.()); return; }
     const source = event.currentTarget, from = source.getBoundingClientRect(), px = event.clientX, py = event.clientY, width = Math.min(from.width, 220);
     let card = null, over = false, last = null;
     const move = (ev) => {
@@ -187,7 +194,7 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
   const pressArea = (event) => {
     if (event.button !== 0 || !interactive) return;
     if (event.target.closest('.kz-item, .kz-slot, .kz-tools, .kz-handle')) return;
-    onSelect(null);
+    onTap(event, () => onSelect(null));
   };
   const pressItem = (event, widget) => {
     if (event.button !== 0 || !interactive) return;
@@ -210,7 +217,10 @@ const Board = forwardRef(function Board({ dims, zoom, onZoom, onScale, onLayout,
           {slots.map((zone) => <div key={zone.id} className={`kz-slot${selSlot?.id === zone.id ? ' is-on' : ''}`} data-slot={zone.id} style={{ left: zone.x, top: zone.y, width: zone.w, height: zone.h }}
             onPointerDown={(event) => {
               if (event.button !== 0 || !interactive) return;
-              event.stopPropagation(); onSelect({ kind: 'slot', id: zone.id });
+              event.stopPropagation();
+              // A finger over Valve's panels may be moving the closer screen: a tap opens the panel, an open one is dragged.
+              if (event.pointerType === 'touch' && selSlot?.id !== zone.id) { onTap(event, () => onSelect({ kind: 'slot', id: zone.id })); return; }
+              onSelect({ kind: 'slot', id: zone.id });
               // A panel Valve lets move (the chat, 2026-11-02): dragged by its shift (onSlotDrag(id, dx, dy, done)).
               if (!onSlotDrag?.(zone.id, 0, 0, false)) return;
               event.preventDefault();

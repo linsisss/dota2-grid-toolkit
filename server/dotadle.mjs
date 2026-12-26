@@ -184,13 +184,20 @@ export class Dotadle {
     if (!finished(play.guesses, play.solved)) return null;
     return { number: row.number, solved: play.solved, tries: play.guesses.length, rows: play.guesses.map((id) => shareRow(this.check(id, answer))) };
   }
+  // Yesterday's hero, no secret any more, and with which try the account had it (0: not guessed, null: not played).
+  yesterday(account = null) {
+    const number = this.today() - 1;
+    if (number < 1) return null;
+    const { id, name } = this.answer(number), play = account ? this.play(account, number) : { guesses: [] };
+    return { id, name, tries: play.guesses.length ? (play.solved ? play.guesses.length : 0) : null };
+  }
   // The account's game today: the pictures so far, the guesses with their hints, the answer when over.
   async state(account) {
     const number = this.today(), answer = this.answer(number), play = this.play(account, number);
     const done = finished(play.guesses, play.solved), all = await this.pictures(String(number), answer);
     return { number, tries: DOTADLE_TRIES, next: dotadleNext(this.now()), heroes: this.heroes(),
       pictures: done ? all : all.slice(0, play.guesses.length + 1), guesses: play.guesses.map((id) => this.check(id, answer)),
-      done, solved: play.solved, answer: done ? { id: answer.id, name: answer.name } : null, stats: this.stats(account), reminder: this.reminder(account), share: done ? this.shareFor(account, number) : null };
+      done, solved: play.solved, answer: done ? { id: answer.id, name: answer.name } : null, stats: this.stats(account), reminder: this.reminder(account), share: done ? this.shareFor(account, number) : null, yesterday: this.yesterday(account) };
   }
   // Without signing in (2026-10-19: of ~4,500 visitors in two weeks only 467 played behind the sign-in): the
   // page keeps today's guesses in the browser and sends them all; the answer is worked out from them here,
@@ -213,7 +220,7 @@ export class Dotadle {
     const all = await this.pictures(String(today), answer);
     return { guest: true, number: today, tries: DOTADLE_TRIES, next: dotadleNext(this.now()), heroes: this.heroes(),
       pictures: done ? all : all.slice(0, list.length + 1), guesses: list.map((id) => this.check(id, answer)), kept: list,
-      done, solved, answer: done ? { id: answer.id, name: answer.name } : null, stats: null, reminder: false, share: null };
+      done, solved, answer: done ? { id: answer.id, name: answer.name } : null, stats: null, reminder: false, share: null, yesterday: this.yesterday() };
   }
   // After signing in, today's game played as a guest goes to the account — only when the account has not
   // played today (another device's game is never overwritten), so the streak counts it.

@@ -95,7 +95,7 @@ export function useCustomize({ preset, studioItem, onRemove, replace, notice = n
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }, [open]);
   // «Тема меню» (2026-11-01) is one of «Детали меню»'s choices (its state lives with the menu's pack, MenuBackground.jsx).
-  const themeLine = bg.theme ? t('Тема меню GridStudio · {accent}', { accent: bg.theme }) : '';
+  const themeLine = bg.theme ? t('Тема меню GridStudio, {accent}', { accent: bg.theme }) : '';
   const states = { ...bg.states, ...ui.states, ...d2.states, font: font.state, portraits: pt.state, ...(bg.theme ? { menuparts: 'changed' } : {}) };
   const summary = { ...bg.summary, ...ui.summary, ...d2.summary, font: font.summary, portraits: pt.summary, ...(bg.theme ? { menuparts: [themeLine, d2.summary.menuparts].filter(Boolean).join(', ') } : {}) };
   const changed = MODS.filter((module) => states[module.id] === 'changed');
@@ -112,9 +112,9 @@ export function useCustomize({ preset, studioItem, onRemove, replace, notice = n
   const files = [
     bg.sizes.pak02 && { path: 'dota_russian/pak02_dir.vpk', icon: 'archive', what: t('меню, фоны, кнопки'), ...bg.sizes.pak02 },
     ui.sizes.pak03 && { path: 'dota_russian/pak03_dir.vpk', icon: 'archive', what: t('HUD, чат, тексты'), ...ui.sizes.pak03 },
-    pt.size && { path: 'dota_russian/pak05_dir.vpk', icon: 'archive', what: `${t('портреты героев: {list}', { list: pt.names.join(', ') })}${pt.hudNames.length ? ` · ${t('в HUD: {list}', { list: pt.hudNames.join(', ') })}` : ''}`, ...pt.size },
+    pt.size && { path: 'dota_russian/pak05_dir.vpk', icon: 'archive', what: `${t('портреты героев: {list}', { list: pt.names.join(', ') })}${pt.hudNames.length ? `, ${t('в HUD: {list}', { list: pt.hudNames.join(', ') })}` : ''}`, ...pt.size },
     d2.sizes.pak && { path: 'dota_russian/pak04_dir.vpk', icon: 'archive', what: t('моды d2pfx: {list}', { list: d2.plan.picks.map((mod) => `«${mod.label}» (${creditLine(mod.credits)})`).join(', ') }), ...d2.sizes.pak },
-    ui.sizes.cursors && { path: 'dota_russian/resource/cursor/', icon: 'cursor', what: `${t('курсор, файлов: {count}', { count: ui.sizes.cursors.count })}${ui.cursors.fromPack ? ` · ${t('пак «{name}» с d2pfx, автор: {author}', { name: ui.cursors.pack.name, author: ui.cursors.creditLine })}` : ''}`, ...ui.sizes.cursors },
+    ui.sizes.cursors && { path: 'dota_russian/resource/cursor/', icon: 'cursor', what: `${t('курсор, файлов: {count}', { count: ui.sizes.cursors.count })}${ui.cursors.fromPack ? `, ${t('пак «{name}» с d2pfx, автор: {author}', { name: ui.cursors.pack.name, author: ui.cursors.creditLine })}` : ''}`, ...ui.sizes.cursors },
     font.size && { path: 'dota/panorama/fonts/', icon: 'font', what: t('шрифт, файлов: {count}', { count: font.size.count }), bytes: font.size.bytes }
   ].filter(Boolean);
   const total = files.reduce((sum, file) => sum + file.bytes, 0), estimate = files.some((file) => file.estimate);

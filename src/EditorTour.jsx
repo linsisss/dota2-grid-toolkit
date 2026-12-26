@@ -1,51 +1,38 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon.jsx';
 import { t } from '../scripts/i18n.mjs';
-import { COMMUNITY } from '../scripts/community.mjs';
-import { CATALOG_PATH } from './catalog/api.js';
 
-// The editor's welcome, tour and last card, like Figma's: a spotlight glides over one part of the
-// editor at a time with a card beside it that says what it is for, and the last card offers a start.
-// The first visit gets a small card in the corner that blocks nothing ('hint', 2026-10-19: a window over
-// the editor at once, and of the people who opened the editor only one in six got a grid out); the tour
-// starts from it, and again from «Помощь» → «Обучение» (TOUR_EVENT). Once per browser (TOUR_KEY). A step inside a
-// hidden panel opens the panel for its turn and closes it after (REVEAL); a step whose part is not on
-// screen (a narrow window) is left out. Titles and texts are Russian keys shown through t(), checked
-// against the editor on 02.10.2026 — change them with the editor. While it is open the editor gets
-// no keys (← → step, Esc closes, Tab stays in the card).
-const TOUR_KEY = 'gridstudio.tour.v1';
+// The walk over the editor's own buttons: a spotlight glides from one part to the next with a card beside it that
+// says what it is for. It starts from the end of the first-visit lesson (src/intro/GridLesson.jsx) and from
+// «Работа с холстом» (TOUR_EVENT). A step inside a hidden panel opens the panel for its turn and closes it after
+// (REVEAL); a step whose part is not on screen (a narrow window) is left out. Titles and texts are Russian keys
+// shown through t(): change them with the editor. While it is open the editor gets no keys (← → step, Esc closes,
+// Tab stays in the card).
 export const TOUR_EVENT = 'gridstudio:tour';
 const STEPS = [
-  { target: '.mode-tabs', icon: 'grid', title: 'Три режима',
+  { target: '.mode-tabs', title: 'Три режима',
     text: '«Сетка» — группы героев и подписи. «Рисование» — кисть из символов, рамки и отражение. «ASCII-арты» — рисунок из картинки или текста и готовые арты. Нажми на режим — откроется его панель.' },
-  { target: '.project-templates', reveal: 'library', side: 'right', icon: 'template', title: 'Шаблоны',
+  { target: '.project-templates', reveal: 'library', side: 'right', title: 'Шаблоны',
     text: 'Готовая сетка в один клик. «По мете» соберёт сильных героев каждой позиции по статистике STRATZ — с пикрейтом и винрейтом под портретами. Ранги и число героев выбираешь сам.' },
-  { target: '.tool-dock', side: 'right', icon: 'cursor', title: 'Инструменты',
+  { target: '.tool-dock', side: 'right', title: 'Инструменты',
     text: '«Герои» спросит, какую группу добавить: обычную или по мете для одной позиции. Дальше — выделение, холст, лассо, кисть, текст, пипетка, фигура и ластик.',
     keys: ['V', 'Space', 'L', 'B', 'T', 'I', 'R', 'E'] },
-  { target: '#canvasViewport', icon: 'fit', title: 'Холст — это сетка в Dota',
-    text: 'По умолчанию 1193 × 593, как страница «Герои» в игре. Холст двигается куда угодно: колесом, пробелом + перетаскиванием или за пустое место вокруг; Ctrl + колесо меняет масштаб. Двойной клик по объекту — сразу к его названию или тексту.' },
-  { target: '.canvas-controls', side: 'top', icon: 'gauge', title: 'Категории и оптимизация',
+  { target: '.canvas-controls', side: 'top', title: 'Категории и оптимизация',
     text: 'Каждая группа, подпись и строка рисунка — категория Dota. Больше 2 000 — возможны лаги и вылет игры; «Оптимизация» сократит их и покажет до и после. Справа — сетка, привязка и масштаб.' },
-  { target: '#propertiesPanel', reveal: 'settings', side: 'left', icon: 'sliders', title: 'Свойства',
+  { target: '#propertiesPanel', reveal: 'settings', side: 'left', title: 'Свойства',
     text: 'Без выделения — настройки холста. У объекта — позиция, размер, поворот и выравнивание, у группы героев ещё «Упорядочить по мете». Панель прячется кнопкой «Настройки».',
     keys: ['F'] },
-  { target: '.layers-panel', reveal: 'settings', side: 'left', icon: 'layers', title: 'Слои и объекты',
+  { target: '.layers-panel', reveal: 'settings', side: 'left', title: 'Слои и объекты',
     text: 'Всё, что есть на холсте, по слоям. Клик выделяет объект; слой можно скрыть, заблокировать или удалить — скрытый слой не попадает в файл.',
     keys: ['Ctrl + G'] },
-  { target: '#previewButton', icon: 'eye', title: 'Превью как в игре',
+  { target: '#previewButton', title: 'Превью как в игре',
     text: 'Сетка на фоне Dota, как на странице «Герои». Фон превью меняется: как в игре, градиент или твой фон главного меню.',
     keys: ['P'] },
-  { target: '#gridFilePanel', icon: 'files', title: 'Сетки в файле',
-    text: 'В одном файле может быть несколько сеток, как в Dota. «+» — новая, «Добавить из файла» — сетки из другого JSON.' },
-  { target: '#saveState', icon: 'history', title: 'Автосохранение',
+  { target: '#gridFilePanel', title: 'Сетки в файле',
+    text: 'В одном файле может быть несколько сеток, как в Dota. «+» — новая. Клик по открытой: названия, удаление и «Добавить из файла» для сеток из другого JSON.' },
+  { target: '#saveState', title: 'Автосохранение',
     text: 'Правки сохраняются сами — в браузере, а после входа и в аккаунте. Нажми, чтобы открыть версии проекта: прошлую можно скачать или восстановить.' },
-  { target: '.editor-language', icon: 'languages', title: 'Русский или английский',
-    text: 'Язык сайта переключается сразу, без перезагрузки: сетка, масштаб и история правок остаются.' },
-  { target: '#helpButton', icon: 'help', title: 'Помощь',
-    text: 'Горячие клавиши, версии проекта и это обучение — если захочешь пройти его ещё раз.',
-    keys: ['?'] },
-  { target: '#exportButton', icon: 'export', title: 'Экспорт в Dota',
+  { target: '#exportButton', title: 'Скачать в Dota',
     text: 'Скачай hero_grid_config.json с инструкцией и видео — или скопируй команду для PowerShell: она сама положит сетку в папку твоего аккаунта Steam. Отсюда же — публикация в мастерскую.' }
 ];
 const isOn = (name) => document.body.classList.contains(name);
@@ -76,8 +63,6 @@ const PAD = 8, GAP = 16, EDGE = 12, LEAVE = 240;
 // { phase, target (the step's part), revealed (the panel the tour has open) }.
 let kept = null;
 
-function seen() { try { return localStorage.getItem(TOUR_KEY) === 'done'; } catch { return true; } }
-function remember() { try { localStorage.setItem(TOUR_KEY, 'done'); } catch { /* Shown again next time. */ } }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The part on screen, cut to the window; nothing when it is hidden or mostly outside.
 function visible(selector) {
@@ -113,8 +98,8 @@ function place(rect, { width, height }) {
   return { side: 'inside', x: x(middle.x - width / 2), y: y(hole.bottom - height - 28) };
 }
 
-export default function EditorTour({ editor }) {
-  // welcome → tour (an index in `list`) → done; null: nothing. `leaving` is the part fading out.
+export default function EditorTour() {
+  // 'tour' (an index in `list`) or nothing. `leaving` is the part fading out.
   const [phase, setPhase] = useState(null), [step, setStep] = useState(0);
   const [list, setList] = useState([]), [leaving, setLeaving] = useState(null);
   const [rect, setRect] = useState(null), [size, setSize] = useState({ width: 360, height: 230 }), [dir, setDir] = useState('next');
@@ -131,7 +116,7 @@ export default function EditorTour({ editor }) {
     setPhase(next);
     timer.current = setTimeout(() => setLeaving(null), still() ? 0 : LEAVE);
   }, []);
-  const close = useCallback(() => { remember(); swap(null, live.current.phase); }, [swap]);
+  const close = useCallback(() => swap(null, live.current.phase), [swap]);
   const begin = useCallback((at = 0) => {
     const steps = available();
     if (!steps.length) return close();
@@ -141,19 +126,19 @@ export default function EditorTour({ editor }) {
   const go = useCallback((delta) => {
     const { phase: now, step: at } = live.current;
     if (now !== 'tour') return;
-    if (at + delta >= list.length) { remember(); return swap('done', 'tour'); }
+    if (at + delta >= list.length) return close();
     if (at + delta < 0) return;
     setDir(delta > 0 ? 'next' : 'back'); setStep(at + delta);
-  }, [list.length, swap]);
+  }, [list.length, close]);
 
-  // The first visit: once the editor is idle (no dialog or menu open), after a moment. Through the
+  // Through the
   // language switch's rebuild it goes on at the same step, once the controls are in (the file's
   // grids, the panels), with the panel it had open.
   useEffect(() => {
     unmounting.current = false;
     const again = () => begin(0);
     window.addEventListener(TOUR_EVENT, again);
-    let wait = 0, frame = 0;
+    let frame = 0;
     const was = kept;
     kept = null;
     if (was) frame = requestAnimationFrame(() => {
@@ -162,14 +147,10 @@ export default function EditorTour({ editor }) {
       owned.current = was.revealed;
       setList(steps); setStep(Math.max(0, steps.findIndex((item) => item.target === was.target))); setPhase(was.phase);
     });
-    else if (!seen()) {
-      const later = () => { wait = setTimeout(() => (document.querySelector('dialog[open], .group-choice') ? later() : setPhase('hint')), 2500); };
-      later();
-    }
     return () => {
       // Before the other effects' cleanups: a panel the tour opened stays open for the next editor.
       unmounting.current = true;
-      clearTimeout(wait); clearTimeout(timer.current); cancelAnimationFrame(frame);
+      clearTimeout(timer.current); cancelAnimationFrame(frame);
       window.removeEventListener(TOUR_EVENT, again);
       kept = live.current.phase ? { ...live.current, revealed: revealed.current } : null;
     };
@@ -232,7 +213,7 @@ export default function EditorTour({ editor }) {
 
   // Keys: the tour's own, Tab kept inside the card, nothing reaches the editor's shortcuts.
   useEffect(() => {
-    if (!phase || phase === 'hint') return;
+    if (!phase) return;
     const keys = (event) => {
       event.stopPropagation();
       if (event.key === 'Escape') { event.preventDefault(); close(); }
@@ -258,33 +239,6 @@ export default function EditorTour({ editor }) {
     : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
   const item = current || list[step];
   return <div className="tour-root">
-    {shown('hint') && <aside className={`tour-hint-card${fading('hint')}`} aria-labelledby="tourHint">
-      <span className="tour-hint-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="m5 4 23 24M5 18v10h10M18 4h10v10"/></svg></span>
-      <div><h2 id="tourHint">{t('Впервые в редакторе?')}</h2>
-        <p>{t('Покажем, где что, — около минуты. Или возьми готовую сетку в Мастерской и поменяй её под себя.')}</p>
-        <div className="tour-hint-actions"><button type="button" className="button primary" onClick={() => begin(0)}>{t('Показать, где что')}</button>
-          <a className="button secondary" href={CATALOG_PATH}>{t('Готовые сетки')}</a></div></div>
-      <button type="button" className="tour-skip" onClick={close} aria-label={t('Закрыть')} title={t('Закрыть')}><Icon name="close" size={16}/></button>
-    </aside>}
-    {shown('welcome') && <div className={`tour-backdrop${fading('welcome')}`} role="dialog" aria-modal="true" aria-labelledby="tourWelcome">
-      <section className="tour-welcome" ref={phase === 'welcome' ? card : null}>
-        <span className="tour-mark tour-rise" style={{ '--i': 0 }} aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none"><path pathLength="1" d="m5 4 23 24M5 18v10h10M18 4h10v10"/></svg>
-        </span>
-        <h2 id="tourWelcome" className="tour-rise" style={{ '--i': 1 }}>{t('Добро пожаловать в редактор')}</h2>
-        <p className="tour-rise" style={{ '--i': 2 }}>{t('Здесь собираются сетки героев Dota 2: группы героев, подписи, рисунки из символов и картинок. Покажем, где что, — это около минуты.')}</p>
-        <ul className="tour-features">
-          {[['heroes', 'Группы героев'], ['sparkle', 'Мета STRATZ'], ['brush', 'Рисунки']].map(([icon, label], index) =>
-            <li key={icon} className="tour-rise" style={{ '--i': 3 + index }}><Icon name={icon} size={18}/>{t(label)}</li>)}
-        </ul>
-        <div className="tour-actions tour-rise" style={{ '--i': 6 }}>
-          <button type="button" className="button secondary" onClick={close}>{t('Разберусь сам')}</button>
-          <button type="button" className="button primary" ref={phase === 'welcome' ? primary : null} onClick={() => begin(0)}>{t('Показать, где что')}<Icon name="arrow" size={18}/></button>
-        </div>
-        <p className="tour-note tour-rise" style={{ '--i': 7 }}>{t('Листай стрелками ← →, Esc закрывает. Обучение всегда можно открыть снова в «Помощи» (?).')}</p>
-      </section>
-    </div>}
-
     {shown('tour') && item && <div className={`tour-layer${fading('tour')}`} role="dialog" aria-modal="true" aria-labelledby="tourTitle">
       <div className={`tour-spotlight${rect && flown ? '' : ' is-empty'}`} style={{ ...hole,
         '--pulse-x': 1 + 16 / Math.max(hole.width, 1), '--pulse-y': 1 + 16 / Math.max(hole.height, 1) }}/>
@@ -293,53 +247,18 @@ export default function EditorTour({ editor }) {
         <span className="tour-pointer" aria-hidden="true"/>
         <span className="tour-progress" aria-hidden="true"><i/></span>
         <div className="tour-body" key={step} data-dir={dir}>
-          <header className="tour-head">
-            <span className="tour-icon"><Icon name={item.icon} size={20}/></span>
-            <span className="tour-heading">
-              <span className="tour-eyebrow tour-item" style={{ '--i': 0 }}>{t('Шаг {step} из {count}', { step: step + 1, count: list.length })}</span>
-              <h3 id="tourTitle" className="tour-item" style={{ '--i': 1 }}>{t(item.title)}</h3>
-            </span>
-            <button type="button" className="tour-skip" onClick={close} aria-label={t('Закрыть обучение')} title={t('Пропустить')}><Icon name="close" size={16}/></button>
-          </header>
-          <p className="tour-item" style={{ '--i': 2 }}>{t(item.text)}</p>
-          {item.keys && <span className="tour-keys tour-item" style={{ '--i': 3 }}>{item.keys.map((key) => <kbd key={key}>{key === 'Space' ? t('Пробел') : key}</kbd>)}</span>}
+          <header className="tour-head"><h3 id="tourTitle">{t(item.title)}</h3>
+            <button type="button" className="tour-skip" onClick={close} aria-label={t('Закрыть обучение')} title={t('Закрыть обучение')}><Icon name="close" size={18}/></button></header>
+          <p>{t(item.text)}</p>
+          {item.keys && <span className="tour-keys">{item.keys.map((key) => <kbd key={key}>{key === 'Space' ? t('Пробел') : key}</kbd>)}</span>}
         </div>
         <footer className="tour-foot">
-          <span className="tour-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd></span>
+          <span className="tour-count">{t('{step} из {count}', { step: step + 1, count: list.length })}</span>
           {step > 0 && <button type="button" className="button secondary" onClick={() => go(-1)}>{t('Назад')}</button>}
           <button type="button" className="button primary" ref={phase === 'tour' ? primary : null} onClick={() => go(1)}>
-            {step === list.length - 1 ? <>{t('Готово')}<Icon name="check" size={16}/></> : <>{t('Далее')}<Icon name="arrow" size={16}/></>}
+            {step === list.length - 1 ? t('Готово') : t('Далее')}
           </button>
         </footer>
-      </section>
-    </div>}
-
-    {shown('done') && <div className={`tour-backdrop is-light${fading('done')}`} role="dialog" aria-modal="true" aria-labelledby="tourDone">
-      <section className="tour-welcome tour-finish" ref={phase === 'done' ? card : null}>
-        <span className="tour-burst" aria-hidden="true"><i/><i/>
-          <svg viewBox="0 0 24 24" fill="none"><path pathLength="1" d="M5 12.5 10 17.5 19 7.5"/></svg>
-        </span>
-        <h2 id="tourDone" className="tour-rise" style={{ '--i': 1 }}>{t('Теперь ты знаешь, где что')}</h2>
-        <p className="tour-rise" style={{ '--i': 2 }}>{t('С чего начнём?')}</p>
-        <div className="tour-starts">
-          {editor?.openMeta && <button type="button" className="tour-start is-meta tour-rise" style={{ '--i': 3 }} ref={phase === 'done' ? primary : null}
-            onClick={() => { close(); editor.openMeta(); }}>
-            <span className="tour-start-icon"><Icon name="sparkle" size={22}/></span>
-            <span><strong>{t('Сетка по мете')}<em>STRATZ</em></strong><small>{t('Сильные герои каждой позиции за неделю')}</small></span>
-            <Icon name="chevronRight" size={16}/>
-          </button>}
-          <button type="button" className="tour-start tour-rise" style={{ '--i': 4 }} ref={phase === 'done' && !editor?.openMeta ? primary : null} onClick={close}>
-            <span className="tour-start-icon"><Icon name="edit" size={22}/></span>
-            <span><strong>{t('Начать с нуля')}</strong><small>{t('Пустой холст — дальше сам')}</small></span>
-            <Icon name="chevronRight" size={16}/>
-          </button>
-          <a className="tour-start is-chat tour-rise" style={{ '--i': 5 }} href={COMMUNITY.chat} target="_blank" rel="noreferrer" onClick={close}>
-            <span className="tour-start-icon"><Icon name="telegramLogo" size={22}/></span>
-            <span><strong>{t('Чат пользователей')}</strong><small>{t('Вопросы, баги и идеи — отвечаем там же')}</small></span>
-            <Icon name="external" size={16}/>
-          </a>
-        </div>
-        <p className="tour-note tour-rise" style={{ '--i': 6 }}>{t('Обучение всегда можно открыть снова в «Помощи» (?).')}</p>
       </section>
     </div>}
   </div>;

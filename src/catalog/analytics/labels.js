@@ -16,13 +16,20 @@ export const ASCII_LABELS = { rows: 'Строки символов', points: 'К
 export const KIND_LABELS = { grid: 'Сетки', background: 'Фоны', art: 'Арты', guide: 'Гайды', profile: 'Профили', comment: 'Комментарии', bg: 'Фон', font: 'Шрифт', all: 'Оформление одним файлом' };
 export const WAY_LABELS = { file: 'Файлом', command: 'Командой', editor: 'В редактор', builder: 'В оформление' };
 export const SECTION_LABELS = { grids: 'Сетки', backgrounds: 'Фоны', arts: 'Арты', guides: 'Гайды' };
-export const PLACE_LABELS = { landing: 'Главная', grids: 'Мастерская: сетки', backgrounds: 'Мастерская: фоны', guides: 'Гайды' };
+export const PLACE_LABELS = { landing: 'Главная', grids: 'Мастерская: сетки', backgrounds: 'Мастерская: фоны', guides: 'Гайды', menu: 'Меню сайта' };
 export const DELIVERY_LABELS = { command: 'Командой PowerShell', file: 'Только файл' };
 export const RESULT_LABELS = { ok: 'Поставлено', fail: 'Ошибка', removed: 'Убрано' };
 export const STEP_LABELS = { download: 'скачивание', find: 'поиск Dota', copy: 'копирование', remove: 'удаление', grid: 'поиск Steam или копирование', '': '—' };
 export const FROM_LABELS = { header: 'Кнопка «Войти»', like: 'Лайк', follow: 'Подписка', report: 'Жалоба', comment: 'Комментарий', guide: 'Гайд', dotadle: 'Dotadle', minigames: 'Мини-игры',
-  publish: 'Публикация', customize: 'Оформление', admin: 'Админка', page: 'Страница', editor: 'Редактор', workshop: 'Мастерская' };
+  publish: 'Публикация', customize: 'Оформление', admin: 'Админка', page: 'Страница', editor: 'Редактор', workshop: 'Мастерская', menu: 'Меню сайта', widget: 'Виджет' };
 export const LANGUAGE_LABELS = { ru: 'Русский', en: 'English', uk: 'Українська', be: 'Беларуская', kk: 'Қазақша', de: 'Deutsch', pl: 'Polski', uz: 'Oʻzbek', '': 'Неизвестно' };
 const COUNTRY = typeof Intl === 'object' && Intl.DisplayNames ? new Intl.DisplayNames(['ru'], { type: 'region' }) : null;
 export const countryLabel = (code) => { if (!code) return 'Неизвестно'; try { return COUNTRY?.of(code) || code; } catch { return code; } };
 export const label = (map, key) => (key === '' || key === undefined || key === null ? (map[''] || 'Без значения') : map[key] || key);
+// «Фильтры и сортировка»: tags (CatalogApp.jsx TAG_IDS), orders, sections of the guides.
+export const FILTER_LABELS = { all: 'Все', any: 'Любой экран', popular: 'Популярные', week: 'За неделю', downloads: 'Скачивания', categories: 'Категории', new: 'Новые', mine: 'Свои публикации', grids: 'Вкладка «Сетки»', backgrounds: 'Вкладка «Фоны»',
+  anime: 'Аниме', cute: 'Милота', adult: '18+', frames: 'Рамки', 'hero-focus': 'С упором на героя', memes: 'Мемы', 'dead-inside': 'Dead inside', 'dota-2': 'Dota 2', games: 'Игры', nature: 'Природа', space: 'Космос', abstract: 'Абстракция',
+  general: 'Гайды: общие', profiles: 'Гайды: профили', miniprofiles: 'Гайды: минипрофили' };
+// A mod's or a preset's id as words: «blue-top-bar» → «Blue top bar», «cursor:TI5_20Cursor» → «Курсор: TI5 Cursor».
+export const idWords = (id) => { const [section, ...rest] = String(id).split(':'), named = rest.length && CUSTOMIZE_LABELS[section], text = (named ? rest.join(':') : String(id)).replace(/_20/g, ' ').replace(/[-_]+/g, ' ').trim();
+  return named ? `${named}: ${text}` : text.charAt(0).toUpperCase() + text.slice(1); };

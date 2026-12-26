@@ -8,6 +8,8 @@ import { t } from '../../scripts/i18n.mjs';
 import { signupSource, track } from '../site-stats.js';
 
 const Context = createContext(null);
+// One's own profile was changed in «Настройки»: an open profile page reads itself again (CreatorProfile.jsx).
+export const PROFILE_CHANGED = 'gridstudio:profile';
 const AUTH_RECHECK = 5 * 60_000;
 // Where a sign-in began (auth.login-start): requestLogin(text, from), else the reason's words (compared in
 // the page's language), else the header's «Войти».
@@ -19,7 +21,9 @@ const LOGIN_FROM = [['Войди, чтобы поставить лайк.', 'lik
 const loginFrom = (text) => { try { return (text && LOGIN_FROM.find(([words]) => text === words || text === t(words))?.[1]) || 'header'; } catch { return 'header'; } };
 // The like's kind (workshop.like) from its endpoint.
 const likeKind = (path) => (/^\/backgrounds\//.test(path) ? 'background' : /^\/guides\//.test(path) ? 'guide' : 'grid');
-export function AccountProvider({ children }) {
+// One account for the whole document: a page inside the site's frame (src/site/Site.jsx) uses the frame's.
+export function AccountProvider({ children }) { return useContext(Context) ? children : <OwnAccount>{children}</OwnAccount>; }
+function OwnAccount({ children }) {
   const [user, setUser] = useState(null), [admin, setAdmin] = useState(false), [moderator, setModerator] = useState(false), [loading, setLoading] = useState(true), [login, setLogin] = useState(false), [reason, setReason] = useState(''), [from, setFrom] = useState('header');
   const userRef = useRef(null), transferQueue = useRef(Promise.resolve()), checked = useRef(0), channel = useRef(null);
   const [fileSync, setFileSync] = useState({ busy: false, error: '', revision: 0 });
@@ -121,19 +125,15 @@ function LoginDialog({ reason, from, onClose, onSuccess }) {
     }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; clearTimeout(timer); controller.abort(); window.removeEventListener('focus', focus); };
   }, [attempt]);
-  return <Modal title={t('Вход на GridStudio')} icon="user" onClose={onClose}><div className="catalog-login-flow">
+  return <Modal title={t('Вход')} onClose={onClose}><div className="catalog-login-flow">
     {reason && <p className="login-reason">{reason}</p>}
-    <ol className="login-steps">
-      <li>{t('Нажми «Перейти в бота» — откроется наш бот в Telegram.')}</li>
-      <li>{t('Нажми в нём «Войти» — и ты на сайте.')}</li>
-    </ol>
-    <p className="catalog-muted">{t('Без пароля, почты и номера телефона: сайт получит только имя, ник и аватар. Файлы этого браузера сохранятся в аккаунте.')}</p>
+    <ol className="login-steps"><li>{t('Нажми «Перейти в бота»')}</li><li>{t('Нажми в нём «Войти» и вернись сюда')}</li></ol>
     {request ? <a className="catalog-button primary login-go" href={request.url} target="_blank" rel="noreferrer" onClick={() => { setWent(true); opened(request.id, 'link'); }}><Icon name="telegram"/>{t('Перейти в бота')}</a>
       : !error && <button type="button" className="catalog-button primary login-go" disabled><Icon name="loader"/>{t('Готовим вход…')}</button>}
     {request && went && <p className="login-wait" role="status">{finishing ? t('Входим…') : t('Ждём, пока нажмёшь «Войти» в боте…')}</p>}
-    {request && <LoginHelp url={request.url} id={request.id}/>}
     {error && <><Notice error>{error}</Notice><button className="catalog-button" onClick={() => setAttempt(x => x + 1)}>{t('Начать заново')}</button></>}
-    <button className="catalog-link" onClick={onClose}>{t('Продолжить без входа')}</button>
+    <p className="catalog-muted">{t('Пароль, почта и номер не нужны. Сайт увидит имя, ник и аватар.')}</p>
+    <div className="login-foot">{request && <LoginHelp url={request.url} id={request.id}/>}<button className="catalog-link login-skip" onClick={onClose}>{t('Без входа')}</button></div>
   </div></Modal>;
 }
 // The signed-in account's menu drops down under the button (asked for on 2026-10-02 instead of a window):
@@ -164,23 +164,23 @@ export function AccountButton() {
     try { await auth.logout(); close(true); } catch (e) { setError(e.message); } finally { setLeaving(false); }
   }
   return <div className="account-wrap" ref={box}>
-    <button ref={button} className="catalog-button account-button" disabled={auth.loading} aria-haspopup={auth.user ? 'menu' : undefined} aria-expanded={auth.user ? open : undefined}
+    <button ref={button} className="catalog-button account-button" aria-label={auth.user ? accountLabel(auth.user) : t('Войти')} disabled={auth.loading} aria-haspopup={auth.user ? 'menu' : undefined} aria-expanded={auth.user ? open : undefined}
       onClick={() => auth.user ? setOpen((value) => !value) : auth.requestLogin()}>
       {auth.user ? <AccountAvatar user={auth.user}/> : <Icon name="user"/>}<span className="account-label">{auth.user ? accountLabel(auth.user) : t('Войти')}</span>
       {auth.user && <Icon name="chevron" size={15} className="account-chevron"/>}</button>
     {open && auth.user && <div className="account-menu" role="menu" ref={menu} aria-label={t('Аккаунт')}>
-      <div className="account-menu-head"><AccountAvatar user={auth.user}/><span><b>{accountLabel(auth.user)}</b>{auth.user.username && <small>{t('Telegram: @{username}', { username: auth.user.username })}</small>}</span></div>
-      <a role="menuitem" href={profilePath(auth.user.profile)}><Icon name="user"/>{t('Мой профиль')}</a>
+      <a role="menuitem" className="account-menu-head" href={profilePath(auth.user.profile)} onClick={() => close()}><AccountAvatar user={auth.user}/><span><b>{accountLabel(auth.user)}</b><small>{t('Мой профиль')}</small></span></a>
       <a role="menuitem" href={`${profilePath(auth.user.profile)}&tab=liked`}><Icon name="heart"/>{t('Понравилось')}</a>
-      <button role="menuitem" onClick={() => { close(); setSettings(true); }}><Icon name="sliders"/>{t('Настройки профиля')}</button>
+      <a role="menuitem" href={`${profilePath(auth.user.profile)}&tab=follows`}><Icon name="bell"/>{t('Подписки')}</a>
+      <button role="menuitem" onClick={() => { close(); setSettings(true); }}><Icon name="settings"/>{t('Настройки')}</button>
       {(auth.admin || auth.moderator) && <a role="menuitem" href={`${CATALOG_PATH}?moderate`}><Icon name="shield"/>{auth.admin ? 'Админка' : 'Модерация'}</a>}
       <hr/>
-      <p className="account-menu-note">{auth.fileSync.busy ? <><Icon name="loader" size={14}/>{t('Сохраняем файлы…')}</> : t('Файлы автоматически сохраняются в аккаунте и доступны на других устройствах.')}</p>
+      {!auth.fileSync.error && <p className={`account-menu-note${auth.fileSync.busy ? ' is-busy' : ''}`} title={t('Файлы автоматически сохраняются в аккаунте и доступны на других устройствах.')}><Icon name={auth.fileSync.busy ? 'loader' : 'check'} size={15}/>{auth.fileSync.busy ? t('Сохраняем файлы…') : t('Файлы сохранены в аккаунте')}</p>}
       {auth.fileSync.error && <div className="account-menu-error" role="alert">{auth.fileSync.error}<button role="menuitem" className="catalog-link" onClick={() => auth.syncFiles()}>{t('Повторить сохранение')}</button></div>}
-      <button role="menuitem" className="account-menu-out" disabled={leaving} onClick={logout}><Icon name="back"/>{leaving ? t('Выходим…') : t('Выйти')}</button>
+      <button role="menuitem" className="account-menu-out" disabled={leaving} onClick={logout}><Icon name="signOut"/>{leaving ? t('Выходим…') : t('Выйти')}</button>
       {error && <div className="account-menu-error" role="alert">{error}</div>}
     </div>}
-    {settings && <ProfileSettings onClose={() => setSettings(false)} onSaved={() => auth.refresh().catch(() => {})}/>}
+    {settings && <ProfileSettings onClose={() => setSettings(false)} onSaved={() => { auth.refresh().catch(() => {}); dispatchEvent(new Event(PROFILE_CHANGED)); }}/>}
   </div>;
 }
 // `path`: the like endpoint — a grid's by default, `/backgrounds/:id/like` for a menu background,
@@ -198,17 +198,20 @@ export function LikeButton({ item, onChange, path = `/works/${item.id}/like`, ow
 }
 // Followers get a Telegram message from the bot when this author publishes a new grid. `path`: a grid's
 // by default, `/profiles/<key>/subscribe` on a creator's profile.
-export function SubscribeButton({ item, onChange, path = `/works/${item.id}/subscribe` }) {
+// `compact`: a short button without the line under it (a work's page).
+// `bell`: the bell alone (a list of authors).
+export function SubscribeButton({ item, onChange, path = `/works/${item.id}/subscribe`, compact = false, bell = false }) {
   const auth = useAccount(); const [busy, setBusy] = useState(false), [error, setError] = useState('');
   if (!item.followable) return null;
-  return <div className="catalog-subscribe">
-    <button className={`catalog-button${item.subscribed ? ' is-subscribed' : ''}`} aria-pressed={!!item.subscribed} disabled={busy} onClick={async () => {
+  const label = item.subscribed ? t('Подписка есть. Отписаться') : t('Подписаться');
+  return <div className={`catalog-subscribe${compact || bell ? ' is-compact' : ''}${bell ? ' is-bell' : ''}`}>
+    <button className={`catalog-button${item.subscribed ? ' is-subscribed' : ''}`} aria-pressed={!!item.subscribed} disabled={busy} {...(bell ? { 'aria-label': label } : {})} title={bell ? label : compact ? t('Новые сетки, фоны и гайды автора — сообщением от бота в Telegram.') : undefined} onClick={async () => {
       if (!auth.user) return auth.requestLogin(t('Войди, чтобы подписаться на автора. О новых работах напишет бот.'));
       setBusy(true); setError('');
       try { onChange(await catalogAPI(path, { method: 'PUT', body: { subscribed: !item.subscribed } })); track('profile.follow', { on: !item.subscribed }); }
       catch (e) { setError(e.message); if (e.status === 401) auth.requestLogin('', 'follow'); } finally { setBusy(false); }
-    }}><Icon name={item.subscribed ? 'check' : 'bell'}/>{item.subscribed ? t('Вы подписаны на автора') : t('Подписаться на автора')}</button>
-    <p className="catalog-muted">{item.subscribed ? t('Бот пришлёт ссылку, когда автор выложит новую сетку, фон или гайд.') : t('Новые сетки, фоны и гайды автора — сообщением от бота в Telegram.')}</p>
+    }}>{bell ? <Icon name="bell"/> : <>{!compact && <Icon name={item.subscribed ? 'check' : 'bell'}/>}{item.subscribed ? t('Подписка есть') : t('Подписаться')}</>}</button>
+    {!compact && !bell && <p className="catalog-muted">{item.subscribed ? t('Бот пришлёт ссылку, когда автор выложит новую сетку, фон или гайд.') : t('Новые сетки, фоны и гайды автора — сообщением от бота в Telegram.')}</p>}
     {error && <Notice error>{error}</Notice>}
   </div>;
 }

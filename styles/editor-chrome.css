@@ -87,7 +87,7 @@ input:not([type='range']):not([type='checkbox']):not([type='radio']),select,text
 .modal[data-view='export'] .modal-footer { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .modal[data-view='export'] .modal-footer .button { font-size:14px; line-height:1.4; min-height:44px; padding:10px 12px; white-space:normal; }
 .steam-folder { margin-top:12px; }
-.hero-chip[data-hero-order]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+:root[data-keys] .hero-chip[data-hero-order]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .steam-folder-form label { display:block; margin-bottom:7px; font-size:14px; font-weight:500; }
 .steam-folder-input { display:flex; gap:8px; align-items:stretch; }
 .steam-folder-input input { flex:1; min-width:0; width:auto; }

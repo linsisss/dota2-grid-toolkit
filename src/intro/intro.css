@@ -1,0 +1,61 @@
+/* The lesson at the first visit (src/intro/Intro.jsx): the steps scroll, the scene stays. */
+.intro { --in-line: #2c2c36; --in-muted: #a3a1b0; position: fixed; inset: 0; z-index: 12000; background: #17171c; color: #f3f2f7; font: 400 17px/1.55 var(--gs-font, Onest, 'Segoe UI', Arial, sans-serif); outline: 0; animation: intro-in .35s ease both; }
+@keyframes intro-in { from { opacity: 0; } }
+.intro.is-leaving { opacity: 0; scale: 1.015; transition: opacity .25s, scale .25s; pointer-events: none; }
+.intro button, .intro a { font: inherit; }
+.intro-top { position: absolute; inset: 0 0 auto; z-index: 3; display: grid; grid-template-columns: 1fr minmax(120px, 420px) 1fr; align-items: center; gap: 24px; height: 72px; padding: 0 40px; background: #17171c; }
+.intro-top b { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.intro-top nav { display: flex; gap: 6px; }
+.intro-top nav button { flex: 1; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.intro-top nav i { display: block; height: 4px; border-radius: 2px; background: #34343f; transition: background-color .3s; }
+.intro-top nav button:hover i { background: #56566a; } .intro-top nav button.is-past i { background: #8f80c2; } .intro-top nav button[aria-current] i { background: #c4b5ed; }
+.intro-skip { justify-self: end; min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--in-muted); font-weight: 500; cursor: pointer; }
+.intro-skip:hover { background: #2b2b34; color: #f3f2f7; }
+:root[data-keys] .intro :is(button, a):focus-visible { outline: 2px solid #c4b5ed; outline-offset: 2px; }
+.intro-scroll { position: absolute; inset: 72px 0 0; display: grid; grid-template-columns: minmax(320px, 460px) minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 88px); padding: 0 40px 0 clamp(40px, 6vw, 110px); overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.intro-scroll::-webkit-scrollbar { display: none; }
+.intro-scene { grid-area: 1 / 2; position: sticky; top: 0; display: grid; align-content: center; height: calc(100dvh - 72px); padding-bottom: 40px; box-sizing: border-box; }
+.intro-scene > .sc-stage { max-width: calc((100dvh - 190px) * var(--intro-ratio, 2)); margin: 0 auto; }
+.intro-steps { grid-area: 1 / 1; }
+.intro-steps section { display: grid; align-items: center; min-height: calc(100dvh - 72px); padding-bottom: 60px; box-sizing: border-box; scroll-snap-align: end; scroll-snap-stop: always; }
+.intro-steps section > div { opacity: .18; translate: 0 12px; transition: opacity .4s, translate .5s cubic-bezier(.2, .8, .2, 1); }
+.intro-steps section.is-on > div { opacity: 1; translate: 0; }
+.intro h2 { margin: 0; font-size: clamp(30px, 3vw, 44px); font-weight: 700; line-height: 1.14; letter-spacing: -.02em; text-wrap: balance; }
+.intro-steps p { margin: 18px 0 0; color: #c9c7d4; font-size: 18px; text-wrap: pretty; }
+.intro-keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.intro-keys kbd { min-width: 30px; padding: 5px 10px; border-radius: 6px; background: #2b2b34; box-shadow: 0 2px 0 #0b0b0e; color: #dcdae4; font-size: 14px; font-weight: 600; line-height: 1.4; font-family: inherit; text-align: center; }
+.intro-next { position: absolute; left: clamp(40px, 6vw, 110px); bottom: 36px; z-index: 2; display: inline-flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 20px 0 24px; border: 0; border-radius: 10px; background: #c4b5ed; color: #1c1728; font-size: 16px !important; font-weight: 600 !important; cursor: pointer; transition: background-color .16s; }
+.intro-next:hover { background: #d5caf5; }
+.intro-starts { display: grid; gap: 8px; margin-top: 26px; }
+.intro-start { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 10px 18px; border: 0; border-radius: 10px; background: #212128; color: #f3f2f7; text-align: left; text-decoration: none; cursor: pointer; transition: background-color .16s; }
+.intro-start:hover { background: #2b2b34; } .intro-start > svg { flex: none; color: var(--in-muted); } .intro-start > span { flex: 1; }
+.intro-start b, .intro-start small { display: block; } .intro-start b { font-size: 16px; font-weight: 600; } .intro-start small { color: var(--in-muted); font-size: 14.5px; line-height: 1.4; }
+.intro-start.is-primary { background: #4a4163; } .intro-start.is-primary:hover { background: #56497a; } .intro-start.is-primary > svg:first-child { color: #d5caf5; } .intro-start.is-primary small { color: #cfc6e6; }
+
+/* Narrow: the scene on top, the steps under it. */
+@media (max-width: 1000px) and (min-height: 521px) {
+  .intro { --intro-top-h: calc(min(56vw, 42dvh) + clamp(0px, 9dvh - 40px, 48px)); font-size: 16px; }
+  .intro-top { grid-template-columns: 1fr auto; gap: 0 16px; height: 76px; padding: 6px 12px 0 20px; }
+  .intro-top nav { grid-row: 2; grid-column: 1 / -1; padding-right: 8px; } .intro-top nav button { height: 16px; }
+  .intro-scroll { inset: 76px 0 0; grid-template-columns: minmax(0, 1fr); padding: 0 20px; }
+  .intro-scene { grid-area: 1 / 1; z-index: 1; align-self: start; height: var(--intro-top-h); padding: 6px 0 10px; align-content: end; background: #17171c; }
+  .intro-scene > .sc-stage { max-width: calc((42dvh - 16px) * var(--intro-ratio, 2)); }
+  .intro-steps { grid-area: 1 / 1; padding-top: var(--intro-top-h); }
+  .intro-steps section { align-items: start; min-height: calc(100dvh - 76px - var(--intro-top-h)); padding: 18px 0 96px; }
+  .intro h2 { font-size: 26px; } .intro-steps p { margin-top: 12px; font-size: 16px; } .intro-starts { margin-top: 18px; } .intro-start { min-height: 60px; }
+  .intro-next { left: 20px; right: 20px; bottom: 18px; justify-content: center; }
+}
+/* A phone on its side: two columns, everything smaller. */
+@media (max-width: 1000px) and (max-height: 520px) {
+  .intro { font-size: 15px; }
+  .intro-top { height: 52px; padding: 0 12px 0 20px; } .intro-top b { font-size: 15px; }
+  .intro-scroll { inset: 52px 0 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 24px; padding: 0 20px; }
+  .intro-scene { height: calc(100dvh - 52px); padding-bottom: 12px; } .intro-scene > .sc-stage { max-width: calc((100dvh - 72px) * var(--intro-ratio, 2)); }
+  .intro-steps section { min-height: calc(100dvh - 52px); padding-bottom: 70px; }
+  .intro h2 { font-size: 22px; } .intro-steps p { margin-top: 8px; font-size: 15px; line-height: 1.45; } .intro-keys { display: none; }
+  .intro-steps section:last-of-type { padding-bottom: 14px; }
+  .intro-starts { gap: 6px; margin-top: 10px; } .intro-start { min-height: 44px; padding: 4px 14px; gap: 12px; } .intro-start small { display: none; }
+  .intro-next { left: 20px; bottom: 16px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .intro, .intro-steps section > div, .intro.is-leaving { animation: none; transition: none; } }
+@media (pointer: coarse) { .intro-keys { display: none; } }

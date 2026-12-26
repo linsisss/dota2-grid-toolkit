@@ -36,7 +36,7 @@ export function BackgroundPicker({ aspect, where, onChoose, onClose }) {
     <label className="catalog-check"><input type="checkbox" checked={any} onChange={(event) => setAny(event.target.checked)}/>{t('Фоны для других экранов тоже (не {aspect})', { aspect })}</label>
     {error && <Notice error>{error}</Notice>}
     {!items ? !error && <p role="status">{t('Загружаем фоны…')}</p> : items.length ? <>
-      <section className="background-grid background-picker-grid" aria-label={t('Фоны мастерской')}>{items.map((item) => <BackgroundCard key={item.id} item={item}>
+      <section className="background-grid background-picker-grid" aria-label={t('Фоны мастерской')}>{items.map((item) => <BackgroundCard key={item.id} item={item} link={false}>
         <div className="background-card-actions"><button type="button" className="catalog-button primary" onClick={() => onChoose(item)}>{t('Выбрать')}</button></div></BackgroundCard>)}</section>
       {items.length < total && <button type="button" className="catalog-button background-more" onClick={more}>{t('Показать ещё')}</button>}
     </> : <p className="catalog-muted">{t('Таких фонов пока нет')}</p>}

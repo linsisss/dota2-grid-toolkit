@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../catalog/Common.jsx';
 import { lang, locale, t } from '../../scripts/i18n.mjs';
 import { WIDGET_ACTIONS, WIDGET_TYPES, newWidget } from '../../scripts/menu-widgets.mjs';
@@ -162,8 +162,16 @@ export default function WidgetView({ widget }) {
 }
 
 // A widget drawn small (the shelf's cards): its own size, scaled into the box it is given.
+// `box`: its size until it is measured (a shelf's cards are as wide as the panel lets them be).
 export function WidgetMini({ widget, box }) {
-  const scale = Math.min(box[0] / widget.w, box[1] / widget.h) * 0.86;
-  return <span className="kz-mini" aria-hidden="true"><span className="kz-mini-in kz-wfont" style={{ width: widget.w, height: widget.h, transform: `scale(${scale}) translate(-50%, -50%)` }}>
+  const node = useRef(null), [size, setSize] = useState(box);
+  useLayoutEffect(() => {
+    const measure = () => { const { clientWidth: w, clientHeight: h } = node.current || {}; if (w && h) setSize((old) => (old[0] === w && old[1] === h ? old : [w, h])); };
+    measure();
+    const sizes = new ResizeObserver(measure); sizes.observe(node.current);
+    return () => sizes.disconnect();
+  }, []);
+  const scale = Math.min(size[0] / widget.w, size[1] / widget.h) * 0.86;
+  return <span ref={node} className="kz-mini" aria-hidden="true"><span className="kz-mini-in kz-wfont" style={{ width: widget.w, height: widget.h, transform: `scale(${scale}) translate(-50%, -50%)` }}>
     <WidgetView widget={widget}/></span></span>;
 }

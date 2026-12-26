@@ -152,7 +152,7 @@ export class TelegramQueue {
     } else if (work?.state === 'blocked') outcome = 'hide';
     else if (this.store.get('SELECT resolved FROM reports WHERE id=?', job.report_id)?.resolved) outcome = 'keep';
     if (!outcome) return null;
-    const actions = { approve: ['approve'], reject: ['reject'], hide: job.kind === 'background-report' ? ['hide'] : ['block'], keep: ['resolve'] }[outcome];
+    const actions = { approve: ['approve'], reject: ['reject'], hide: job.kind === 'background-report' ? ['hide'] : ['block', 'hide'], keep: ['resolve'] }[outcome];
     const entry = this.store.get(`SELECT actor FROM audit WHERE work=? AND action IN (${actions.map(() => '?').join(',')}) AND actor IS NOT NULL ORDER BY id DESC LIMIT 1`, job.work, ...actions);
     return entry ? { outcome, actor: entry.actor } : null;
   }
@@ -228,7 +228,7 @@ export class TelegramQueue {
       }
       this.store.run("UPDATE telegram_reviews SET state='finished',outcome=?,actor=?,dirty=1 WHERE id=?", action, JSON.stringify(actor), id);
       // With the actor, so the admin panel's «Журнал» (server/admin-journal.mjs) shows who decided.
-      this.store.audit(job.work, `telegram:${action}:revision:${job.revision}:user:${actor.id}`, JSON.stringify({ id: String(actor.id), name: `${actor.name} · Telegram`.slice(0, 100) }));
+      this.store.audit(job.work, `telegram:${action}:revision:${job.revision}:user:${actor.id}`, JSON.stringify({ id: String(actor.id), name: `${actor.name} · Telegram`.slice(0, 100) }), action === 'reject' ? reason : '');
       return this.get(id);
     });
   }

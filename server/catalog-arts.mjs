@@ -29,6 +29,7 @@ export class CatalogArts {
     return store.tx(() => {
       if (store.paused()) fail(503, 'Приём временно приостановлен. Мастерская и редактор доступны.');
       for (const key of [identity.browser, identity.ip]) if (store.get('SELECT key FROM blocks WHERE key=? AND until_at>?', key, store.now())) fail(403, 'Отправка с этого источника временно ограничена.');
+      store.allowed(account);
       if (builtin.has(hash)) fail(409, 'Этот арт уже есть в «Готовых артах».');
       const same = store.get("SELECT status FROM arts WHERE hash=? AND status IN ('pending','approved')", hash);
       if (same) fail(409, same.status === 'approved' ? 'Этот арт уже есть в «Готовых артах».' : 'Такой арт уже ждёт проверки.');
@@ -67,7 +68,7 @@ export class CatalogArts {
         created: art.created, linked: !!art.account, related: store.get('SELECT count(*) n FROM arts WHERE browser=?', art.browser).n }));
     return { items, total, counts, paused: store.paused() };
   }
-  moderate(id, { action, reason = '', name, category, author, credit }, { transaction = true, actor = null } = {}) {
+  moderate(id, { action, reason = '', quiet = false, name, category, author, credit }, { transaction = true, actor = null } = {}) {
     const store = this.store;
     const apply = () => {
       const art = this.get(id);
@@ -78,7 +79,12 @@ export class CatalogArts {
         need('pending'); set('approved');
         // A player who signed in with Telegram hears from the bot once.
         if (art.account) store.run('INSERT OR IGNORE INTO art_notices(art,account,created) VALUES(?,?,?)', id, art.account, store.now());
-      } else if (action === 'reject') { need('pending'); if (!reason) fail(400, 'Укажи причину отказа.'); set('rejected', reason); store.rejectNotice('art', id, art.account); }
+      } else if (action === 'reject') { need('pending'); if (!reason) fail(400, 'Укажи причину отказа.'); set('rejected', reason); store.rejectNotice('art', id, art.account, quiet); }
+      else if (action === 'recheck') {
+        need('rejected');
+        if (store.get("SELECT id FROM arts WHERE hash=? AND status IN ('pending','approved') AND id<>?", art.hash, id)) fail(409, 'Такой же арт уже есть или ждёт проверки.');
+        set('pending'); store.checkAgain('art', id, 'art', id);
+      }
       else if (action === 'hide') { need('approved'); set('hidden', reason); }
       else if (action === 'restore') {
         need('hidden', 'rejected');
@@ -92,7 +98,7 @@ export class CatalogArts {
         store.audit(artKey(id), action, actor);
         return meta;
       } else fail(400, 'Неизвестное действие.');
-      store.audit(artKey(id), action, actor);
+      store.audit(artKey(id), action, actor, reason);
       return { id, status: this.get(id).status };
     };
     return transaction ? store.tx(apply) : apply();

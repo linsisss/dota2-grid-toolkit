@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import SeasonSwitch from './season/SeasonSwitch.jsx';
-import { AccountButton, AccountAvatar, accountLabel, useAccount } from './catalog/Account.jsx';
-import { Brand, Icon, Modal, Notice, SegmentSwitch, rich } from './catalog/Common.jsx';
-import WorkspacePreview from './WorkspacePreview.jsx';
-import { catalogAPI, CATALOG_PATH, CUSTOMIZE_PATH, FONT_PATH, GUIDES_PATH } from './catalog/api.js';
+import StudioStart from './StudioStart.jsx';
+import { normalizeCatalogGrid } from '../scripts/catalog-document.mjs';
+import SiteShell, { ShellGroup, ShellItem, ShellTop } from './shell/SiteShell.jsx';
+import { useAccount } from './catalog/Account.jsx';
+import { Icon, Modal, Notice, rich } from './catalog/Common.jsx';
+import WorkspacePreview, { LastGridPicture } from './WorkspacePreview.jsx';
+import { catalogAPI, CATALOG_PATH, CUSTOMIZE_PATH } from './catalog/api.js';
 import { createProjectStorage } from '../scripts/project-storage.mjs';
 import { readGridFiles } from '../scripts/grid-import.mjs';
 import C from '../scripts/core.mjs';
@@ -14,20 +16,51 @@ import { OLD_VIDEO, refreshBackground } from './studio-rebuild.js';
 import { dropRecipe, publicationStatus, pullRecipes, pushRecipe, remotePoster } from './studio-backgrounds.js';
 import { duplicateLookItem, lookFromBackground, lookPosterURL, removeLookItem, renameLookItem, syncLooks } from './studio-looks.js';
 import { LOOK_PARTS } from '../scripts/customize-look.mjs';
-import LanguageSwitch from './LanguageSwitch.jsx';
-import { CommunityCard, CommunityLink } from './Community.jsx';
-import { t, locale, translateMessage } from '../scripts/i18n.mjs';
+import { t, tn, locale, translateMessage } from '../scripts/i18n.mjs';
 import { BackgroundSteps } from './customize/BackgroundSteps.jsx';
 import { packOf, track } from './site-stats.js';
 
 // What the studio lists: everything, hero grids (files), menu backgrounds or «Оформление» (the whole of
 // /background, 2026-10-22). ?show=backgrounds / ?show=looks opens on them (the page links there after saving).
-const SHOWS = [['all', 'Все'], ['grids', 'Сетки'], ['backgrounds', 'Фоны'], ['looks', 'Оформление']];
+const SHOWS = [['all', 'Все файлы', 'files'], ['grids', 'Мои сетки', 'grid'], ['backgrounds', 'Мои фоны', 'image'], ['looks', 'Моё оформление', 'palette']];
 const initialShow = () => { const value = new URLSearchParams(location.search).get('show'); return SHOWS.some(([id]) => id === value) ? value : 'all'; };
 const seconds = (value) => t('{value} с', { value: (Math.round(value * 10) / 10).toLocaleString(locale) });
 // Rebuilt with no file to choose: every video in it (the menu's and the pages' own) is from the workshop.
 const fromWorkshop = (recipe) => [recipe.source, recipe.hero?.mode === 'own' && recipe.hero.source, recipe.grid?.mode === 'own' && recipe.grid.source, recipe.loading?.mode === 'own' && recipe.loading.source].filter(Boolean).every((source) => source.kind === 'workshop');
-const day = (time) => new Date(time).toLocaleDateString(locale);
+// «5 минут назад» for the last week, then the date.
+function ago(time) {
+  const minutes = Math.round((Date.now() - time) / 60000), hours = Math.round(minutes / 60), days = Math.round(hours / 24);
+  if (minutes < 1) return t('только что');
+  if (days > 7) return new Date(time).toLocaleDateString(locale);
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  return minutes < 60 ? relative.format(-minutes, 'minute') : hours < 24 ? relative.format(-hours, 'hour') : relative.format(-days, 'day');
+}
+const When = ({ time }) => <time dateTime={new Date(time).toISOString()} title={new Date(time).toLocaleString(locale)}>{ago(time)}</time>;
+
+// The rest of what can be done with a file: `items` [icon, words, action (a function), tone].
+function FileMenu({ name, items, disabled }) {
+  const [open, setOpen] = useState(false), box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    box.current.querySelector('[role=menuitem]')?.focus({ preventScroll: true });
+    const away = (event) => { if (!box.current?.contains(event.target)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const keys = (event) => {
+    if (!open) return;
+    if (event.key === 'Escape') { setOpen(false); box.current.querySelector('button').focus(); return; }
+    const all = [...box.current.querySelectorAll('[role=menuitem]')], at = all.indexOf(document.activeElement);
+    const next = { ArrowDown: at + 1, ArrowUp: at - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault(); all[(next + all.length) % all.length].focus();
+  };
+  return <div className="file-menu" ref={box} onKeyDown={keys}>
+    <button className="catalog-icon" aria-label={t('Действия с файлом {name}', { name })} title={t('Ещё')} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((value) => !value)}><Icon name="more"/></button>
+    {open && <div className="file-menu-list" role="menu">{items.filter(Boolean).map(([icon, label, act, tone]) =>
+      <button key={label} role="menuitem" className={tone ? `is-${tone}` : undefined} onClick={() => { setOpen(false); act(); }}><Icon name={icon}/>{label}</button>)}</div>}
+  </div>;
+}
 
 // A menu background in the studio (docs/customize.md «Фоны в студии»): its poster, the video
 // while the pointer is on it (when this browser has it), a download in one click. Without the
@@ -62,17 +95,18 @@ function BackgroundFile({ item, status, disabled, onDownload, onRename, onDelete
   const href = `${CUSTOMIZE_PATH}?item=${item.id}`, here = item.video instanceof Blob;
   return <article className="workspace-file workspace-background" onPointerEnter={play} onPointerLeave={stop}>
     <a className="workspace-background-picture" href={href} aria-label={t('Изменить фон {name}', { name: item.name })}>{poster ? <img src={poster} alt=""/> : <span className="workspace-file-empty"><Icon name="brush"/></span>}<video ref={video} muted loop playsInline onPlaying={(event) => event.currentTarget.classList.add('is-playing')}/></a>
-    <div className="workspace-background-caption"><Icon name="brush"/><span>{t('Фон меню')} · {item.recipe.aspect}{item.seconds ? ` · ${seconds(item.seconds)}` : ''}</span><Publication status={status}/>{!here && <span className="workspace-background-away">{item.cloud ? t('в аккаунте') : t('нужно собрать')}</span>}
-      {here && staleBuilt(item) && <span className="workspace-background-away" title={t('Видео собрано до исправления плавности: при скачивании фон соберётся заново')}>{t('пересоберётся')}</span>}</div>
-    <div className="workspace-file-info"><a href={href}><h2>{item.name}</h2></a><time dateTime={new Date(item.updated).toISOString()}>{day(item.updated)}</time>
-          {item.gone && <p className="workspace-file-gone" title={t('Копия из этого браузера не сохраняется в аккаунт. Создай из неё копию, если она нужна, или убери файл в архив.')}><Icon name="alert" size={14}/>{t('Удалён в аккаунте на другом устройстве')}</p>}</div>
-    <div className="workspace-file-actions">
-      {here ? <button className="catalog-icon" aria-label={t('Скачать {name}', { name: item.name })} title={t('Скачать для Dota')} disabled={disabled} onClick={onDownload}><Icon name="download"/></button>
-        : <a className="catalog-link" href={href}>{fromWorkshop(item.recipe) ? t('Собрать заново') : t('Выбрать файл и собрать')}</a>}
-      <button className="catalog-icon" aria-label={t('Открыть {name} как оформление', { name: item.name })} title={t('Открыть как оформление: фон и всё остальное на одной странице')} disabled={disabled} onClick={onLook}><Icon name="template"/></button>
-      <button className="catalog-icon" aria-label={t('Переименовать {name}', { name: item.name })} disabled={disabled} onClick={onRename}><Icon name="edit"/></button>
-      <button className="catalog-icon" aria-label={t('Удалить {name}', { name: item.name })} disabled={disabled} onClick={onDelete}><Icon name="trash"/></button>
-    </div>
+    <span className="file-kind">{t('Фон')}</span>
+    <div className="workspace-file-row"><div className="workspace-file-info"><a href={href}><h2>{item.name}</h2></a>
+      <p>{t('Фон меню')}, {item.recipe.aspect}{item.seconds ? `, ${seconds(item.seconds)}` : ''}, <When time={item.updated}/></p>
+      <Publication status={status}/>
+      {!here && <p>{item.cloud ? t('Настройки в аккаунте, видео нет в этом браузере') : t('Видео нет в этом браузере')}</p>}
+      {here && staleBuilt(item) && <p title={t('Видео собрано до исправления плавности: при скачивании фон соберётся заново')}>{t('При скачивании соберётся заново')}</p>}
+      {item.gone && <p className="workspace-file-gone" title={t('Копия из этого браузера не сохраняется в аккаунт. Создай из неё копию, если она нужна, или убери файл в архив.')}><Icon name="alert" size={14}/>{t('Удалён в аккаунте на другом устройстве')}</p>}</div>
+      <div className="workspace-file-actions">
+        {here ? <button className="catalog-icon" aria-label={t('Скачать {name}', { name: item.name })} title={t('Скачать для Dota')} disabled={disabled} onClick={onDownload}><Icon name="download"/></button>
+          : <a className="catalog-icon" href={href} aria-label={fromWorkshop(item.recipe) ? t('Собрать заново') : t('Выбрать файл и собрать')} title={fromWorkshop(item.recipe) ? t('Собрать заново') : t('Выбрать файл и собрать')}><Icon name="replay"/></a>}
+        <FileMenu name={item.name} disabled={disabled} items={[['palette', t('Открыть как оформление'), onLook], ['edit', t('Переименовать'), onRename], ['trash', t('Удалить'), onDelete, 'danger']]}/>
+      </div></div>
   </article>;
 }
 
@@ -85,22 +119,30 @@ function LookFile({ item, disabled, onRename, onCopy, onDelete }) {
     const url = URL.createObjectURL(item.poster); setPoster(url);
     return () => URL.revokeObjectURL(url);
   }, [item.id, item.updated, item.cloud]);
-  const href = `${CUSTOMIZE_PATH}?look=${item.id}`, parts = item.parts || [], shown = parts.slice(0, 4);
+  const href = `${CUSTOMIZE_PATH}?look=${item.id}`, parts = item.parts || [];
   return <article className="workspace-file workspace-background workspace-look">
     <a className="workspace-background-picture" href={href} aria-label={t('Открыть оформление {name}', { name: item.name })}>{poster ? <img src={poster} alt=""/> : <span className="workspace-file-empty"><Icon name="template"/></span>}</a>
-    <div className="workspace-background-caption"><Icon name="template"/><span>{t('Оформление')} · {parts.length ? t('изменений: {count}', { count: parts.length }) : t('как в Dota')}</span>{item.cloud && <span className="workspace-background-away">{t('в аккаунте')}</span>}</div>
-    <ul className="workspace-look-parts" aria-label={t('Что меняет')}>{shown.map((id) => <li key={id}>{t(PART_NAMES[id] || id)}</li>)}{parts.length > shown.length && <li className="is-more">{t('ещё {count}', { count: parts.length - shown.length })}</li>}</ul>
-    <div className="workspace-file-info"><a href={href}><h2>{item.name}</h2></a><time dateTime={new Date(item.updated).toISOString()}>{day(item.updated)}</time></div>
-    <div className="workspace-file-actions">
-      <a className="catalog-link" href={href}>{t('Открыть')}</a>
-      <button className="catalog-icon" aria-label={t('Переименовать {name}', { name: item.name })} disabled={disabled} onClick={onRename}><Icon name="edit"/></button>
-      <button className="catalog-icon" aria-label={t('Создать копию {name}', { name: item.name })} disabled={disabled} onClick={onCopy}><Icon name="copy"/></button>
-      <button className="catalog-icon" aria-label={t('Удалить {name}', { name: item.name })} disabled={disabled} onClick={onDelete}><Icon name="trash"/></button>
-    </div>
+    <span className="file-kind">{t('Оформление')}</span>
+    <div className="workspace-file-row"><div className="workspace-file-info"><a href={href}><h2>{item.name}</h2></a>
+      <p title={parts.map((id) => t(PART_NAMES[id] || id)).join(', ')}>{parts.length ? t('Изменений: {count}', { count: parts.length }) : t('Как в Dota')}, <When time={item.updated}/></p></div>
+      <div className="workspace-file-actions">
+        <a className="catalog-icon" href={href} aria-label={t('Открыть оформление {name}', { name: item.name })} title={t('Открыть')}><Icon name="edit"/></a>
+        <FileMenu name={item.name} disabled={disabled} items={[['text', t('Переименовать'), onRename], ['copy', t('Создать копию'), onCopy], ['trash', t('Удалить'), onDelete, 'danger']]}/>
+      </div></div>
   </article>;
 }
 
-// «Создать»: a grid file here, or a menu background in the builder (/customize).
+// What can be made: the row of tiles, and on phones the menu of the round button.
+const CREATE = (onGrid) => [
+  ['grid', t('Сетка героев'), t('Пустая, начни с нуля'), { onClick: onGrid }],
+  ['shuffle', t('Готовая сетка'), t('Возьми из Мастерской'), { href: CATALOG_PATH }],
+  ['image', t('Фон меню'), t('Картинка, GIF или видео'), { href: CUSTOMIZE_PATH }],
+  ['palette', t('Оформление Dota'), t('Кнопки, HUD, курсор'), { href: CUSTOMIZE_PATH }]
+];
+function CreateItem({ item: [icon, name, note, { href, onClick }], disabled = false, ...rest }) {
+  const inner = <><i><Icon name={icon}/></i><span><b>{name}</b><small>{note}</small></span></>;
+  return href ? <a {...rest} href={href}>{inner}</a> : <button type="button" {...rest} disabled={disabled} onClick={onClick}>{inner}</button>;
+}
 function CreateMenu({ disabled, onGrid }) {
   const [open, setOpen] = useState(false), box = useRef(null);
   useEffect(() => {
@@ -111,18 +153,18 @@ function CreateMenu({ disabled, onGrid }) {
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape); };
   }, [open]);
   return <div className="workspace-create" ref={box}>
-    <button className="catalog-button primary" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name="plus"/>{t('Создать')}</button>
-    {open && <div className="workspace-create-menu" role="menu">
-      <button role="menuitem" onClick={() => { setOpen(false); onGrid(); }}><Icon name="grid"/><span><b>{t('Сетка героев')}</b><small>{t('Новый файл в редакторе')}</small></span></button>
-      <a role="menuitem" href={CUSTOMIZE_PATH}><Icon name="brush"/><span><b>{t('Фон главного меню')}</b><small>{t('Картинка, GIF или видео — готовый файл для Dota')}</small></span></a>
-      <a role="menuitem" href={CUSTOMIZE_PATH}><Icon name="template"/><span><b>{t('Оформление Dota')}</b><small>{t('Фоны, кнопки, HUD, курсор, шрифт — и «Сохранить в Студию»')}</small></span></a>
-    </div>}
+    <button className="workspace-create-button" disabled={disabled} aria-label={t('Создать')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name="plus"/></button>
+    {open && <div className="workspace-create-menu" role="menu">{CREATE(() => { setOpen(false); onGrid(); }).map((item) => <CreateItem key={item[1]} item={item} role="menuitem"/>)}</div>}
   </div>;
 }
 
+// The Studio while its files are being read: the menu and the empty places.
+export const StudioHold = () => <SiteShell here="studio" className="workspace-page"><ShellTop><h1 className="workspace-hold-title">{t('Студия')}</h1></ShellTop>
+  <div className="workspace-files is-loading" role="status" aria-label={t('Открываем файлы…')}>{[0, 1, 2].map((i) => <div className="file-skeleton" key={i} aria-hidden="true"><i className="skeleton"/><i className="skeleton"/><i className="skeleton"/></div>)}</div></SiteShell>;
+
 export default function Workspaces({ registry, onOpen }) {
   const auth = useAccount();
-  const [items, setItems] = useState([]), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState('');
+  const [items, setItems] = useState([]), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [settled, setSettled] = useState(false), [error, setError] = useState('');
   // How to install a background just downloaded: its command («Командой PowerShell») or, for the file, its folder.
   const [handed, setHanded] = useState(null), [sending, setSending] = useState(null);
   // A background built again before its download (src/studio-rebuild.js): { stage, share }; `oldVideo` — it went out as it was.
@@ -193,8 +235,9 @@ export default function Workspaces({ registry, onOpen }) {
     }
     await loadBackgrounds();
     await loadLooks();
+    setSettled(true);
   }
-  useEffect(() => { if (!auth.loading) refresh().catch(e => { setError(translateMessage(e.message)); setLoading(false); }); }, [auth.user?.id, auth.loading, auth.fileSync.revision, archive]);
+  useEffect(() => { if (!auth.loading) refresh().catch(e => { setError(translateMessage(e.message)); setLoading(false); setSettled(true); }); }, [auth.user?.id, auth.loading, auth.fileSync.revision, archive]);
   async function run(action) { setBusy(true); setError(''); try { await action(); if (auth.user) await auth.syncFiles(); await refresh(); } catch (e) { setError(translateMessage(e.message)); } finally { setBusy(false); } }
   async function read(meta) {
     const storage = await createProjectStorage(C.importProject, APP_VERSION, meta.id);
@@ -255,6 +298,9 @@ export default function Workspaces({ registry, onOpen }) {
   const visible = items.filter(item => (!item.account || item.account === auth.user?.id) && !!item.archived === archive && matches(item.name));
   const incoming = new URLSearchParams(location.search).has('catalog');
   const newGrid = () => run(async () => { const item = await registry.create(t('Без названия'), C.demoDocument('blank'), auth.user?.id || null); track('editor.file', { action: 'create' }); onOpen(item); });
+  // A grid of the workshop as a file of one's own.
+  const copyWork = (work) => run(async () => { const { grid, title } = await catalogAPI(`/works/${work.id}`); const item = await registry.create(title.slice(0, 100), C.importDota(normalizeCatalogGrid(grid).grid), auth.user?.id || null);
+    track('editor.file', { action: 'create' }); track('editor.import', { kind: 'workshop' }); onOpen(item); });
   const openFile = (item) => { track('editor.file', { action: 'open' }); onOpen(item); };
   // The archive holds grid files only; the studio mixes both, newest first.
   const entries = [...(archive || !['backgrounds', 'looks'].includes(show) ? visible : []).map(item => ({ kind: 'grid', item })),
@@ -284,50 +330,90 @@ export default function Workspaces({ registry, onOpen }) {
     // The install window after every download: the command, or the steps by hand for the file.
     setHanded(given || { target: folderOf(item.recipe.folder) });
   }
-  const lead = archive ? t('Файлы, убранные из студии. Их можно вернуть.')
-    : show === 'grids' ? t('Сетки героев. В одном файле их может быть несколько.')
+  const toArchive = (item) => run(async () => {
+    let revision = item.cloudRevision;
+    if (item.account && !item.gone) { if (item.dirty) throw new Error(t('Сначала открой файл для синхронизации или создай его копию.')); const base = item.remoteRevision || item.cloudRevision; const result = await catalogAPI(`/spaces/${cloudWorkspaceId(item)}`, { method: 'PATCH', body: { revision: base, archived: !archive } }); if (item.cloudRevision === base) revision = result.revision; }
+    await registry.update(item.id, { archived: !archive, cloudRevision: revision });
+  });
+  const gridsOf = (item) => item.gridNames?.length || item.grids || 1;
+  // The download window of the editor (its steps, the command for Windows): the file opens on it.
+  const exportGrid = (item, index) => openFile({ ...item, openConfigIndex: index, openExport: true });
+  const importFiles = (event) => {
+    const files = Array.from(event.target.files || []); event.target.value = ''; if (!files.length) return;
+    run(async () => { const imported = await readGridFiles(files); for (const file of imported) await registry.create(file.name.replace(/\.json$/i, '').slice(0, 100), file.doc, auth.user?.id || null);
+      for (const kind of new Set(imported.map(file => (file.project ? 'project' : 'json')))) track('editor.import', { kind }); });
+  };
+  // Where the files are: the account keeps them, or this browser alone does.
+  const kept = auth.user ? auth.fileSync.error ? null : auth.fileSync.busy ? <span className="files-saved is-busy" role="status"><Icon name="loader"/>{t('Сохраняем в аккаунт…')}</span> : <span className="files-saved" role="status"><Icon name="check"/>{t('Сохранено в аккаунте')}</span>
+    : <span className="files-saved is-local">{t('Файлы только в этом браузере')}<button className="catalog-link" onClick={() => auth.requestLogin()}>{t('Привязать к аккаунту')}</button></span>;
+  const own = items.filter((item) => !item.account || item.account === auth.user?.id), active = own.filter((item) => !item.archived);
+  const totals = { grids: active.length, backgrounds: backgrounds.length, looks: looks.length, all: active.length + backgrounds.length + looks.length };
+  // Nothing made yet, here or in the account: what can be made in place of an empty list.
+  const none = !archive && !query && show === 'all' && !totals.all && !own.length, starting = none && settled;
+  // «Открыть в редакторе» of the workshop with no file to add the grid to: it becomes the first one, nothing is asked.
+  const taken = useRef(false);
+  useEffect(() => {
+    const url = new URL(location.href), id = url.searchParams.get('catalog');
+    if (!starting || !id || url.searchParams.has('manage') || taken.current) return;
+    taken.current = true; url.searchParams.delete('catalog'); history.replaceState(history.state, '', url); copyWork({ id });
+  }, [starting]);
+  // The grid file worked on last, on top of the list it belongs to.
+  const last = !archive && !query && ['all', 'grids'].includes(show) && !loading ? [...active].sort((a, b) => b.updated - a.updated)[0] : null;
+  const pick = (value) => { setArchive(false); choose(value); };
+  const title = archive ? t('Архив') : t(SHOWS.find(([id]) => id === show)[1]);
+  const note = archive ? t('Файлы, убранные из студии. Их можно вернуть.')
     : show === 'backgrounds' ? (auth.user ? t('Готовое видео хранится в этом браузере, настройки — в аккаунте: на другом устройстве фон собирается заново.') : t('Фоны хранятся в этом браузере. Войди, чтобы настройки фонов были и на других устройствах.'))
-    : show === 'looks' ? (auth.user ? t('Всё оформление Dota целиком. Настройки и картинки курсора — в аккаунте; свои видео и шрифты остаются в этом браузере.') : t('Всё оформление Dota целиком. Хранится в этом браузере — войди, чтобы оно было и на других устройствах.'))
-    : t('Сетки героев, фоны главного меню и оформление Dota.');
+    : show === 'looks' ? (auth.user ? t('Всё оформление Dota целиком. Настройки и картинки курсора — в аккаунте; свои видео и шрифты остаются в этом браузере.') : t('Всё оформление Dota целиком. Хранится в этом браузере — войди, чтобы оно было и на других устройствах.')) : '';
   const gridCard = (item) => { const locked = working || uploading(item); return <article className="workspace-file" key={item.id}>
-        <WorkspacePreview item={item} disabled={archive || locked} onOpen={index => openFile({ ...item, openConfigIndex: index })}/>
-        <div className="workspace-file-info"><button disabled={archive || locked} onClick={() => openFile(item)}><h2>{item.name}</h2></button><time dateTime={new Date(item.updated).toISOString()}>{day(item.updated)}</time></div>
-        <div className="workspace-file-actions">{!archive && <><button className="catalog-icon" aria-label={t('Переименовать {name}', { name: item.name })} disabled={locked} onClick={() => { setRename(item); setName(item.name); }}><Icon name="edit"/></button><button className="catalog-icon" aria-label={t('Создать копию {name}', { name: item.name })} disabled={locked} onClick={() => run(() => copy(item))}><Icon name="copy"/></button></>}
-        <button className="catalog-icon" aria-label={t(archive ? 'Восстановить {name}' : 'В архив {name}', { name: item.name })} disabled={locked} onClick={() => run(async () => {
-          let revision = item.cloudRevision;
-          if (item.account && !item.gone) { if (item.dirty) throw new Error(t('Сначала открой файл для синхронизации или создай его копию.')); const base = item.remoteRevision || item.cloudRevision; const result = await catalogAPI(`/spaces/${cloudWorkspaceId(item)}`, { method: 'PATCH', body: { revision: base, archived: !archive } }); if (item.cloudRevision === base) revision = result.revision; }
-          await registry.update(item.id, { archived: !archive, cloudRevision: revision });
-        })}><Icon name={archive ? 'back' : 'archive'}/></button></div>
-      </article>; };
+    <WorkspacePreview item={item} disabled={archive || locked} onOpen={index => openFile({ ...item, openConfigIndex: index })}/>
+    <div className="workspace-file-row"><div className="workspace-file-info"><button disabled={archive || locked} onClick={() => openFile(item)}><h2>{item.name}</h2></button>
+      <p>{gridsOf(item) > 1 && `${t('{count} в файле', { count: tn(gridsOf(item), ['сетка', 'сетки', 'сеток'], ['grid', 'grids']) })}, `}<When time={item.updated}/></p>
+      {item.gone && <p className="workspace-file-gone" title={t('Копия из этого браузера не сохраняется в аккаунт. Создай из неё копию, если она нужна, или убери файл в архив.')}><Icon name="alert" size={14}/>{t('Удалён в аккаунте на другом устройстве')}</p>}</div>
+      <div className="workspace-file-actions">{archive
+        ? <button className="catalog-icon" aria-label={t('Восстановить {name}', { name: item.name })} title={t('Вернуть из архива')} disabled={locked} onClick={() => toArchive(item)}><Icon name="replay"/></button>
+        : <><button className="catalog-icon" aria-label={t('Скачать {name}', { name: item.name })} title={t('Скачать для Dota')} disabled={locked} onClick={() => exportGrid(item)}><Icon name="download"/></button>
+          <FileMenu name={item.name} disabled={locked} items={[['edit', t('Переименовать'), () => { setRename(item); setName(item.name); }], ['copy', t('Создать копию'), () => run(() => copy(item))], ['archive', t('В архив'), () => toArchive(item)]]}/></>}</div></div>
+  </article>; };
   const empty = (query ? ['Ничего не найдено', 'Попробуй другое название.'] : archive ? ['В архиве пока пусто', 'Здесь можно восстановить файлы, убранные из рабочего списка.']
     : show === 'backgrounds' ? ['Здесь будут твои фоны', 'Собери фон главного меню — после сборки он сохранится здесь, и скачать его снова можно будет в один клик.']
     : show === 'looks' ? ['Здесь будет твоё оформление', 'Настрой фоны, кнопки, HUD, курсор и шрифт на странице «Оформление Dota» и нажми «Сохранить в Студию».']
     : show === 'grids' ? ['Создай первую сетку', 'Начни с пустой сетки или импортируй свой JSON. Вход не обязателен.']
     : ['Создай первый файл', 'Начни с пустой сетки, импортируй свой JSON или собери фон главного меню. Вход не обязателен.']).map((text) => t(text));
-  return <div className="catalog-page workspace-page"><header className="workspace-topbar"><Brand/><div><CommunityLink/><SeasonSwitch/><AccountButton/></div></header>
-    <div className="workspace-shell"><aside className="workspace-sidebar"><nav aria-label={t('Студия')}><button aria-current={!archive ? 'page' : undefined} onClick={() => setArchive(false)}><Icon name="grid"/>{t('Студия')}</button><button aria-current={archive ? 'page' : undefined} onClick={() => setArchive(true)}><Icon name="archive"/>{t('Архив')}</button><a href={CUSTOMIZE_PATH}><Icon name="brush"/>{t('Фон меню')}</a><a href={FONT_PATH}><Icon name="font"/>{t('Шрифты')}</a><a href={CATALOG_PATH}><Icon name="workshop"/>{t('Мастерская')}</a><a href={GUIDES_PATH}><Icon name="guides"/>{t('Гайды')}</a></nav>
-      <div className="workspace-sidebar-foot"><CommunityCard/><div className="workspace-storage-note"><strong className="account-profile">{auth.user && <AccountAvatar user={auth.user}/>}<span>{auth.user ? accountLabel(auth.user) : t('Без аккаунта')}</span></strong><p>{auth.user ? auth.fileSync.busy ? t('Сохраняем файлы в аккаунте…') : t('Файлы сохраняются в аккаунте автоматически. Локальные копии остаются в браузере.') : t('Файлы хранятся в этом браузере. Очистка данных или освобождение места браузером может удалить прогресс.')}</p>{!auth.user && <button className="catalog-link" onClick={() => auth.requestLogin()}>{t('Привязать к аккаунту')}</button>}
-        <div style={{ marginTop: 12 }}><LanguageSwitch className="workspace-language"/></div></div></div>
-    </aside><main className="workspace-main"><header className="files-heading"><div><div className="files-title"><span className="win-icon page-icon" aria-hidden="true"><Icon name={archive ? 'archive' : 'studio'}/></span><h1>{archive ? t('Архив') : t('Студия')}</h1>{!archive && <SegmentSwitch label={t('Что показать')} value={show} options={SHOWS.map(([id, label]) => [id, t(label)])} onChange={choose}/>}<span className="workspace-file-count" aria-live="polite">{t(show === 'backgrounds' && !archive ? 'Фонов: {count}' : show === 'looks' && !archive ? 'Оформлений: {count}' : 'Файлов: {count}', { count: entries.length })}</span></div><p>{lead}</p></div><div className="workspace-actions"><div className="workspace-import-actions"><label className="catalog-search workspace-search"><Icon name="search"/><input placeholder={t('Поиск файлов')} aria-label={t('Поиск файлов')} value={query} onChange={e => setQuery(e.target.value)}/></label><label className="catalog-button workspace-import"><Icon name="download"/>{t('Импорт файла')}<input type="file" accept=".json,application/json" multiple className="catalog-file" disabled={working} onChange={event => {
-      const files = Array.from(event.target.files || []); event.target.value = ''; if (!files.length) return;
-      run(async () => { const imported = await readGridFiles(files); for (const file of imported) await registry.create(file.name.replace(/\.json$/i, '').slice(0, 100), file.doc, auth.user?.id || null);
-        for (const kind of new Set(imported.map(file => (file.project ? 'project' : 'json')))) track('editor.import', { kind }); });
-    }}/></label></div><CreateMenu disabled={working} onGrid={newGrid}/></div></header>
-      {incoming && <Notice>{t('Выбери файл, в который добавить сетку из мастерской, или создай новый.')}</Notice>}
+  return <SiteShell here="studio" className="workspace-page">
+    <ShellTop>
+      <h1 className="workspace-phone-title">{t('Студия')}</h1>
+      <label className="catalog-search workspace-search"><Icon name="search"/><input type="search" placeholder={t('Название файла')} aria-label={t('Поиск файлов')} value={query} onChange={e => setQuery(e.target.value)}/></label>
+      <label className="catalog-button workspace-import"><Icon name="upload"/><span>{t('Импорт файла')}</span><input type="file" accept=".json,application/json" multiple className="catalog-file" disabled={working} onChange={importFiles}/></label>
+      <CreateMenu disabled={working} onGrid={newGrid}/>
+    </ShellTop>
+    <ShellGroup title={t('Файлы')}>
+      {SHOWS.map(([id, label, icon]) => <ShellItem key={id} icon={icon} label={t(label)} count={totals[id]} active={!archive && show === id} onClick={() => pick(id)}/>)}
+      <ShellItem icon="archive" label={t('Архив')} active={archive} onClick={() => setArchive(true)}/>
+    </ShellGroup>
+      <div className="catalog-tabs workspace-chips" role="group" aria-label={t('Что показать')}>{SHOWS.map(([id, label]) => <button key={id} aria-pressed={!archive && show === id} onClick={() => pick(id)}>{t(label)}{totals[id] > 0 && <small>{totals[id]}</small>}</button>)}<button aria-pressed={archive} onClick={() => setArchive(true)}>{t('Архив')}</button></div>
+      {!archive && !query && !none && <div className="create-tiles">{CREATE(newGrid).map((item) => <CreateItem key={item[1]} item={item} disabled={working}/>)}</div>}
+      {incoming && (!starting || !taken.current) && <Notice>{t('Выбери файл, в который добавить сетку из мастерской, или создай новый.')}</Notice>}
       {rebuilding && <p className="catalog-muted workspace-sending" role="status">{rebuilding.stage === 'build' ? t('Пересобираем фон, чтобы он не дёргался в Dota… {percent}%', { percent: Math.round(rebuilding.share * 100) }) : t('Загружаем исходный файл фона…')}</p>}
       {oldVideo && <Notice>{t(OLD_VIDEO)}.</Notice>}
       {sending !== null && <p className="catalog-muted workspace-sending" role="status">{t('Отправляем фон на GridStudio… {percent}%', { percent: Math.round(sending * 100) })}</p>}
       {error && <Notice error report>{error}</Notice>}
       {auth.fileSync.error && <Notice error report>{auth.fileSync.error}<button className="catalog-link" disabled={working} onClick={() => auth.syncFiles()}>{t('Повторить сохранение')}</button></Notice>}
-      {loading ? <p role="status">{t('Открываем файлы…')}</p> : entries.length ? <section className="workspace-files" aria-label={t('Студия')}>{entries.map(({ kind, item }) => kind === 'grid' ? gridCard(item)
+      {last && <section className="last-file" aria-label={t('Последний файл')}>
+        <div className="last-file-text"><p>{t('Последний файл')}</p><h2>{last.name}</h2>
+          <p>{gridsOf(last) > 1 && `${t('{count} в файле', { count: tn(gridsOf(last), ['сетка', 'сетки', 'сеток'], ['grid', 'grids']) })}, `}<When time={last.updated}/></p>
+          <div><button className="catalog-button primary" disabled={working || uploading(last)} onClick={() => openFile(last)}><Icon name="edit"/>{t('Продолжить')}</button>
+            <button className="catalog-button" disabled={working || uploading(last)} onClick={() => exportGrid(last)}><Icon name="download"/>{t('Скачать для Dota')}</button></div></div>
+        <LastGridPicture key={last.id} item={last}/>
+      </section>}
+      {starting ? <><h1 className="start-title">{t('Что сделаем?')}</h1><StudioStart disabled={working} onGrid={newGrid} onCopy={copyWork}/></> : <>
+      <header className="files-heading"><div><h2>{title}</h2>{note && <p>{note}</p>}</div>{kept}</header>
+      {loading || none ? <div className="workspace-files" role="status" aria-label={t('Открываем файлы…')}>{[0, 1, 2].map((i) => <div className="file-skeleton" key={i} aria-hidden="true"><i className="skeleton"/><i className="skeleton"/><i className="skeleton"/></div>)}</div> : entries.length ? <section className="workspace-files" key={archive ? 'archive' : show} aria-label={title}>{entries.map(({ kind, item }) => kind === 'grid' ? gridCard(item)
         : kind === 'look' ? <LookFile key={item.id} item={item} disabled={working} onRename={() => { setRename(item); setName(item.name); }} onDelete={() => setRemoving(item)}
           onCopy={() => run(async () => { await duplicateLookItem(item, t('{name} — копия', { name: item.name.slice(0, 88) }), auth.user?.id || null); track('customize.look', { action: 'duplicate' }); })}/>
         : <BackgroundFile key={item.id} item={item} status={statuses[item.id]} disabled={working} onDownload={() => run(() => download(item))} onRename={() => { setRename(item); setName(item.name); }} onDelete={() => setRemoving(item)}
           onLook={() => run(async () => { const record = await lookFromBackground(item, auth.user?.id || null); track('customize.look', { action: 'from-background' }); location.href = `${CUSTOMIZE_PATH}?look=${record.id}&from=background`; })}/>)}</section>
-        : <section className="workspace-empty"><Icon name={archive ? 'archive' : show === 'backgrounds' ? 'brush' : show === 'looks' ? 'template' : 'grid'}/><h2>{empty[0]}</h2><p>{empty[1]}</p>
-        {!query && !archive && <div className="workspace-empty-actions">{show === 'looks' && <a className="catalog-button primary" href={CUSTOMIZE_PATH}><Icon name="template"/>{t('Оформление Dota')}</a>}{!['backgrounds', 'looks'].includes(show) && <><button className="catalog-button primary" disabled={working} onClick={newGrid}><Icon name="grid"/>{t('Пустая сетка')}</button>
-          {/* 2026-10-19: most people want a ready grid, not a blank file. */}<a className="catalog-button" href={CATALOG_PATH}><Icon name="workshop"/>{t('Готовая сетка из Мастерской')}</a></>}{['all', 'backgrounds'].includes(show) && <a className={`catalog-button${show === 'backgrounds' ? ' primary' : ''}`} href={CUSTOMIZE_PATH}><Icon name="brush"/>{t('Фон меню')}</a>}</div>}</section>}
-    </main></div>{handed && <Modal title={t('Как установить фон')} icon="download" onClose={() => setHanded(null)}><div className="catalog-confirm workspace-install">
+        : <section className="workspace-empty"><Icon name={archive ? 'archive' : show === 'backgrounds' ? 'image' : show === 'looks' ? 'palette' : 'grid'}/><h2>{empty[0]}</h2><p>{empty[1]}</p></section>}</>}
+    {handed && <Modal title={t('Как установить фон')} icon="download" onClose={() => setHanded(null)}><div className="catalog-confirm workspace-install">
       {handed.command ? <><p>{t('Фон сохранён на GridStudio на 7 дней — команда скачает именно его, ничего искать не нужно.')} {rich(t('Открой PowerShell ({key}, набери PowerShell, {enter}), вставь команду и нажми {enter}.'), { key: <kbd>Win</kbd>, enter: <kbd>Enter</kbd> })}</p>
         <CommandCopy text={handed.command}/>
         <p className="catalog-muted">{t('Убрать фон — вставь в PowerShell:')}</p><CommandCopy text={handed.remove} small/></>
@@ -339,5 +425,6 @@ export default function Workspaces({ registry, onOpen }) {
         if (!removing.cloud) await deleteBackground(removing.id);
         if (auth.user && removing.account === auth.user.id && (removing.synced || removing.cloud)) await dropRecipe(removing.id);
         setRemoving(null);
-      })}>{t('Удалить')}</button></div></div></Modal>}</div>
+      })}>{t('Удалить')}</button></div></div></Modal>}
+  </SiteShell>;
 }

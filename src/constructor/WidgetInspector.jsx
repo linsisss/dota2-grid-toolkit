@@ -150,7 +150,7 @@ function TypeFields({ widget, onProps, onWidget, onMedia, onEdit, inLibrary }) {
   const p = widget.props;
   switch (widget.type) {
     case 'custom': return <>
-      <div className="kz-design-card"><b>{p.design?.name}</b><small>{t('Из блоков: {count}', { count: p.design?.blocks.length || 0 })} · {p.design?.size.join(' × ')}</small>
+      <div className="kz-design-card"><b>{p.design?.name}</b><small>{t('Из блоков: {count}', { count: p.design?.blocks.length || 0 })}, {p.design?.size.join(' × ')}</small>
         <button type="button" className="catalog-button primary" onClick={onEdit}><Icon name="edit"/>{t('Изменить')}</button></div>
       <p className="custom-hint">{inLibrary ? t('Изменения в редакторе сразу попадут во все копии этого виджета в меню.') : t('Этого виджета нет в «Моих виджетах» этого браузера — после «Сохранить» в редакторе он появится там.')}</p>
       <p className="custom-hint">{t('Растягивается целиком, с пропорциями из редактора. Двойной клик по виджету тоже открывает редактор.')}</p>

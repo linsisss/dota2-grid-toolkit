@@ -1,26 +1,28 @@
 import C from './core.mjs';
 
+// [id, its icon (scripts/icons.mjs), its name]
 export const DRAWING_TOOLS = [
-  ['pencil', '✎', 'Перо'],
-  ['eyedropper', '⌾', 'Взять символ'],
-  ['gradient', '▨', 'Кисть-градиент'],
-  ['smart', '⌁', 'Умная кисть'],
-  ['line', '╱', 'Линия'],
-  ['hline', '↔', 'Горизонталь'],
-  ['vline', '↕', 'Вертикаль'],
-  ['rect', '□', 'Прямоугольник'],
-  ['ellipse', '○', 'Эллипс'],
-  ['triangle', '△', 'Треугольник'],
-  ['diamond', '◇', 'Ромб'],
-  ['star', '☆', 'Звезда'],
-  ['spiral', '◎', 'Спираль'],
-  ['wave', '∿', 'Волна'],
-  ['frame', '▣', 'Рамка'],
-  ['fill', '▦', 'Заливка'],
-  ['lasso', '⌕', 'Лассо'],
-  ['scatter', '⁂', 'Распыление'],
-  ['eraser', '⌫', 'Ластик']
+  ['pencil', 'edit', 'Перо'],
+  ['smart', 'smartPen', 'Умная кисть'],
+  ['gradient', 'gradient', 'Градиент'],
+  ['line', 'line', 'Линия'],
+  ['hline', 'lineAcross', 'Горизонталь'],
+  ['vline', 'lineDown', 'Вертикаль'],
+  ['rect', 'rect', 'Прямоугольник'],
+  ['ellipse', 'ellipse', 'Эллипс'],
+  ['triangle', 'triangle', 'Треугольник'],
+  ['diamond', 'diamond', 'Ромб'],
+  ['star', 'star', 'Звезда'],
+  ['spiral', 'spiral', 'Спираль'],
+  ['wave', 'wave', 'Волна'],
+  ['frame', 'frame', 'Рамка'],
+  ['scatter', 'spray', 'Распыление'],
+  ['fill', 'bucket', 'Заливка'],
+  ['eraser', 'eraser', 'Ластик'],
+  ['lasso', 'lasso', 'Лассо'],
+  ['eyedropper', 'eyedropper', 'Пипетка']
 ];
+export const SHAPE_TOOLS = new Set(['line', 'hline', 'vline', 'rect', 'ellipse', 'triangle', 'diamond', 'star', 'spiral', 'wave', 'frame']);
 // Tools that work on what is already drawn with a round brush (its size is shared).
 export const BRUSH_TOOLS = new Set(['eraser', 'scatter']);
 export const GRADIENT_CHARS = '.·:;+*#%@';

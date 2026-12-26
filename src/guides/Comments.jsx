@@ -99,8 +99,8 @@ export default function Comments({ id, api, Report, total: initial = 0, onCount,
       {reply && <p className="guide-comment-replying"><Icon name="reply" size={14}/>{t('Ответ {name}', { name: reply.author?.name || '' })}<button type="button" aria-label={t('Не отвечать')} onClick={() => setReply(null)}><Icon name="close" size={14}/></button></p>}
       <textarea ref={field} value={text} maxLength={GUIDE_LIMITS.comment} rows={3} placeholder={t('Напиши комментарий…')} aria-label={t('Комментарий')}
         onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) send(event); }}/>
-      <div className="guide-comment-send"><small>{text.length > GUIDE_LIMITS.comment - 200 ? t('Осталось: {count}', { count: tn(GUIDE_LIMITS.comment - text.length, ['символ', 'символа', 'символов'], ['character', 'characters']) }) : t('Ctrl + Enter — отправить')}</small>
-        <button className="catalog-button primary" disabled={busy || !text.trim()}><Icon name="send"/>{busy ? t('Отправляем…') : t('Отправить')}</button></div>
+      <div className="guide-comment-send"><small className={text.length > GUIDE_LIMITS.comment - 200 ? undefined : 'is-key-hint'}>{text.length > GUIDE_LIMITS.comment - 200 ? t('Осталось: {count}', { count: tn(GUIDE_LIMITS.comment - text.length, ['символ', 'символа', 'символов'], ['character', 'characters']) }) : t('Ctrl + Enter — отправить')}</small>
+        <button className="catalog-button primary" disabled={busy || !text.trim()}>{busy ? t('Отправляем…') : t('Отправить')}</button></div>
     </form> : <div className="guide-comment-login"><p>{t('Комментировать можно после входа.')}</p><button className="catalog-button" onClick={() => auth.requestLogin(t('Войди, чтобы комментировать.'))}><Icon name="user"/>{t('Войти')}</button></div>}
     {report && <Report comment={report.id} onClose={() => setReport(null)}/>}
   </section>;

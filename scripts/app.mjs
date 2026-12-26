@@ -19,7 +19,7 @@ import { editLayout } from './hero-chrome.mjs';
 import { numberButtons, stepNumber } from './form-controls.mjs';
 import { gamePreviewLayout } from './game-preview.mjs';
 import { artLayout, placeAsciiArt } from './ascii-library.mjs';
-import { BRUSH_TOOLS, DRAWING_TOOLS, GRADIENT_CHARS, bentLine, brushStepFromSlider, constrainAxis, drawingPoints, lassoContains, setDrawingShift, advanceDrawingStroke } from './drawing.mjs';
+import { BRUSH_TOOLS, DRAWING_TOOLS, SHAPE_TOOLS, GRADIENT_CHARS, bentLine, brushStepFromSlider, constrainAxis, drawingPoints, lassoContains, setDrawingShift, advanceDrawingStroke } from './drawing.mjs';
 import { clampEraser, readEraserSize, stepEraserSize, storeEraserSize, wheelEraserSize, drawBrushRing } from './eraser-size.mjs';
 import { guideLines, snapMove } from './smart-guides.mjs';
 import { ALIGN_ACTIONS, DISTRIBUTE_ACTIONS, alignIconSVG } from './align-icons.mjs';
@@ -34,6 +34,7 @@ import { installCommand } from './installer.mjs';
 import { GRID_NOTE, withGridNote } from './grid-note.mjs';
 import { COMMUNITY, COMMUNITY_EVENT, rememberError } from './community.mjs';
 import {
+  categoryName,
   searchSymbols,
   categorySelection,
   toggleCategory,
@@ -514,6 +515,7 @@ export function createStudio(projectStorage, initial) {
       b.setAttribute('aria-pressed', active);
     });
     viewport.classList.toggle('drawing', !['select', 'hand'].includes(tool));
+    $('shapeName').textContent = SHAPE_TOOLS.has(tool) ? t(DRAWING_TOOLS.find(([id]) => id === tool)[2]) : '';
     $('eraserSizeField').hidden = !BRUSH_TOOLS.has(tool);
     $('eraserSizeName').textContent = tool === 'scatter' ? t('Размер кисти') : t('Размер ластика');
     $('scatterField').hidden = tool !== 'scatter';
@@ -926,7 +928,7 @@ export function createStudio(projectStorage, initial) {
     const brush = Array.from($('brushInput')?.value || '').find((ch) => !/\s/u.test(ch)) || '♥';
     openModal(
       t('Заменить символы'),
-      `<label class="field-label" for="replaceFrom">${t('Что заменить')}</label><select id="replaceFrom">${counts.length > 1 ? `<option value="">${t('Все символы · {total}', { total })}</option>` : ''}${counts
+      `<label class="field-label" for="replaceFrom">${t('Что заменить')}</label><select id="replaceFrom">${counts.length > 1 ? `<option value="">${t('Все символы, {total}', { total })}</option>` : ''}${counts
         .slice(0, 60)
         .map(([ch, n]) => `<option value="${esc(ch)}">${esc(ch)} · ${n}</option>`)
         .join('')}</select><label class="field-label" for="replaceTo">${t('На какой символ')}</label><input id="replaceTo" class="glyph-replace-to" value="${esc(brush)}" maxlength="8"><p class="hint">${t('Позиции символов не меняются. Отменить — Ctrl+Z.')}</p>`,
@@ -1155,10 +1157,10 @@ export function createStudio(projectStorage, initial) {
     const items = selection(),
       e = items[0],
       locked = items.some((e) => !editable(e));
-    $('selectionCount').textContent = items.length ? t('{count} выбрано', { count: items.length }) : t('Холст');
+    $('selectionCount').textContent = items.length > 1 ? t('{count} выбрано', { count: items.length }) : '';
     if (!items.length) {
       $('inspectorContent').innerHTML =
-        `<h3>${t('Настройки холста')}</h3><label class="field-label">${t('Размер рабочей области')}</label><div class="field-pair"><div class="input-unit number-field"><span>W</span><input data-canvas-axis="w" type="number" min="100" max="6000" step="1" aria-label="${t('Ширина холста')}" value="${workspace().w}">${numberButtons(t('ширину холста'))}<span class="unit">px</span></div><div class="input-unit number-field"><span>H</span><input data-canvas-axis="h" type="number" min="100" max="6000" step="1" aria-label="${t('Высота холста')}" value="${workspace().h}">${numberButtons(t('высоту холста'))}<span class="unit">px</span></div></div><p id="canvasSizeError" class="canvas-size-note" role="alert" hidden></p><button id="resetCanvasSize" class="button secondary full compact">${t('Вернуть 1193 × 593')}</button><button id="loadFont" class="button secondary full compact" style="margin-top:5px">${t('Сменить шрифт холста')}</button><p class="inspector-hint">${icon('shield')}<span>${canvasFontName ? t('{name} · шрифт холста в этой вкладке.', { name: esc(canvasFontName) }) : t('Radiance SemiBold · шрифт сетки Dota 2.')}</span></p>${sketchSection()}`;
+        `<h3>${t('Холст')}</h3><label class="field-label">${t('Размер рабочей области')}</label><div class="field-pair"><div class="input-unit number-field"><span>${t('Ш')}</span><input data-canvas-axis="w" type="number" min="100" max="6000" step="1" aria-label="${t('Ширина холста')}" value="${workspace().w}">${numberButtons(t('ширину холста'))}<span class="unit">px</span></div><div class="input-unit number-field"><span>${t('В')}</span><input data-canvas-axis="h" type="number" min="100" max="6000" step="1" aria-label="${t('Высота холста')}" value="${workspace().h}">${numberButtons(t('высоту холста'))}<span class="unit">px</span></div></div><p id="canvasSizeError" class="canvas-size-note" role="alert" hidden></p><button id="resetCanvasSize" class="button secondary full compact">${t('Вернуть 1193 × 593')}</button><button id="loadFont" class="button secondary full compact" style="margin-top:5px">${t('Сменить шрифт холста')}</button><p class="inspector-hint">${icon('shield')}<span>${canvasFontName ? t('{name}, шрифт холста в этой вкладке.', { name: esc(canvasFontName) }) : t('Radiance SemiBold, шрифт сетки Dota 2.')}</span></p>${sketchSection()}`;
       $('resetCanvasSize').onclick = () => resizeCanvas({ w: C.WIDTH, h: C.HEIGHT });
       $('inspectorContent')
         .querySelectorAll('[data-canvas-axis]')
@@ -1204,7 +1206,7 @@ export function createStudio(projectStorage, initial) {
       boxFit = boxed ? C.fitTextBox(C.boxSource(e), e.box, lineWidth) : null,
       boxField = (key, label, value, disabled) => `<label class="input-unit number-field"><span>${label}</span><input data-box="${key}" aria-label="${key === 'w' ? t('Ширина рамки') : t('Высота рамки')}" type="number" min="${C.BOX_MIN[key]}" max="6000" step="1" value="${Math.round(value)}" ${disabled ? 'disabled' : ''}>${numberButtons(key === 'w' ? t('Ширина рамки') : t('Высота рамки'))}</label>`;
     $('inspectorContent').innerHTML =
-      `<h3>${wholeArtwork ? (artLayer.group ? t('Группа') : t('ASCII-слой')) : items.length === 1 ? (e.type === 'heroes' ? t('Группа героев') : e.type === 'symbol' ? t('Символ') : t('Текст')) : t('Выделение объектов')}</h3>${wholeArtwork ? `<label class="field-label" for="artworkName">${t('Название слоя')}</label><input id="artworkName" value="${esc(artLayer.name)}" maxlength="200" ${locked ? 'disabled' : ''}>` : items.length === 1 ? `<label class="field-label" for="objectName">${e.type === 'heroes' ? t('Название группы') : t('Текст / символ')}</label><textarea id="objectName" rows="3" maxlength="5000" ${locked ? 'disabled' : ''}>${esc(e.type === 'heroes' ? e.name : boxed ? C.boxSource(e) : e.text)}</textarea>` : `<p class="hint">${t('{count} объектов · перемещай и изменяй вместе', { count: items.length })}</p>`}<label class="field-label">${t('Позиция')}</label><div class="field-pair">${numericField('x', 'X', b.x, locked)}${numericField('y', 'Y', b.y, locked)}</div>${boxed ? `<label class="field-label">${t('Рамка текста')}</label><div class="field-pair">${boxField('w', 'W', e.box.w, locked)}${boxField('h', 'H', e.box.h, locked)}</div>${boxFit.dropped ? `<p class="hint text-box-note">${t('Не влезло: {lines}. Увеличь рамку или сократи текст.', { lines: tn(boxFit.dropped, ['строка', 'строки', 'строк'], ['line', 'lines']) })}</p>` : ''}` : `<label class="field-label">${t('Размер')}</label><div class="field-pair">${numericField('w', 'W', b.w, locked)}${numericField('h', 'H', b.h, locked)}</div>`}${rotatable ? `<label class="field-label">${t('Поворот расположения')}</label>${numericField('rotation', t('Угол, °'), C.selectionFrame(items).rotation, locked)}<p class="hint">${t('Символы остаются прямыми. Shift — шаг 15°. Быстрый поворот — правой кнопкой мыши.')}</p>` : ''}${alignSection(items)}<label class="field-label" for="objectLayer">${t('Слой')}</label><select id="objectLayer" ${locked ? 'disabled' : ''}>${doc.layers.map((l) => `<option value="${l.id}" ${l.id === e.layer ? 'selected' : ''}>${esc(C.layerName(l))}</option>`).join('')}</select><div class="selection-actions"><button class="icon-button" data-action="duplicate" title="${t('Дублировать (Ctrl+D)')}" aria-label="${t('Дублировать')}">${icon('copy')}</button><button class="icon-button" data-action="center" title="${t('По центру холста')}" aria-label="${t('По центру холста')}">${icon('align')}</button><button class="icon-button" data-action="flip" title="${t('Отразить позиции по горизонтали')}" aria-label="${t('Отразить позиции по горизонтали')}">${icon('flip')}</button><button class="icon-button" data-action="rotate" title="${rotatable ? t('Повернуть на 90°') : t('Повернуть расположение на 90°')}" aria-label="${rotatable ? t('Повернуть на 90 градусов') : t('Повернуть расположение на 90 градусов')}">${icon('rotate')}</button><button class="icon-button danger" data-action="delete" title="${t('Удалить (Delete)')}" aria-label="${t('Удалить')}">${icon('trash')}</button></div>${locked ? `<p class="hint">${t('Слой заблокирован или скрыт. Открой его в списке слоёв для редактирования.')}</p>` : ''}${items.length === 1 && e.type === 'heroes' ? `<div class="hero-chips">${e.heroIds.map((id, i) => `<span class="hero-chip" data-hero-order="${i}" tabindex="${locked ? -1 : 0}" role="group" aria-label="${esc(heroById.get(id)?.name || id)}: ${t('{n} из {total}', { n: i + 1, total: e.heroIds.length })}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight">${heroById.has(id) ? `<img src="${heroById.get(id)?.thumbnail || `assets/heroes/${id}.webp`}" alt="">` : ''}${esc(heroById.get(id)?.name || '#' + id)}<button data-remove-hero="${i}" aria-label="${t('Убрать {hero}', { hero: esc(heroById.get(id)?.name || id) })}" ${locked ? 'disabled' : ''}>×</button></span>`).join('')}</div><button id="editGroupHeroes" class="button secondary full compact" ${locked ? 'disabled' : ''}>${t('+ Выбрать героев')}</button><button id="orderGroupMeta" class="button secondary full compact" ${locked || e.heroIds.length < 2 ? 'disabled' : ''}>${t('Упорядочить по мете')}</button><p class="hint">${t('Перетаскивай портреты, чтобы менять порядок. С клавиатуры: выбери героя в списке и нажми Alt + ← / →. Всю группу можно двигать за название или свободное место; Shift сохраняет пропорции при изменении размера.')}</p>` : ''}`;
+      `<h3>${wholeArtwork ? (artLayer.group ? t('Группа') : t('ASCII-слой')) : items.length === 1 ? (e.type === 'heroes' ? t('Группа героев') : e.type === 'symbol' ? t('Символ') : t('Текст')) : t('Выделение объектов')}</h3>${wholeArtwork ? `<label class="field-label" for="artworkName">${t('Название слоя')}</label><input id="artworkName" value="${esc(artLayer.name)}" maxlength="200" ${locked ? 'disabled' : ''}>` : items.length === 1 ? `<label class="field-label" for="objectName">${e.type === 'heroes' ? t('Название группы') : t('Текст / символ')}</label><textarea id="objectName" rows="3" maxlength="5000" ${locked ? 'disabled' : ''}>${esc(e.type === 'heroes' ? e.name : boxed ? C.boxSource(e) : e.text)}</textarea>` : `<p class="hint">${t('{count} объектов, перемещай и изменяй вместе', { count: items.length })}</p>`}<label class="field-label">${t('Позиция')}</label><div class="field-pair">${numericField('x', 'X', b.x, locked)}${numericField('y', 'Y', b.y, locked)}</div>${boxed ? `<label class="field-label">${t('Рамка текста')}</label><div class="field-pair">${boxField('w', t('Ш'), e.box.w, locked)}${boxField('h', t('В'), e.box.h, locked)}</div>${boxFit.dropped ? `<p class="hint text-box-note">${t('Не влезло: {lines}. Увеличь рамку или сократи текст.', { lines: tn(boxFit.dropped, ['строка', 'строки', 'строк'], ['line', 'lines']) })}</p>` : ''}` : `<label class="field-label">${t('Размер')}</label><div class="field-pair">${numericField('w', t('Ш'), b.w, locked)}${numericField('h', t('В'), b.h, locked)}</div>`}${rotatable ? `<label class="field-label">${t('Поворот расположения')}</label>${numericField('rotation', t('Угол, °'), C.selectionFrame(items).rotation, locked)}<p class="hint">${t('Символы остаются прямыми. Shift — шаг 15°. Быстрый поворот — правой кнопкой мыши.')}</p>` : ''}${alignSection(items)}<label class="field-label" for="objectLayer">${t('Слой')}</label><select id="objectLayer" ${locked ? 'disabled' : ''}>${doc.layers.map((l) => `<option value="${l.id}" ${l.id === e.layer ? 'selected' : ''}>${esc(C.layerName(l))}</option>`).join('')}</select><div class="selection-actions"><button class="icon-button" data-action="duplicate" title="${t('Дублировать (Ctrl+D)')}" aria-label="${t('Дублировать')}">${icon('copy')}</button><button class="icon-button" data-action="center" title="${t('По центру холста')}" aria-label="${t('По центру холста')}">${icon('align')}</button><button class="icon-button" data-action="flip" title="${t('Отразить позиции по горизонтали')}" aria-label="${t('Отразить позиции по горизонтали')}">${icon('flip')}</button><button class="icon-button" data-action="rotate" title="${rotatable ? t('Повернуть на 90°') : t('Повернуть расположение на 90°')}" aria-label="${rotatable ? t('Повернуть на 90 градусов') : t('Повернуть расположение на 90 градусов')}">${icon('rotate')}</button><button class="icon-button danger" data-action="delete" title="${t('Удалить (Delete)')}" aria-label="${t('Удалить')}">${icon('trash')}</button></div>${locked ? `<p class="hint">${t('Слой заблокирован или скрыт. Открой его в списке слоёв для редактирования.')}</p>` : ''}${items.length === 1 && e.type === 'heroes' ? `<div class="hero-chips">${e.heroIds.map((id, i) => `<span class="hero-chip" data-hero-order="${i}" tabindex="${locked ? -1 : 0}" role="group" aria-label="${esc(heroById.get(id)?.name || id)}: ${t('{n} из {total}', { n: i + 1, total: e.heroIds.length })}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight">${heroById.has(id) ? `<img src="${heroById.get(id)?.thumbnail || `assets/heroes/${id}.webp`}" alt="">` : ''}${esc(heroById.get(id)?.name || '#' + id)}<button data-remove-hero="${i}" aria-label="${t('Убрать {hero}', { hero: esc(heroById.get(id)?.name || id) })}" ${locked ? 'disabled' : ''}>×</button></span>`).join('')}</div><button id="editGroupHeroes" class="button secondary full compact" ${locked ? 'disabled' : ''}>${t('+ Выбрать героев')}</button><button id="orderGroupMeta" class="button secondary full compact" ${locked || e.heroIds.length < 2 ? 'disabled' : ''}>${t('Упорядочить по мете')}</button><p class="hint">${t('Перетаскивай портреты, чтобы менять порядок. С клавиатуры: выбери героя в списке и нажми Alt + ← / →. Всю группу можно двигать за название или свободное место; Shift сохраняет пропорции при изменении размера.')}</p>` : ''}`;
     if (wholeArtwork && items.length === 1)
       $('artworkName').insertAdjacentHTML(
         'afterend',
@@ -1513,7 +1515,7 @@ export function createStudio(projectStorage, initial) {
         }
       if (['center', 'flip'].includes(action) || turn !== null) moveItems(items);
     });
-    if (changed && action === 'group') toast(t('Объединено в группу · Alt + клик — объект внутри'));
+    if (changed && action === 'group') toast(t('Объединено в группу, Alt + клик — объект внутри'));
     if (changed && action === 'ungroup') toast(t('Группа разъединена'));
   }
   function point(event) {
@@ -2225,7 +2227,7 @@ export function createStudio(projectStorage, initial) {
         doc = C.removeConfig(doc, index);
         selected.clear();
         pickerGroupId = null;
-      }, t('Сетка удалена · Ctrl+Z вернёт её'));
+      }, t('Сетка удалена, Ctrl+Z вернёт её'));
       closeModal();
       if (removed && wasOpen) resetGridView();
     };
@@ -2319,7 +2321,7 @@ export function createStudio(projectStorage, initial) {
     const unique = records.filter((record) => { if (seen.has(record.raw)) return false; seen.add(record.raw); return true; });
     const warning = saveIndicator(localSaveStatus, cloudSaveStatus).detail || saveWarning || initial.issue;
     $('modalContent').querySelector('.modal-body').innerHTML =
-      `${warning ? `<p class="recovery-warning" role="status">${esc(warning)}</p>` : ''}<div class="recovery-list">${unique.length ? unique.map((record, i) => `<div class="recovery-row"><span class="recovery-icon">${icon(i ? 'history' : 'check')}</span><div><strong>${esc(record.name)}</strong><small>${record.savedAt ? esc(new Date(record.savedAt).toLocaleString(locale)) : t('Сохранение старой версии')} · ${esc(t(record.reason))} · ${esc(record.version)}</small></div><div class="recovery-actions"><button class="button secondary compact" data-recovery-download="${i}">${t('Скачать')}</button>${record.valid ? `<button class="button secondary compact" data-recovery-restore="${i}">${t('Восстановить')}</button>` : `<span class="recovery-warning">${t('Не удалось прочитать')}</span>`}</div></div>`).join('') : `<p class="hint">${t('Пока нет копий. Они появятся после первого изменения.')}</p>`}</div>`;
+      `${warning ? `<p class="recovery-warning" role="status">${esc(warning)}</p>` : ''}<div class="recovery-list">${unique.length ? unique.map((record, i) => `<div class="recovery-row"><span class="recovery-icon">${icon(i ? 'history' : 'check')}</span><div><strong>${esc(record.name)}</strong><small>${record.savedAt ? esc(new Date(record.savedAt).toLocaleString(locale)) : t('Сохранение старой версии')}, ${esc(t(record.reason))}, ${esc(record.version)}</small></div><div class="recovery-actions"><button class="button secondary compact" data-recovery-download="${i}">${t('Скачать')}</button>${record.valid ? `<button class="button secondary compact" data-recovery-restore="${i}">${t('Восстановить')}</button>` : `<span class="recovery-warning">${t('Не удалось прочитать')}</span>`}</div></div>`).join('') : `<p class="hint">${t('Пока нет копий. Они появятся после первого изменения.')}</p>`}</div>`;
     $('modalContent').querySelectorAll('[data-recovery-download]').forEach((button) => {
       button.onclick = () => download(unique[Number(button.dataset.recoveryDownload)].raw, `GridStudio-backup-${Date.now()}.gridstudio.json`);
     });
@@ -2361,9 +2363,8 @@ export function createStudio(projectStorage, initial) {
     const grids = output.configs.length;
     openModal(
       t('Скачать для Dota 2'),
-      `<div class="export-summary"><div>${icon('gauge')}<strong id="exportCategoryCount">${categories.length}</strong>${t('КАТЕГОРИЙ')}</div><div>${icon('heroes')}<strong>${heroCount}</strong>${t('ГЕРОЕВ')}</div><div>${icon('files')}<strong>${grids}</strong>${t('СЕТОК В ФАЙЛЕ')}</div></div>`
-      + (grids > 1 ? `<p class="hint export-summary-note">${t('Категории и герои — у открытой сетки «{name}».', { name: esc(doc.name) })}</p>` : '')
-      + `<div class="export-checks">${issues.length ? issues.map((w) => `<div class="export-warning">${esc(w)}</div>`).join('') : `<div class="export-ok">${icon('check')}${t('Объекты находятся внутри холста')}</div>`}<div id="exportWarnings"></div></div>`
+      (grids > 1 ? `<p class="export-summary-note">${t('В Dota попадут все сетки файла: {count}', { count: grids })}</p>` : '')
+      + `<div class="export-checks">${issues.map((w) => `<div class="export-warning">${esc(w)}</div>`).join('')}<div id="exportWarnings"></div></div>`
       + `<fieldset class="choice-cards export-methods"><legend>${t('Как поставить в Dota')}</legend>`
       + `<label class="choice-card"><input type="radio" name="exportMethod" value="file"><span class="choice-icon">${icon('files')}</span><span><strong>${t('Файлом вручную')}</strong><small>${t('hero_grid_config.json и инструкция с видео')}</small></span></label>`
       + `<label class="choice-card"><input type="radio" name="exportMethod" value="command"${windows ? '' : ' disabled'}><span class="choice-icon">${icon('terminal')}</span><span><strong>${t('Командой PowerShell')}</strong><small>${windows ? t('Одна команда сама положит сетку в папку твоего аккаунта Steam') : t('Только для Windows')}</small></span></label></fieldset>`
@@ -2378,25 +2379,38 @@ export function createStudio(projectStorage, initial) {
       + `<details class="export-more"><summary>${t('Дополнительно')}</summary><label class="check-row export-row-option"><input id="compactExportRows" type="checkbox" checked>${t('Склеивать символы одной линии в строки')}</label><p class="hint">${t('Символы одной линии становятся одной категорией — файл в разы легче. Строки собраны так, что рисунок стоит на месте и на экране выбора героя, и при любом разрешении. Без склейки каждый символ — отдельная категория.')}</p>`
       + `<div class="export-project"><span><strong>${t('Файл проекта GridStudio')}</strong><small>${t('Слои, подложка и настройки — чтобы потом открыть в редакторе. Dota его не читает.')}</small></span><button id="downloadProject" class="button secondary compact">${icon('archive')}${t('Сохранить')}</button></div>`
       + `<p class="hint">${t('Отображение шрифта и портретов в игре может отличаться от превью.')}</p></details>`,
-      `<div class="export-footer-side"><button id="shareCatalogGrid" class="button secondary">${icon('workshop')}${t('Опубликовать в мастерскую')}</button><button id="exportPng" class="button secondary">${icon('image')}${t('Экспортировать PNG')}</button></div><button id="downloadDota" class="button primary"></button>`,
-      'export', { icon: 'download', lead: grids > 1 ? t('В Dota попадут все сетки файла: {count}', { count: grids }) : t('В Dota попадёт сетка «{name}»', { name: esc(doc.name) }) }
+      `<div class="export-footer-side"><button id="shareCatalogGrid" class="button secondary">${icon('workshop')}${t('Опубликовать в мастерскую')}</button><button id="exportPng" class="button secondary">${icon('image')}${t('Картинка PNG')}</button></div><button id="downloadDota" class="button primary"></button>`,
+      'export', { icon: 'download', lead: `${esc(doc.name)}, ${tn(heroCount, ['герой', 'героя', 'героев'], ['hero', 'heroes'])}, <span id="exportCategoryCount"></span>` }
     );
+    // The grid itself above the title, drawn as «Экспортировать PNG» draws it.
+    const cover = document.createElement('div');
+    cover.className = 'export-cover'; cover.setAttribute('aria-hidden', 'true');
+    $('modalContent').prepend(cover);
+    // Nothing to show of an empty grid.
+    if (!doc.entities.length) cover.remove();
+    else paintPicture({ look: 'dota', heroes: 'outline', area: 'canvas' }, 1).then(({ picture }) => { if (cover.isConnected) cover.append(picture); }).catch(() => cover.remove());
     // The steps, with the video guide above them (src/video-guide.js); both go when the window closes.
     const stopSteamFolder = mountSteamFolder($('steamFolder'), icon), stopVideoGuide = mountVideoGuide($('exportVideoGuide'));
     exportGuideCleanup = () => { stopSteamFolder?.(); stopVideoGuide(); };
     const exportCurrent = () => C.exportDota(doc, null, { compactRows: $('compactExportRows').checked, widths: pickWidths });
     const exportWarnings = $('exportWarnings');
     // The count and the load warning follow the option (rows make fewer categories).
+    const setCount = (count) => {
+      $('exportCategoryCount').textContent = tn(count, ['категория', 'категории', 'категорий'], ['category', 'categories']);
+      exportWarnings.innerHTML = count > 2000
+        ? `<div class="export-warning" role="alert"><span>${t('Более 2 000 категорий: возможны лаги и вылет Dota 2.')}</span><button type="button" class="button compact" data-reduce>${t('Сократить')}</button></div>`
+        : '';
+      const reduce = exportWarnings.querySelector('[data-reduce]');
+      // The same window as the counter's button under the canvas (src/StudioControls.jsx).
+      if (reduce) reduce.onclick = () => { closeModal(); document.querySelector('.optimize-trigger')?.click(); };
+    };
     const showCount = () => {
       let count;
       try { count = exportCurrent().configs[doc.configIndex].categories.length; } catch (error) { exportWarnings.innerHTML = `<div class="export-warning" role="alert">${esc(error.message)}</div>`; return; }
-      $('exportCategoryCount').textContent = count;
-      exportWarnings.innerHTML = count > 2000
-        ? `<div class="export-warning" role="alert">${t('Более 2 000 категорий: возможны лаги и вылет Dota 2.')}</div>`
-        : '';
+      setCount(count);
     };
     $('compactExportRows').onchange = () => { showCount(); if (method === 'command') prepareCommand(); };
-    exportWarnings.innerHTML = categories.length > 2000 ? `<div class="export-warning">${t('Более 2 000 категорий: возможны лаги и вылет Dota 2.')}</div>` : '';
+    setCount(categories.length);
     // The chosen way shows its steps and names the main button.
     const showMethod = (next) => {
       method = next;
@@ -2548,7 +2562,7 @@ export function createStudio(projectStorage, initial) {
       const option = $('pngHeroesOption');
       if (option) option.hidden = options.look !== 'sketch';
       const { width, height } = pictureSize(area, options.scale);
-      $('pngSize').textContent = t('{width} × {height} px · {file}', { width, height, file: pngName() });
+      $('pngSize').textContent = t('{width} × {height} px, {file}', { width, height, file: pngName() });
       $('pngPreviewBox').dataset.look = options.look;
       const request = ++job, box = $('pngPreviewBox').getBoundingClientRect();
       const scale = Math.min(2, Math.max(0.1, (Math.max(320, box.width) * Math.min(window.devicePixelRatio || 1, 2)) / area.w));
@@ -2603,7 +2617,7 @@ export function createStudio(projectStorage, initial) {
         t('Загрузить сетки'),
         `<ul class="grid-import-files">${imported.map(({ name, doc: incoming }) => `<li><strong>${esc(name)}</strong><span>${C.configurations(incoming).map((grid) => esc(grid.name || t('Без названия'))).join(' · ')}</span></li>`).join('')}</ul>${repaired ? `<div class="export-warning">${t('Исправлены нулевые или отрицательные размеры {count} категорий. Позиции символов и пропорции рисунка сохранены. Для текста восстановлен блок 30 × 30; для героев — положительные размеры.', { count: repaired })}</div>` : ''}${dropped ? `<div class="export-warning">${t('Убраны пустые места в списках героев ({count}): Dota записывает их как -1, когда героя убирают из категории.', { count: dropped })}</div>` : ''}<fieldset class="grid-import-modes choice-cards"><legend>${t('Как загрузить')}</legend><label class="grid-import-option choice-card"><input type="radio" name="gridImportMode" value="append" ${canAppend ? 'checked' : 'disabled'}><span class="choice-icon">${icon('plus')}</span><span><strong>${t('Добавить к текущим')}</strong><small>${canAppend ? t('Текущие {current} + выбранные {count} = {total} сеток. Текущая сетка останется открытой.', { current, count, total: current + count }) : t('Вместе получится больше 100 сеток. Открой выбранные файлы отдельно.')}</small></span></label><label class="grid-import-option choice-card"><input type="radio" name="gridImportMode" value="replace" ${canAppend ? '' : 'checked'}><span class="choice-icon">${icon('replace')}</span><span><strong>${t('Открыть вместо текущих')}</strong><small>${t('В файле будет {count} сеток. Замену можно отменить через Ctrl+Z.', { count })}</small></span></label></fieldset><p class="hint">${t('Сетки с одинаковыми именами сохранятся отдельно. Название и расширение файла не имеют значения.')}</p>`,
         `<button class="button secondary" data-close>${t('Отмена')}</button><button id="confirmGridImport" class="button primary">${t('Добавить сетки')}</button>`,
-        '', { icon: 'import', lead: t('Выбрано файлов: {files} · сеток: {grids}', { files: `<strong>${imported.length}</strong>`, grids: `<strong>${count}</strong>` }) }
+        '', { icon: 'import', lead: t('Выбрано файлов: {files}, сеток: {grids}', { files: `<strong>${imported.length}</strong>`, grids: `<strong>${count}</strong>` }) }
       );
       const chosenMode = () => $('modalContent').querySelector('[name="gridImportMode"]:checked').value;
       const updateAction = () => {
@@ -2622,7 +2636,7 @@ export function createStudio(projectStorage, initial) {
             selected.clear();
             pickerGroupId = null;
           }
-        }, append ? t('Сетки добавлены · всего: {count}', { count: current + count }) : t('Сетки открыты · всего: {count}', { count }));
+        }, append ? t('Сетки добавлены, всего: {count}', { count: current + count }) : t('Сетки открыты, всего: {count}', { count }));
         if (opened) {
           for (const kind of new Set(imported.map((file) => (file.project ? 'project' : 'json')))) track('editor.import', { kind });
           if (!append) resetGridView();
@@ -3161,7 +3175,7 @@ export function createStudio(projectStorage, initial) {
       // A saved or imported style may still carry glyphs the game does not show.
       const hidden = invisibleWarning(settings.charset + (settings.shading ? settings.shadeCharset : ''));
       $('conversionStatus').textContent = (hidden ? hidden + ' ' : '') + (result.points.length
-        ? t('{count} / {limit} символов · контуры {contours} · заливка {shading} · {width} × {height} px', { count: result.points.length, limit, contours, shading, width, height })
+        ? t('{count} / {limit} символов, контуры {contours}, заливка {shading}, {width} × {height} px', { count: result.points.length, limit, contours, shading, width, height })
         : t('Контуры не найдены. Попробуй другой стиль или более контрастный арт.'));
       renderImagePreview();
     } catch {
@@ -3232,7 +3246,7 @@ export function createStudio(projectStorage, initial) {
       `<label class="field-label" for="charsetCategory">${t('Стиль символов')}</label><select id="charsetCategory">${Object.keys(
         D.symbols
       )
-        .map((name) => `<option value="${esc(name)}">${esc(t(name))}</option>`)
+        .map((name) => `<option value="${esc(name)}">${esc(categoryName(name))}</option>`)
         .join(
           ''
         )}</select><input id="charsetSearch" type="search" aria-label="${t('Поиск символов')}" placeholder="${t('Символ, название или U+…')}"><label class="check-row category-select-all"><input id="charsetSelectAll" type="checkbox">${t('Выбрать все символы')}</label><div id="charsetChoices" class="charset-choices" aria-label="${t('Символы выбранного стиля')}"></div><div class="charset-selection"><span>${t('Текущий набор')}</span><output id="charsetCurrent" dir="ltr"></output></div><p id="charsetStatus" class="hint" role="status">${t('Нажми на символ, чтобы выбрать его или снять выбор.')}</p>`,
@@ -3298,7 +3312,6 @@ export function createStudio(projectStorage, initial) {
           `<button data-symbol="${esc(ch)}" title="${t('Символ {char}', { char: esc(ch) })}" aria-pressed="${$('brushInput').value.includes(ch)}" class="${$('brushInput').value.includes(ch) ? 'active' : ''}">${esc(ch)}</button>`
       )
       .join('');
-    $('brushPreview').textContent = Array.from($('brushInput').value).slice(0, 6).join('') || '·';
     if (!chars.length) $('symbolLibrary').innerHTML = `<p class="hint">${t('Символы не найдены. Попробуй название категории или вставь сам символ.')}</p>`;
     $('brushSelectAll').disabled = !chars.length;
     const chosen = categorySelection($('brushInput').value, chars);
@@ -3335,49 +3348,8 @@ export function createStudio(projectStorage, initial) {
           })
       );
   }
-  function openHelp() {
-    const shortcuts = [
-      [t('Выделение'), 'V'],
-      [t('Кисть'), 'B'],
-      [t('Взять символ'), 'I'],
-      [t('Текст'), 'T'],
-      [t('Ластик'), 'E'],
-      [t('Прямоугольник'), 'R'],
-      [t('Сетка'), 'G'],
-      [t('Перемещение'), 'Space + drag'],
-      [t('Вписать холст'), '0'],
-      [t('Показать / скрыть настройки'), 'F'],
-      [t('Отменить'), 'Ctrl + Z'],
-      [t('Повторить'), 'Ctrl + Shift + Z'],
-      [t('Выделить всё'), 'Ctrl + A'],
-      [t('Дублировать'), 'Ctrl + D'],
-      [t('Копировать / вставить'), 'Ctrl + C / V'],
-      [t('Удалить'), 'Delete'],
-      [t('Переместить на 1 / 10 px'), 'Shift + ↑↓←→'],
-      [t('Выбор героев'), '/'],
-      [t('Сохранить пропорции'), t('Shift + угол')],
-      [t('Размер ластика'), t('[ ] или колесо')],
-      [t('Объединить / разъединить'), 'Ctrl + G / Ctrl + Shift + G'],
-      [t('Символ из ASCII-арта или группы'), t('Alt + клик или двойной клик')],
-      [t('Часть арта рамкой'), t('Alt + рамка или лассо (L)')],
-      [t('Перетащить без направляющих'), t('Ctrl + перетаскивание')],
-      [t('Сдвинуть фигуру во время рисования'), t('Удерживать Shift')],
-      [t('Поворот текста'), t('Снаружи угла')],
-      [t('Поворот с шагом 15°'), t('Shift + поворот')]
-    ];
-    openModal(
-      t('Работа с холстом'),
-      `<p>${t('Выбери группу на холсте и нажми «+» после последнего героя. В попапе можно искать героев и выбирать атрибут. Перетаскивай портреты внутри группы, чтобы менять их порядок; за название или свободное место перемещается вся группа. Esc отменяет перетаскивание, Ctrl+Z — готовую перестановку. На вкладке «Рисование» можно рисовать символами, а «ASCII-арты» превращают картинку или текст в редактируемый рисунок.')}</p><p>${t('Тяни объекты для перемещения. Любой угол выделения меняет размер. Удерживай <kbd>Shift</kbd>, чтобы сохранить пропорции. Для поворота текста тяни снаружи угла рамки или за круглую ручку; <kbd>Shift</kbd> задаёт шаг 15°. Точный угол можно ввести в свойствах. <kbd>Shift</kbd> + клик добавляет объект к выделению. Протяни рамку на пустом месте, чтобы выделить несколько объектов. <kbd>Alt</kbd> + клик выбирает весь слой рисунка. Двойной клик открывает редактирование текста.')}</p><h3>${t('Горячие клавиши')}</h3><div class="shortcuts-grid">${shortcuts.map(([text, key]) => `<div><span>${text}</span><kbd>${key}</kbd></div>`).join('')}</div><h3>${t('О сохранении')}</h3><p class="hint">${t('Проект сохраняется в этом браузере вместе со всеми сетками, слоями и подложкой. Перед обновлением сохраняется резервная копия. Нажми «Изменения сохранены» в шапке или «Версии проекта» в этой справке, чтобы скачать или восстановить сохранение. Очистка данных браузера удаляет локальные копии — для независимого хранения скачай файл проекта. Картинка конвертера и рисунок в отдельном окне сохранятся в проект только после добавления на холст.')}</p><p class="hint">${t('Превью приблизительное: файл Dota не хранит цвета и произвольные размеры шрифта. Поворот меняет расположение символов и сохраняется в Dota JSON. Можно загрузить локальный Radiance для более близкого отображения текста.')}</p><div class="help-community"><span class="help-community-icon">${icon('telegramLogo')}</span><div><strong>${t('Нашёл баг или есть идея?')}</strong><p>${t('Пиши в чат пользователей — отвечаем там же. Новости проекта — в канале.')}</p></div><div class="help-community-actions"><a class="button secondary" href="${COMMUNITY.chat}" target="_blank" rel="noreferrer">${icon('chat')}${t('Чат пользователей')}</a><a class="button secondary" href="${COMMUNITY.channel}" target="_blank" rel="noreferrer">${icon('news')}${t('Канал')}</a><button id="helpReport" type="button" class="button secondary">${icon('bug')}${t('Сообщить о баге')}</button></div></div><p><a class="source-link" href="https://github.com/linsisss/dota2-grid-toolkit" target="_blank" rel="noreferrer">${t('Исходный репозиторий ↗')}</a></p>`,
-      `<button id="helpTour" class="button secondary">${icon('sparkle')}${t('Обучение')}</button><button id="helpRecovery" class="button secondary">${icon('history')}${t('Версии проекта')}</button><button class="button primary" data-close>${t('Всё понятно')}</button>`,
-      'help', { icon: 'help', lead: `GridStudio ${esc(APP_VERSION)} · ${t('горячие клавиши и приёмы')}` }
-    );
-    staggerIn(document.querySelectorAll('#modal .shortcuts-grid > div'), { step: 14, max: 40, distance: 6 });
-    $('helpRecovery').onclick = openRecovery;
-    // src/EditorTour.jsx listens for this and walks through the editor again.
-    $('helpTour').onclick = () => { closeModal(); window.dispatchEvent(new CustomEvent('gridstudio:tour')); };
-    // «Чат и новости» with the report first (src/Community.jsx listens).
-    $('helpReport').onclick = () => { closeModal(); window.dispatchEvent(new CustomEvent(COMMUNITY_EVENT, { detail: { report: true } })); };
-  }
+  // «Работа с холстом» is a React window (src/EditorHelp.jsx).
+  function openHelp() { window.dispatchEvent(new CustomEvent('gridstudio:help')); }
 
   hydrateIcons();
   // The mode tabs' underline and the dock's active tool glide to the new one (styles/editor-motion.css).
@@ -3398,7 +3370,8 @@ export function createStudio(projectStorage, initial) {
     publishUI();
   }
   focusButton.onclick = () => setFocus(!focused);
-  setFocus(true);
+  // The properties stand beside the canvas where there is room for both.
+  setFocus(!window.matchMedia('(min-width: 1200px)').matches);
   // Typed or pasted glyphs the game never shows (Braille, box drawing, blocks, a few emoji):
   // say once per field, and again after the field was cleared of them.
   const invisibleWarned = new WeakSet();
@@ -3430,20 +3403,19 @@ export function createStudio(projectStorage, initial) {
   document
     .querySelectorAll('[data-tool]')
     .forEach((button) => (button.onclick = () => pickTool(button.dataset.tool)));
-  const tools = DRAWING_TOOLS;
-  $('drawingTools').innerHTML = tools
-    .map(
-      ([id, glyph, name]) =>
-        `<button data-tool="${id}" title="${t(name)}" aria-label="${t(name)}" aria-pressed="false">${glyph}<small>${t(name)}</small></button>`
-    )
-    .join('');
+  // What one draws with, by name; the shapes only as pictures under a heading that names the chosen one (2026-12-26: nineteen
+  // names of 10 px were cut to «Взять сим…», «Прямоуго…»).
+  const toolButton = ([id, mark, name], shape) => `<button data-tool="${id}"${shape ? ' class="is-shape"' : ''} title="${t(name)}" aria-label="${t(name)}" aria-pressed="false">${icon(mark)}${shape ? '' : `<span>${t(name)}</span>`}</button>`;
+  $('drawingTools').innerHTML = DRAWING_TOOLS.filter(([id]) => !SHAPE_TOOLS.has(id)).map((item) => toolButton(item)).join('')
+    + `<p class="drawing-shapes"><b>${t('Фигуры')}</b><span id="shapeName"></span></p>`
+    + DRAWING_TOOLS.filter(([id]) => SHAPE_TOOLS.has(id)).map((item) => toolButton(item, true)).join('');
   $('drawingTools')
     .querySelectorAll('[data-tool]')
     .forEach((button) => (button.onclick = () => pickTool(button.dataset.tool)));
   slideIndicator($('drawingTools'), 'button.active', { signal: abort.signal });
   // Category keys stay Russian (data.mjs); the names are shown in the page's language.
   $('symbolCategory').innerHTML = Object.keys(D.symbols)
-    .map((name) => `<option value="${esc(name)}">${esc(t(name))}</option>`)
+    .map((name) => `<option value="${esc(name)}">${esc(categoryName(name))}</option>`)
     .join('');
   $('symbolCategory').value = 'Геом';
   $('symbolCategory').onchange = renderSymbols;
@@ -3520,6 +3492,10 @@ export function createStudio(projectStorage, initial) {
   };
   $('addGroup').onclick = (event) => chooseGroup(event.currentTarget);
   $('emptyAddGroup').onclick = (event) => chooseGroup(event.currentTarget);
+  $('emptyMeta').onclick = () => openMeta();
+  // The tab's own click: it opens the panel with the brush and «Новый рисунок» too.
+  $('emptyDraw').onclick = () => $('tab-draw').click();
+  $('emptyImage').onclick = () => { $('tab-image').click(); $('imageInput').click(); };
   const templateRoles = () => chooseTemplate('roles');
   const templateMinimal = () => chooseTemplate('minimal');
   $('importButton').onclick = () => $('fileInput').click();
@@ -3539,7 +3515,7 @@ export function createStudio(projectStorage, initial) {
       closeContextMenu();
       previewView = { zoom, fit, x: viewport.scrollLeft, y: viewport.scrollTop };
       for (const node of document.querySelectorAll(
-        '.app-header, .studio-navigation, .library-panel, .inspector-panel, .editor-shell > :not(#canvasViewport):not(#closePreview):not(#previewBackground)'
+        '.app-header, .editor-toolbar, .library-panel, .inspector-panel, .editor-shell > :not(#canvasViewport):not(#closePreview):not(#previewBackground)'
       )) {
         previewInert.set(node, node.inert);
         node.inert = true;
@@ -3856,6 +3832,24 @@ export function createStudio(projectStorage, initial) {
   listen(viewport, 'wheel', (event) => {
     if (!preview && !event.ctrlKey && !event.metaKey && !(BRUSH_TOOLS.has(tool) && event.target === canvas)) fit = false;
   }, { passive: true });
+  // Two fingers move the canvas and bring it closer, with any tool; what the first finger had begun is dropped.
+  let fingers = null;
+  const between = ([a, b]) => ({ d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 });
+  listen(viewport, 'touchstart', (event) => {
+    if (preview || event.touches.length !== 2) { fingers = null; return; }
+    if (gesture) finishGesture(null, true);
+    fingers = { ...between(event.touches), zoom };
+  }, { passive: true });
+  listen(viewport, 'touchmove', (event) => {
+    if (!fingers || event.touches.length !== 2) return;
+    event.preventDefault();
+    const now = between(event.touches);
+    viewport.scrollLeft -= now.clientX - fingers.clientX;
+    viewport.scrollTop -= now.clientY - fingers.clientY;
+    setZoom(fingers.zoom * now.d / fingers.d, now);
+    fingers.clientX = now.clientX; fingers.clientY = now.clientY;
+  }, { passive: false });
+  for (const type of ['touchend', 'touchcancel']) listen(viewport, type, (event) => { if (event.touches.length < 2) fingers = null; });
   // A drag in the empty room around the canvas moves it, with any tool.
   listen(viewport, 'pointerdown', (event) => {
     if (preview || event.target !== viewport || event.button !== 0) return;
@@ -3864,6 +3858,7 @@ export function createStudio(projectStorage, initial) {
     viewport.setPointerCapture(event.pointerId);
     viewport.classList.add('room-panning');
     const move = (next) => {
+      if (fingers || next.pointerId !== event.pointerId) { start.x = next.clientX; start.y = next.clientY; start.left = viewport.scrollLeft; start.top = viewport.scrollTop; return; }
       viewport.scrollLeft = start.left - (next.clientX - start.x);
       viewport.scrollTop = start.top - (next.clientY - start.y);
     };
@@ -4360,6 +4355,7 @@ export function createStudio(projectStorage, initial) {
       return done;
     },
     openMeta,
+    openRecovery,
     closeMeta: () => { metaDialog = null; publishUI(); },
     chooseGroup,
     closeGroupChoice: () => { groupChoice = null; publishUI(); },
@@ -4452,6 +4448,11 @@ export function createStudio(projectStorage, initial) {
         group.heroIds = [...new Set([...group.heroIds, ...ids.filter((id) => heroById.has(id))])];
         selected = new Set([group.id]);
       });
+    },
+    clearHeroes: () => {
+      const group = doc.entities.find((e) => e.id === pickerGroupId);
+      if (!group?.heroIds.length || !editable(group)) return;
+      commit(() => { group.heroIds = []; selected = new Set([group.id]); });
     },
     startRotation,
     rotateSelection: (delta) => {

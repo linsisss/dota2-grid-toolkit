@@ -8,8 +8,8 @@ import { track } from '../site-stats.js';
 // and can be edited; the captcha comes only where reports need no sign-in (grids, backgrounds).
 // `send(reason, captcha)` sends it; the moderators see it in the Telegram topic and the admin panel.
 export const REPORT_REASONS = {
-  grid: ['Чужая работа без указания автора', 'Оскорбления или 18+ без пометки', 'Спам или реклама', 'Сетка не работает в игре'],
-  background: ['Чужая работа без указания автора', 'Оскорбления или 18+ без пометки', 'Спам или реклама', 'Не работает в игре'],
+  grid: ['Оскорбления или 18+ без пометки', 'Спам или реклама', 'Сетка не работает в игре'],
+  background: ['Оскорбления или 18+ без пометки', 'Спам или реклама', 'Не работает в игре'],
   guide: ['Реклама или спам', 'Оскорбления', 'Вредный или подозрительный файл', 'Неправда, которая может навредить аккаунту'],
   comment: ['Оскорбления', 'Спам или реклама', 'Не по теме']
 };

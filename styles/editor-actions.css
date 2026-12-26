@@ -346,7 +346,7 @@
   animation: focus-content-enter 200ms var(--motion-ease);
 }
 .art-dialog::backdrop {
-  background: #0b0912b8;
+  background: #0f0f13b8;
 }
 .art-dialog-heading {
   display: flex;
@@ -479,13 +479,13 @@
   place-content: center;
   justify-items: center;
   gap: 3px;
-  background: #15141a80;
+  background: #1e1e2480;
   color: var(--text);
   text-align: center;
 }
 .art-adult-cover b { font-size: 15px; letter-spacing: .06em; }
 .art-adult-cover small { color: var(--muted); font-size: 11px; }
-.art-adult-cover.is-asking { gap: 10px; padding: 20px; background: #15141ab3; }
+.art-adult-cover.is-asking { gap: 10px; padding: 20px; background: #1e1e24b3; }
 .art-adult-cover.is-asking b { font-size: 20px; letter-spacing: 0; }
 .art-adult-cover.is-asking p { margin: 0; max-width: 42ch; color: var(--muted); font-size: 13px; }
 .art-adult-cover.is-asking div { display: flex; gap: 10px; margin-top: 4px; }

@@ -157,7 +157,7 @@ export default function CursorCreator({ cur, onClose }) {
         <div className="cur-stage-foot">
           <label className="custom-toggle"><input type="checkbox" role="switch" checked={guideOn} onChange={(event) => { setGuideOn(event.target.checked); try { localStorage.setItem(GUIDE, event.target.checked ? '1' : '0'); } catch { /* This visit only. */ } }}/>
             <span><b>{t('Курсор Dota под картинкой')}</b><small>{t('Бледная подсказка размера и места')}</small></span></label>
-          <span className="cur-hot-line">{t('Клик: {x}, {y}', { x: hot[0], y: hot[1] })}{draft?.hot ? <> · <button type="button" className="catalog-link" onClick={() => change({ hot: null }, { now: true })}>{t('как в Dota')}</button></> : ` · ${t('как в Dota')}`}</span>
+          <span className="cur-hot-line">{t('Клик: {x}, {y}', { x: hot[0], y: hot[1] })}{draft?.hot ? <>, <button type="button" className="catalog-link" onClick={() => change({ hot: null }, { now: true })}>{t('как в Dota')}</button></> : `, ${t('как в Dota')}`}</span>
         </div>
         <p className="custom-hint cur-tip">{t('Тяни картинку, колесо — масштаб. Кружок — точка, которой курсор кликает: тяни его или двигай стрелками.')}</p>
         {error && <Notice error>{error}</Notice>}

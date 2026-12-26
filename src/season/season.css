@@ -1,7 +1,7 @@
 /* The New Year season on every page (scripts/season.mjs sets data-season and data-lights on <html>): snow on
    the mark, a small string of lights along the top edge, the switch that puts it all out. Kept quiet on
    purpose (the owner, 2026-12-24: «небольшой, но чтобы не заёбывало»): nothing falls or moves over the content, every
-   other bulb dims slowly. The home page's own scene is src/landing/winter.css. */
+   other bulb dims slowly. The home page's own scene is src/landing/home.css. */
 :root[data-season=new-year][data-lights=on] :is(.catalog-brand > svg, .landing-brand > svg, .brand-mark svg) { background:url('../../assets/season/mark-snow.svg') center / contain no-repeat; }
 
 .season-garland { position:absolute; z-index:3; top:0; left:0; right:0; height:33px; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .5s; }
@@ -10,10 +10,10 @@
 .season-garland i + i { background-image:url('../../assets/season/garland-lights.svg'); animation:season-breathe 7s ease-in-out infinite; }
 @keyframes season-breathe { 50% { opacity:.45; } }
 
-.season-switch { display:inline-grid; place-items:center; flex:none; width:40px; height:40px; padding:0; border:1px solid #ffffff14; border-radius:12px; background:#ffffff0a; color:#8d859c; cursor:pointer; transition:background-color .2s, border-color .2s; }
+.season-switch { display:inline-grid; place-items:center; flex:none; width:40px; height:40px; padding:0; border:1px solid #ffffff14; border-radius:12px; background:#ffffff0a; color:#9492a3; cursor:pointer; transition:background-color .2s, border-color .2s; }
 .season-switch:hover { border-color:#ffffff26; background:#ffffff14; }
-.season-switch:focus-visible { outline:2px solid #c4b5ed; outline-offset:2px; }
-.season-switch-cap { fill:#8d859c; }
+:root[data-keys] .season-switch:focus-visible { outline:2px solid #c4b5ed; outline-offset:2px; }
+.season-switch-cap { fill:#9492a3; }
 .season-switch-bulb { fill:#4a4359; transition:fill .3s; }
 .season-switch svg { overflow:visible; transition:filter .3s; }
 :root[data-lights=on] .season-switch-bulb { fill:#ffcf7a; }
@@ -23,6 +23,10 @@
 @media (max-width:700px) { .home-nav { position:relative; } .home-nav .season-switch { position:absolute; right:20px; top:14px; width:34px; height:34px; border-radius:10px; } }
 @media (max-width:560px) { .catalog-nav { position:relative; } .catalog-nav .season-switch { position:absolute; right:20px; top:14px; width:34px; height:34px; border-radius:10px; } }
 @media (prefers-reduced-motion:reduce) { .season-garland, .season-garland i + i { animation:none; transition:none; } }
+/* The page's top row steps down from under the string. */
+.catalog-page:not(.home-page) .shell-top { transition:padding-top .3s; }
+:root[data-lights=on] .catalog-page:not(.home-page) .shell-top { padding-top:42px; }
+@media (max-width:760px) { :root[data-lights=on] .catalog-page:not(.home-page) .shell-top { padding-top:34px; } }
 @media print { .season-garland, .season-switch { display:none; } }
 /* The editor: only the snow on its mark, no string of lights over the work. */
 body:has(.app-header) .season-garland { display:none; }

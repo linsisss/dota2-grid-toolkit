@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { openPage } from '../site/go.js';
 import { Icon, Notice } from '../catalog/Common.jsx';
 import { useAccount } from '../catalog/Account.jsx';
+import { LoadError } from '../StateBlock.jsx';
+import { ShellTop } from '../shell/SiteShell.jsx';
 import { GUIDE_CATEGORIES, GUIDE_LIMITS, normalizeGuideDoc } from '../../scripts/guide-document.mjs';
 import { t, translateMessage } from '../../scripts/i18n.mjs';
 import { GUIDES_PATH, guidesAPI, uploadMedia } from './api.js';
@@ -88,7 +91,7 @@ export default function GuideWrite({ id: startId }) {
     setSending(true); setError('');
     try {
       if (!(await store())) throw new Error(t('Черновик не сохранился. Попробуй ещё раз.'));
-      if (foreign) { await guidesAPI(`/${meta.current.id}/publish`, { method: 'POST', body: {} }); dirty.current = false; return location.assign(`${GUIDES_PATH}?id=${meta.current.id}`); }
+      if (foreign) { await guidesAPI(`/${meta.current.id}/publish`, { method: 'POST', body: {} }); dirty.current = false; return openPage(`${GUIDES_PATH}?id=${meta.current.id}`); }
       await guidesAPI(`/${meta.current.id}/submit`, { method: 'POST', body: {} });
       track('guides.write', { action: 'submit' });
       setSent(true); scrollTo({ top: 0, behavior: 'smooth' });
@@ -98,8 +101,8 @@ export default function GuideWrite({ id: startId }) {
   if (!auth.user) return auth.loading ? <p role="status">{t('Загружаем…')}</p> : <section className="catalog-empty guide-empty"><Icon name="penLine" size={30}/>
     <h1>{t('Войди, чтобы писать гайды')}</h1><p>{t('Гайды привязаны к аккаунту: черновик сохраняется в аккаунте, а бот напишет, когда гайд проверят.')}</p>
     <button className="catalog-button primary" onClick={() => auth.requestLogin(t('Войди, чтобы написать гайд.'))}><Icon name="user"/>{t('Войти')}</button></section>;
-  if (error && !loaded) return <section className="catalog-empty guide-empty"><h1>{t('Гайд не открылся')}</h1><p>{error}</p><a className="catalog-button" href={`${GUIDES_PATH}?mine=1`}>{t('Мои гайды')}</a></section>;
-  if (!loaded) return <p role="status">{t('Открываем черновик…')}</p>;
+  if (error && !loaded) return <LoadError error={error} level="h1"><a className="catalog-button" href={`${GUIDES_PATH}?mine=1`}><Icon name="guideBook"/>{t('Мои гайды')}</a></LoadError>;
+  if (!loaded) return <div className="guide-write is-holding" role="status" aria-label={t('Открываем черновик…')}><i className="skeleton"/><i className="skeleton"/><i className="skeleton"/></div>;
   if (sent) return <section className="catalog-empty guide-empty guide-sent"><span className="win-icon" aria-hidden="true"><Icon name="check"/></span>
     <h1>{t('Гайд отправлен на проверку')}</h1><p>{loaded.published ? t('Пока модератор смотрит правки, на сайте остаётся прежняя версия. Бот напишет в Telegram, когда их проверят.') : t('Модератор прочитает его и проверит файлы. Бот напишет в Telegram, когда гайд опубликуют.')}</p>
     <div className="catalog-actions"><a className="catalog-button" href={`${GUIDES_PATH}?mine=1`}>{t('Мои гайды')}</a><a className="catalog-button primary" href={GUIDES_PATH}>{t('Все гайды')}</a></div></section>;
@@ -107,8 +110,9 @@ export default function GuideWrite({ id: startId }) {
   const pictures = images(doc, media);
   const status = { idle: '', waiting: t('Есть несохранённые изменения'), saving: t('Сохраняем черновик…'), saved: t('Черновик сохранён'), error: save.text }[save.state];
   return <section className="guide-write">
-    {foreign ? <a className="guide-back" href={`${GUIDES_PATH}?id=${startId}`}><Icon name="back" size={16}/>{t('К гайду')}</a>
-      : <a className="guide-back" href={`${GUIDES_PATH}?mine=1`}><Icon name="back" size={16}/>{t('Мои гайды')}</a>}
+    <ShellTop>{foreign ? <a className="catalog-back" href={`${GUIDES_PATH}?id=${startId}`}><Icon name="back" size={18}/>{t('К гайду')}</a>
+      : <a className="catalog-back" href={`${GUIDES_PATH}?mine=1`}><Icon name="back" size={18}/>{t('Мои гайды')}</a>}
+      <span className={`guide-save is-${save.state}`} role="status">{save.state === 'saved' && <Icon name="check" size={16}/>}{status}</span></ShellTop>
     {foreign && <div className="guide-banner is-wait"><Icon name="shield" size={17}/><span>Ты правишь гайд «{loaded.author?.name || 'пользователя'}» как администратор. «Опубликовать» выложит изменения сразу, без проверки; автору придёт сообщение от бота.</span></div>}
     {loaded.status === 'rejected' && loaded.reason && <div className="guide-banner is-bad"><Icon name="alert" size={17}/><span>{t('Не прошёл проверку: {reason}', { reason: loaded.reason })} {t('Исправь и отправь снова.')}</span></div>}
     {loaded.status === 'pending' && <div className="guide-banner is-wait"><Icon name="clock" size={17}/><span>{t('Гайд на проверке. Если изменить его, он вернётся в черновик — потом отправь снова.')}</span></div>}
@@ -122,7 +126,6 @@ export default function GuideWrite({ id: startId }) {
         <button type="button" className="guide-modding-switch" aria-pressed={modding} disabled={kept && !admin}
           title={kept && !admin ? t('Убрать пометку может только модератор') : undefined} onClick={() => change({ modding: !modding })}>
           <span className="guide-modding-mark" aria-hidden="true">!</span>{t('Используется модификация файлов игры')}</button>
-        <span className={`guide-save is-${save.state}`} role="status">{save.state === 'saved' && <Icon name="check" size={14}/>}{status}</span>
       </div>
     </div>
     <div className={`guide-write-body${preview ? ' is-preview' : ''}`}>
@@ -139,7 +142,7 @@ export default function GuideWrite({ id: startId }) {
     <div className="guide-write-actions">
       <p className="catalog-muted">{foreign ? 'Правки администратора публикуются без очереди.' : t('Перед публикацией гайд проверит модератор: без рекламы, чужих аккаунтов и вредных файлов.')}</p>
       <button type="button" className="catalog-button" onClick={() => setPreview((value) => !value)}><Icon name={preview ? 'penLine' : 'eye'}/>{preview ? t('Вернуться к тексту') : t('Предпросмотр')}</button>
-      <button type="button" className="catalog-button primary" disabled={sending || !!uploads} onClick={submit}><Icon name="send"/>{sending ? t('Отправляем…') : uploads ? t('Загружаем файлы…') : foreign ? 'Опубликовать' : t('Отправить на проверку')}</button>
+      <button type="button" className="catalog-button primary" disabled={sending || !!uploads} onClick={submit}>{sending ? t('Отправляем…') : uploads ? t('Загружаем файлы…') : foreign ? 'Опубликовать' : t('Отправить на проверку')}</button>
     </div>
   </section>;
 }

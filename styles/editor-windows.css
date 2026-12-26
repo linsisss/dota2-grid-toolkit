@@ -5,7 +5,7 @@
 :is(#modal, .drawing-dialog, .hero-picker, .art-dialog, .artwork-optimizer, .image-dialog) {
   border: 1px solid var(--win-line); border-radius: 20px; background: var(--win-glass); box-shadow: var(--win-shadow); color: var(--win-ink);
 }
-:is(#modal, .drawing-dialog, .hero-picker, .art-dialog, .artwork-optimizer, .image-dialog)::backdrop { background: #08060dc4; backdrop-filter: blur(5px); }
+:is(#modal, .drawing-dialog, .hero-picker, .art-dialog, .artwork-optimizer, .image-dialog)::backdrop { background: #0c0c10c4; backdrop-filter: blur(5px); }
 
 /* Headers: the tile, the title and its line on the glow. */
 :is(#modal, .artwork-optimizer) .modal-header,
@@ -22,7 +22,7 @@
 .drawing-heading { gap: 14px; }
 :is(.picker-close, .art-dialog-heading .icon-button) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px;
   background: #ffffff0a; color: var(--win-muted); font-size: 20px; line-height: 1; transition: background-color .2s, color .2s, rotate .35s var(--win-spring); }
-:is(.picker-close, .art-dialog-heading .icon-button):hover { background: #ffffff16; color: var(--win-ink); rotate: 90deg; }
+:is(.picker-close, .art-dialog-heading .icon-button):hover { background: #ffffff16; color: var(--win-ink); }
 
 /* Bodies of the small windows: calm text, labels as small capitals, deep fields that glow on focus. */
 #modal:not([data-view='help']) .modal-body { padding: 18px 22px 10px; color: var(--win-text); font-size: 13.5px; line-height: 1.6; }
@@ -37,8 +37,8 @@
 #modal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea) { padding-inline-end: 13px; }
 #modal .modal-body > :is(input, textarea, select) { width: 100%; }
 #modal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):hover { border-color: #ffffff26; }
-#modal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):focus,
-#modal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):focus-visible { outline: none; border-color: #c4b5ed99; box-shadow: 0 0 0 4px #c4b5ed1f; background-color: #18141f; }
+:root[data-keys] #modal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):focus,
+:root[data-keys] #modal :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):focus-visible { outline: none; border-color: #c4b5ed99; box-shadow: 0 0 0 4px #c4b5ed1f; background-color: #18141f; }
 #modal textarea { min-height: 150px; resize: vertical; line-height: 1.5; }
 #modal textarea::placeholder, #modal input::placeholder { color: #8d84a0; }
 #modal .glyph-replace-to { font-size: 22px; text-align: center; }
@@ -60,7 +60,7 @@
 /* Download: three counters as cards with their icons, an all-clear chip, warnings as amber cards. */
 #modal .export-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0 14px; }
 #modal .export-summary > div { position: relative; display: grid; align-content: start; padding: 14px 14px 12px; border: 1px solid #ffffff12; border-radius: 14px;
-  background: radial-gradient(120% 120% at 0% 0%, #c4b5ed14, transparent 60%), #ffffff05; color: var(--win-muted); font-size: 10.5px; font-weight: 650; letter-spacing: .08em; }
+  background: #ffffff05; color: var(--win-muted); font-size: 10.5px; font-weight: 650; letter-spacing: .08em; }
 #modal .export-summary > div > svg { position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; color: #c4b5ed99; }
 #modal .export-summary strong { margin: 0 0 4px; color: var(--win-ink); font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 #modal .export-ok { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 14px; padding: 6px 12px 6px 9px; border-radius: 99px; background: #7fd1a01a; box-shadow: inset 0 0 0 1px #7fd1a033; color: #a6e3bd; font-size: 12px; }
@@ -125,7 +125,7 @@
 #modal .recovery-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid #ffffff12; border-radius: 14px; background: #ffffff05;
   transition: border-color .2s, background-color .2s; }
 #modal .recovery-row:hover { border-color: #ffffff22; background: #ffffff0a; }
-#modal .recovery-row:first-child { border-color: #c4b5ed4d; background: radial-gradient(120% 140% at 0% 0%, #c4b5ed1a, transparent 60%), #ffffff05; }
+#modal .recovery-row:first-child { border-color: #c4b5ed4d; background: #ffffff05; }
 #modal .recovery-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff12; color: var(--win-muted); }
 #modal .recovery-row:first-child .recovery-icon { color: var(--win-accent); background: #c4b5ed24; box-shadow: inset 0 0 0 1px #c4b5ed40; }
 #modal .recovery-icon svg { width: 18px; height: 18px; }
@@ -154,15 +154,15 @@
 }
 :is(#modal, .artwork-optimizer) .modal-footer .button svg { flex: none; width: 16px; height: 16px; }
 :is(#modal, .artwork-optimizer, .hero-picker, .drawing-dialog, .art-dialog) :is(.modal-footer, .picker-footer, .drawing-footer, .art-dialog-footer, .text-art-footer) .button.primary:not(:disabled) {
-  border-color: transparent; background: linear-gradient(180deg, #d4c8f5, #bba9ec); color: #231b35; box-shadow: 0 12px 28px -12px #c4b5edcc, inset 0 1px 0 #ffffff59;
+  border-color: transparent; background: #c4b5ed; color: #1c1728; box-shadow: none;
 }
-#modal .modal-footer .button.primary.danger { background: linear-gradient(180deg, #ffa3ab, #f0808c); color: #2a0f14; box-shadow: 0 12px 28px -12px #ff8a95cc, inset 0 1px 0 #ffffff59; }
+#modal .modal-footer .button.primary.danger { background: linear-gradient(180deg, #ffa3ab, #f0808c); color: #2a0f14; box-shadow: 0 12px 28px -12px #ff8a95cc; }
 :is(#modal, .artwork-optimizer) .modal-footer .button.secondary { border: 1px solid #ffffff14; background: #ffffff0a; color: var(--win-ink); }
 :is(#modal, .artwork-optimizer) .modal-footer .button.secondary:hover { background: #ffffff14; }
 :is(.picker-footer, .drawing-footer, .art-dialog-footer) { border-top: 1px solid #ffffff0f; background: linear-gradient(180deg, transparent, #0000001f); }
 
 /* Optimization: its counters as the download's cards. */
-.artwork-optimizer .optimizer-stats > span { border-radius: 14px; background: radial-gradient(120% 120% at 0% 0%, #c4b5ed14, transparent 60%), #ffffff05; box-shadow: inset 0 0 0 1px #ffffff12; }
+.artwork-optimizer .optimizer-stats > span { border-radius: 14px; background: #ffffff05; box-shadow: inset 0 0 0 1px #ffffff12; }
 .artwork-optimizer .optimizer-comparison canvas { border-radius: 12px; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -183,7 +183,7 @@
 
 /* «Помощь»: where to send a bug or an idea (scripts/community.mjs) — a card under the tips. */
 #modal .help-community { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; margin: 18px 0 14px; padding: 14px;
-  border: 1px solid #c4b5ed29; border-radius: 16px; background: radial-gradient(120% 140% at 0% 0%, #c4b5ed17, transparent 60%), #ffffff05; }
+  border: 1px solid #c4b5ed29; border-radius: 16px; background: #ffffff05; }
 #modal .help-community-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #c4b5ed1f; box-shadow: inset 0 0 0 1px #c4b5ed33; color: #c4b5ed; }
 #modal .help-community-icon svg { width: 22px; height: 22px; }
 #modal .help-community strong { color: var(--win-ink); font-size: 14px; font-weight: 650; }
@@ -203,7 +203,7 @@
 #modal .canvas-font-option[aria-pressed='true'] { border-color: #c4b5ed; background: #c4b5ed14; }
 #modal .canvas-font-option b { font-size: 20px; font-weight: 600; line-height: 1.2; }
 #modal .canvas-font-option[data-canvas-font=''] b { font-family: StudioRadiance, sans-serif; }
-#modal .canvas-font-option small { color: var(--win-muted, #afa7bf); font-size: 12px; }
+#modal .canvas-font-option small { color: var(--win-muted, #aaa8b8); font-size: 12px; }
 
 /* «Экспортировать PNG» (app.mjs openPngExport): the picture on top — on a checkerboard when it is
    transparent — then the look as cards and the options as small chips. In the download window the
@@ -224,8 +224,8 @@
 #modal .png-chip input:disabled { cursor: not-allowed; }
 #modal .png-chip span { display: grid; place-items: center; min-width: 44px; min-height: 32px; padding: 0 12px; border-radius: 8px; color: var(--win-text); font-size: 13px; font-weight: 600; transition: background-color .2s, color .2s; }
 #modal .png-chip:hover span { color: var(--win-ink); background: #ffffff0a; }
-#modal .png-chip input:checked + span { background: linear-gradient(180deg, #d4c8f5, #bba9ec); color: #231b35; }
-#modal .png-chip input:focus-visible + span { box-shadow: 0 0 0 3px #c4b5ed66; }
+#modal .png-chip input:checked + span { background: #c4b5ed; color: #1c1728; }
+:root[data-keys] #modal .png-chip input:focus-visible + span { box-shadow: 0 0 0 3px #c4b5ed66; }
 #modal .png-chip input:disabled + span { opacity: .4; }
 #modal .png-size { margin: 14px 0 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #modal .export-footer-side { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -3,10 +3,10 @@ const assert=require('node:assert/strict');
 
 test('Telegram avatar uses the current photo, returns a bounded PNG and keeps the token out of public data',async()=>{
  const {telegramAvatar}=await import('../server/telegram-profile.mjs');const {createCanvas,loadImage}=await import('@napi-rs/canvas');
- const source=createCanvas(160,120);source.getContext('2d').fillRect(0,0,160,120);
- const api={getUserProfilePhotos:async options=>{assert.deepEqual(options,{user_id:7,limit:1});return {photos:[[{file_id:'small',width:40},{file_id:'current',width:160},{file_id:'large',width:640}]]};},getFile:async options=>{assert.equal(options.file_id,'current');return {file_path:'photos/file_1.jpg'};}};
- const bytes=await telegramAvatar(api,'test-token',7,async(url,options)=>{assert.equal(url,'https://api.telegram.org/file/bottest-token/photos/file_1.jpg');assert.equal(options.redirect,'error');return new Response(source.toBuffer('image/png'));});
- const image=await loadImage(bytes);assert.equal(image.width,96);assert.equal(image.height,96);assert.equal(bytes.includes(Buffer.from('test-token')),false);
+ const source=createCanvas(640,480);source.getContext('2d').fillRect(0,0,640,480);
+ const api={getUserProfilePhotos:async options=>{assert.deepEqual(options,{user_id:7,limit:1});return {photos:[[{file_id:'small',width:40},{file_id:'middle',width:160},{file_id:'current',width:640}]]};},getFile:async options=>{assert.equal(options.file_id,'current');return {file_path:'photos/file_1.jpg'};}};
+ const photo=await telegramAvatar(api,'test-token',7,async(url,options)=>{assert.equal(url,'https://api.telegram.org/file/bottest-token/photos/file_1.jpg');assert.equal(options.redirect,'error');return new Response(source.toBuffer('image/png'));});
+ for(const [name,side] of [['small',128],['large',512]]){const image=await loadImage(photo[name]);assert.equal(image.width,side);assert.equal(image.height,side);assert.equal(photo[name].includes(Buffer.from('test-token')),false);}
 });
 test('hidden/missing Telegram photos produce a fallback, unsafe paths and non-images are rejected',async()=>{
  const {telegramAvatar}=await import('../server/telegram-profile.mjs');

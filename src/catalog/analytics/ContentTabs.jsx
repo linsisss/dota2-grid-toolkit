@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import { catalogAPI, CATALOG_PATH, CUSTOMIZE_PATH, GUIDES_PATH } from '../api.js';
 import { Notice } from '../Common.jsx';
 import { BarList, Card, Columns, DaysTable, LineChart, SERIES, Table, Tile, dateOf, decimal, duration, percent } from './charts.jsx';
-import { PLACE_LABELS, label } from './labels.js';
 import { useReport } from './use-report.js';
 
-// «Контент», «Ошибки», «Реклама» and «Метрика» of «Аналитика» (AdminAnalytics.jsx; server/analytics.mjs
-// content, errors, ads; server/metrika.mjs).
+// «Контент», «Ошибки» and «Метрика» of «Аналитика» (AdminAnalytics.jsx; server/analytics.mjs
+// content, errors; server/metrika.mjs).
 const link = (href, text) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
 
 // What Dotadle's hero search did not find this week (server/dotadle.mjs miss): candidates for nicknames in ALIASES.
@@ -14,7 +13,7 @@ function DotadleMisses() {
   const [items, setItems] = useState(null);
   useEffect(() => { catalogAPI('/admin/dotadle/misses').then((value) => setItems(value.items)).catch(() => setItems([])); }, []);
   if (!items) return null;
-  return <Card title="Dotadle: поиск не нашёл" hint="за 7 дней · что вводили и кого потом выбрали — кандидаты в клички">
+  return <Card title="Dotadle: поиск не нашёл" hint="за 7 дней, что вводили и кого потом выбрали — кандидаты в клички">
     <BarList name="dotadle-misses" share={false} unit=" раз" rows={items.map((row) => ({ key: `${row.text}:${row.hero}`, label: `«${row.text}»${row.name ? ` → ${row.name}` : ''}`, value: row.count }))} empty="Пока пусто: всё, что вводили, нашлось."/></Card>;
 }
 
@@ -29,8 +28,8 @@ function Repeats({ data }) {
       return <Card key={kind} title={title} hint="кто скачал тот же файл ещё раз в другой день">
         <div className="an-tiles is-strip">
           <Tile label="Скачивали" value={k.visitors} good="none"/>
-          <Tile label={`В разные дни${k.visitors ? ` · ${percent(k.onTwoDays / k.visitors, 1)}` : ''}`} value={k.onTwoDays} good="none"/>
-          <Tile label={`Тот же файл снова${k.visitors ? ` · ${percent(k.sameAgain / k.visitors, 1)}` : ''}`} value={k.sameAgain} good="none"/>
+          <Tile label={`В разные дни${k.visitors ? `, ${percent(k.onTwoDays / k.visitors, 1)}` : ''}`} value={k.onTwoDays} good="none"/>
+          <Tile label={`Тот же файл снова${k.visitors ? `, ${percent(k.sameAgain / k.visitors, 1)}` : ''}`} value={k.sameAgain} good="none"/>
           <Tile label="Через, дней (медиана)" value={k.medianGap} good="none"/>
         </div>
         <Table name={`repeats-${kind}`} bar="visitors" limit={10} empty="Пока никто не скачивал заново" rows={k.top.map((row) => ({ ...row, key: row.id }))}
@@ -92,30 +91,13 @@ export function ErrorsTab({ data }) {
     <div className="an-grid">
       <Card wide title="Ошибки по дням" table={<DaysTable days={data.days} series={lines} name="errors-days"/>}><LineChart days={data.days} series={lines} area={false}/></Card>
       <Card wide title="Ошибки скриптов" hint="по сообщению и месту в коде; версия — последняя, где видели"><Table name="js-errors" bar="count" columns={[{ key: 'message', label: 'Сообщение' }, { key: 'place', label: 'Где' },
-        { key: 'count', label: 'Раз', num: true }, { key: 'visitors', label: 'У скольких', num: true }, { key: 'page', label: 'Страница' }, { key: 'version', label: 'Версия' }, { key: 'last', label: 'Последний раз', format: when }]}
+        { key: 'count', label: 'Раз', num: true }, { key: 'visitors', label: 'У скольких', num: true }, { key: 'page', label: 'Страница', format: (_, r) => r.pageLabel || '—' }, { key: 'version', label: 'Версия' }, { key: 'last', label: 'Последний раз', format: when }]}
         rows={data.js.map((row) => ({ ...row, id: row.key }))} empty="Ошибок скриптов не было"/></Card>
       <Card wide title="Неудачные запросы к API" hint="адрес и ответ; 0 — нет связи"><Table name="api-errors" bar="count" columns={[{ key: 'place', label: 'Адрес' }, { key: 'status', label: 'Ответ', sort: (r) => Number(r.key.split('|')[1]), format: (_, r) => r.key.split('|')[1] },
-        { key: 'count', label: 'Раз', num: true }, { key: 'visitors', label: 'У скольких', num: true }, { key: 'page', label: 'Страница' }, { key: 'last', label: 'Последний раз', format: when }]}
+        { key: 'count', label: 'Раз', num: true }, { key: 'visitors', label: 'У скольких', num: true }, { key: 'page', label: 'Страница', format: (_, r) => r.pageLabel || '—' }, { key: 'last', label: 'Последний раз', format: when }]}
         rows={data.api.map((row) => ({ ...row, id: row.key }))} empty="Неудачных запросов не было"/></Card>
       <Card wide title="Ошибки сервера" hint="ответы 5xx нашего API"><Table name="server-errors" bar="count" columns={[{ key: 'place', label: 'Запрос' }, { key: 'status', label: 'Ответ', format: (_, r) => r.key.split('|')[1] },
         { key: 'count', label: 'Раз', num: true }, { key: 'last', label: 'Последний раз', format: when }]} rows={data.server.map((row) => ({ ...row, id: row.key }))} empty="Сервер не ошибался"/></Card>
-    </div>
-  </>;
-}
-
-export function AdsTab({ data }) {
-  const views = data.places.reduce((sum, row) => sum + row.views, 0), clicks = data.places.reduce((sum, row) => sum + row.clicks, 0);
-  return <>
-    <div className="an-tiles">
-      <Tile label="Показы" value={views} good="none" hint="баннер виден хотя бы наполовину; раз за сессию на месте"/><Tile label="Клики" value={clicks} good="none"/>
-      <Tile label="CTR" value={views ? clicks / views : 0} format={(n) => percent(n, 2)} good="none"/>
-      <Tile label="Клики по «Здесь может быть ваша реклама»" value={data.targets.offer || 0} good="none" hint="за последние 90 дней"/>
-    </div>
-    <div className="an-grid">
-      <Card wide title="По местам"><Table name="spot-places" bar="views" columns={[{ key: 'label', label: 'Место' }, { key: 'views', label: 'Показы', num: true }, { key: 'viewers', label: 'Людей·дней', num: true },
-        { key: 'clicks', label: 'Клики', num: true }, { key: 'ctr', label: 'CTR', num: true, format: (n) => percent(n, 2) }]} rows={data.places.map((row) => ({ ...row, key: row.place, label: label(PLACE_LABELS, row.place) }))} empty="Показов не было"/></Card>
-      <Card title="Показы по дням" table={<DaysTable days={data.days} series={[{ key: 'v', label: 'Показы', values: data.series.views }]} name="spot-views"/>}><Columns days={data.days} values={data.series.views} label="показов"/></Card>
-      <Card title="Клики по дням" table={<DaysTable days={data.days} series={[{ key: 'c', label: 'Клики', values: data.series.clicks }]} name="spot-clicks"/>}><Columns days={data.days} values={data.series.clicks} label="кликов" color={SERIES[1]}/></Card>
     </div>
   </>;
 }
@@ -125,7 +107,9 @@ const METRIKA_HOWTO = ['Открой oauth.yandex.ru → «Создать при
   'Войди тем аккаунтом Яндекса, у которого есть доступ к счётчику 113559366, и получи токен: https://oauth.yandex.ru/authorize?response_type=token&client_id=<ID приложения>.',
   'Впиши токен в shared/catalog.env строкой METRIKA_TOKEN=<токен> (для dev — dev/shared/catalog.env).',
   'Перезапусти API: systemctl restart gridstudio-api (dev — gridstudio-dev-api). Токен остаётся на сервере и в браузер не попадает.'];
-const mrows = (report, metric = 'visits', name = (v) => v) => (report?.rows || []).map((row, i) => ({ key: `${row.name}:${i}`, label: name(row.name) || 'Не определено', value: row.values[metric] || 0 }));
+const capital = (text) => String(text || '').replace(/^[а-яё]/, (c) => c.toUpperCase());
+const isoDate = (value) => new Date(`${value}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const mrows = (report, metric = 'visits', name = capital) => (report?.rows || []).map((row, i) => ({ key: `${row.name}:${i}`, label: name(row.name) || 'Не определено', value: row.values[metric] || 0 }));
 function MetrikaBlock({ title, hint, report, wide, children }) {
   return <Card title={title} hint={hint} wide={wide}>{report?.error ? <Notice error>{report.error}</Notice> : !report ? <p className="an-empty">Нет данных</p> : children}</Card>;
 }
@@ -139,7 +123,7 @@ export function MetrikaTab({ query, denied }) {
   const r = data.reports, sum = r.summary?.rows?.[0]?.values || {};
   const daily = r.daily?.rows || [], days = daily.map((row) => Math.floor(Date.parse(`${row.name}T00:00:00Z`) / 86_400_000));
   return <div className={`an-body${busy ? ' is-busy' : ''}`}>
-    <p className="an-period">Данные Яндекс Метрики (счётчик {data.counter}) за {data.date1} — {data.date2}; обновляются раз в час · фильтры устройства и источника сюда не применяются</p>
+    <p className="an-period">Данные Яндекс Метрики (счётчик {data.counter}) за {isoDate(data.date1)} – {isoDate(data.date2)}; обновляются раз в час; фильтры устройства и источника сюда не применяются</p>
     {r.summary?.error ? <Notice error>{r.summary.error}</Notice> : <div className="an-tiles">
       <Tile label="Визиты" value={sum.visits} good="none"/><Tile label="Посетители" value={sum.users} good="none"/><Tile label="Просмотры" value={sum.pageviews} good="none"/>
       <Tile label="Отказы" value={(sum.bounceRate || 0) / 100} format={(n) => percent(n, 1)} good="none"/><Tile label="Глубина" value={sum.pageDepth} format={(n) => decimal(n, 2)} good="none" hint="страниц за визит"/>

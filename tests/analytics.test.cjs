@@ -188,7 +188,7 @@ test('session numbers in SQL match the arithmetic; reports for every tab; funnel
   assert.equal(customize.byDevice.phone[4].visitors, 1);
   assert.deepEqual(analytics.report('funnels', p, { device: 'desktop' }).funnels[0].steps.map((s) => s.visitors), [7, 1, 0, 0, 0]);
 
-  for (const tab of ['overview', 'sources', 'audience', 'tools', 'content', 'errors', 'ads']) {
+  for (const tab of ['overview', 'sources', 'audience', 'tools', 'content', 'errors']) {
     const report = analytics.report(tab, p, {});
     assert.equal(report.tab, tab); assert.equal(report.from, p.from);
   }
@@ -364,4 +364,15 @@ test('repeat downloads: the same file on a later day, by visitor, with the gap',
   assert.deepEqual({ ...r.kinds.grid, top: undefined }, { visitors: 3, onTwoDays: 2, sameAgain: 1, medianGap: 4, top: undefined });
   assert.deepEqual(r.kinds.grid.top.map((row) => [row.id, row.visitors]), [['g1', 1]]);
   assert.deepEqual([r.kinds.background.sameAgain, r.kinds.background.medianGap], [1, 4]);
+});
+
+// «Воронки → По устройствам» wrote «Нет данных» over real numbers: its cells are written out («4, 100%») and counted as zeros.
+test('the admin page: a written-out cell is not an empty one, ids have words', async () => {
+  const { readFileSync } = require('node:fs'), { join } = require('node:path'), read = (file) => readFileSync(join(__dirname, '..', file), 'utf8');
+  const nothing = new Function(`return ${/const nothing = (.+);/.exec(read('src/catalog/analytics/charts.jsx'))[1]}`)();
+  assert.deepEqual(['4, 100%', '0', '', 0, 3, undefined, null].map(nothing), [false, true, true, true, false, true, true]);
+  const { FILTER_LABELS, FROM_LABELS, idWords } = await import('../src/catalog/analytics/labels.js');
+  assert.equal(idWords('blue-top-bar'), 'Blue top bar'); assert.equal(idWords('cursor:TI5_20Cursor'), 'Курсор: TI5 Cursor');
+  for (const id of Object.values(new Function(`return ${/const TAG_IDS = (\{[\s\S]*?\});/.exec(read('src/catalog/CatalogApp.jsx'))[1]}`)())) assert.ok(FILTER_LABELS[id], id);
+  for (const id of ['menu', 'widget', 'header']) assert.ok(FROM_LABELS[id], id);
 });

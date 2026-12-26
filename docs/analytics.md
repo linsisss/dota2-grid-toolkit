@@ -98,10 +98,10 @@
 | Страницы | `page.view {page}` — `home`, `studio`, `editor`, `customize`, `workshop…`, `work:<id>`, `guide:<id>`, `profile:<key>`, `minigames[:игра]`, `dotadle`, `advertise`, `rules`… |
 | Оформление Dota | `customize.scene`, `.section`, `.change` (once на раздел), `.preset`, `.chat-drag`, `.cursor-creator`, `.mod` (мод d2pfx), `.inside`, `.build-start/done/fail` (`parts`, `mb`, `pack`), `.download`, `.command-copy`, `.install-help`; `pc.send` |
 | Редактор | `editor.file`, `.tool` (once на инструмент), `.mode`, `.edit` (once), `.ascii`, `.import`, `.export` (`dota`/`command`/`png`/`sketch`/`project`/`optimized`), `.publish`, `.undo-heavy` (25 отмен) |
-| Мастерская | `workshop.search`, `.filter`, `.open`, `.download` (`file`/`command`/`editor`/`builder`), `.like`, `.comment`, `.report`, `.install-help`, `.command-copy`; `profile.follow` |
+| Мастерская | `workshop.search`, `.filter`, `.open`, `.download` (`file`/`command`/`editor`/`builder`), `.like`, `.comment`, `.report`, `.install-help`, `.command-copy`; `profile.follow`, `profile.cover` |
 | Гайды | `guides.read {depth 25/50/75/100}`, `guides.write {open/submit}` |
 | Мини-игры, Dotadle | `minigames.open/start/finish/submit/ranks`, `dotadle.start/finish/share` |
-| Вход, реклама | `auth.login-start {from}`, `.login-done`, `.logout`; `spot.view` (баннер виден наполовину, once), `spot.click {place, target}` |
+| Вход, реклама | `auth.login-start {from}`, `.login-done`, `.logout`; `spot.view {place, item}` (баннер виден наполовину, раз за сессию на страницу и баннер), `spot.click {place, item, target}`; цифры — в пункте «Реклама» (`spot_daily`, `docs/catalog.md`), а не здесь |
 | Ошибки | `error.js`, `error.api` (хранятся в `an_errors`) |
 | Сервер | `auth.login`, `studio.save`, `install.command` (собран пакет или команда сетки), `install.report`, `minigames.run`, `minigames.record`, `dotadle.guess` — со страницы не принимаются |
 
@@ -131,7 +131,6 @@
 | Контент | публикации, лайки, комментарии, подписки по дням; топ сеток, фонов, гайдов, авторов; мини-игры; Dotadle; промахи поиска Dotadle |
 | Ошибки | скрипты, запросы, сервер — по дням и по месту; версия, где ошибку видели в последний раз |
 | Метрика | данные Метрики за тот же период или инструкция, если токена нет |
-| Реклама | показы, клики и CTR по местам; клики по «Здесь может быть ваша реклама» |
 
 Воронка «Вход» (19.10.2026: из 337 окон за сутки входом кончались 89, остальные не доходили до бота) считается по окнам входа (`an_logins`), а не по посетителям: открыл окно → нажал «Перейти в бота» (или бот получил /start) → бот получил /start → «Войти» в боте → вошёл на сайте. Под ней — вошедшие по «Вернуться на сайт», «нажали «Войти», но сайт не завершил», отмены, новые аккаунты, таблица по месту открытия окна и способы дойти до бота. Фильтр по устройству применяется, по источнику — нет.
 
@@ -163,3 +162,5 @@
 - Включить Cloudflare (оранжевое облако), чтобы страна бралась из `CF-IPCountry`, а не из часового пояса.
 - Строить воронки дольше 90 дней по дневной свёртке воронок.
 - Пути по сайту (что открывают после страницы входа) — сырые `page.view` для этого уже лежат по сессиям.
+
+Карточка «Сегодня» берёт старый счётчик (`visits`): в нём есть и страницы для поиска (их считает строчка из `server/seo-shell.mjs`), а посетители и сессии в плитках и на графиках — только из событий сайта. Поэтому за один день числа расходятся.

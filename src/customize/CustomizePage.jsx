@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, Notice } from '../catalog/Common.jsx';
 import { lang, t } from '../../scripts/i18n.mjs';
-import { pcCode } from '../../scripts/pc-link.mjs';
 import { track } from '../site-stats.js';
 import { openCommunity } from '../Community.jsx';
 import { CUSTOMIZE_DIRS } from '../../scripts/customize-pack.mjs';
@@ -27,7 +26,6 @@ import matchThumb from '../../assets/customize/match-thumb.webp';
 // the page's state and the build are shared with the constructor (useCustomize.js, src/constructor/).
 export { MODULES, startSection };
 export const ASPECT_ORDER = ['16:9', '16:10', '21:9', '4:3'];
-const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 export function StateChip({ state }) {
   return <span className={`cz-state is-${state}`}>{STATE_LABELS()[state]}</span>;
@@ -44,7 +42,10 @@ function Scenes({ scene, onScene, thumb, dots }) {
     };
     place();
     addEventListener('resize', place);
-    return () => removeEventListener('resize', place);
+    // The font and the styles may come after the first measure: the pill follows the button's own size.
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+    for (const button of box.current?.querySelectorAll('button') || []) observer?.observe(button);
+    return () => { removeEventListener('resize', place); observer?.disconnect(); };
   }, [scene, lang]);
   return <div className="cz-scenes" role="group" aria-label={t('Что показать в превью')} ref={box}>
     <span className="cz-scenes-pill" aria-hidden="true" style={pill ? { width: pill.width, transform: `translateX(${pill.left}px)` } : { opacity: 0 }}/>
@@ -61,7 +62,7 @@ export function Receipt({ rows, files, total, onOpen }) {
       <button type="button" onClick={() => onOpen(row.id)}><Icon name={row.icon}/><span className="cz-receipt-text">{row.title}<small>{row.line}</small></span>
         <span className="cz-receipt-size">{row.bytes ? sizeText(row.bytes, row.estimate) : row.note}</span>
         <i className="cz-receipt-bar" aria-hidden="true"><b style={{ width: `${row.bytes ? Math.max(2, (row.bytes / biggest) * 100) : 0}%` }}/></i></button></li>)}</ul>
-    {files.length > 0 && <ul className="cz-tree" aria-label={t('Файлы в архиве')}>{files.map((file) => <li key={file.path}><Icon name={file.icon}/><code>{file.path}</code><span>{file.what} · {sizeText(file.bytes, file.estimate)}</span></li>)}</ul>}
+    {files.length > 0 && <ul className="cz-tree" aria-label={t('Файлы в архиве')}>{files.map((file) => <li key={file.path}><Icon name={file.icon}/><code>{file.path}</code><span>{file.what}, {sizeText(file.bytes, file.estimate)}</span></li>)}</ul>}
     {total > 0 && <p className="custom-hint">{t('Размеры — как файлы лягут в игру; архив немного меньше: шрифты и тексты в нём сжаты.')}</p>}
   </div>;
 }
@@ -87,11 +88,11 @@ export default function CustomizePage({ preset, studioItem, onRemove, replace, n
     }
   };
   const thumb = (id) => id === 'match' ? <span className="cz-thumb-screen"><img src={hudThumb || matchThumb} alt=""/></span> : <MenuThumb bg={bg} page={id}/>;
-  const footLine = changed.length ? <><b>{changed.map((module) => module.title).join(', ')}</b>{follow ? ` · ${t('ещё {count} с фоном меню', { count: follow })}` : ''}. {t('Остальное — как в Dota.')}</>
-    : follow ? t('Пока всё как в Dota.') : t('Пока всё как в Dota. Открой любой раздел справа.');
-  const sizeLine = changed.length ? `${t('изменений: {count}', { count: changed.length })} · ${sizeText(total, estimate)}` : t('пока ничего не изменено');
+  const footLine = changed.length ? <><b>{changed.map((module) => module.title).join(', ')}</b>{follow ? `, ${t('ещё {count} с фоном меню', { count: follow })}` : ''}. {t('Остальное — как в Dota.')}</>
+    : follow ? t('Пока всё как в Dota.') : t('Пока всё как в Dota. Открой любой раздел.');
+  const sizeLine = changed.length ? `${t('изменений: {count}', { count: changed.length })}, ${sizeText(total, estimate)}` : t('пока ничего не изменено');
 
-  return <main className={`cz-work${bg.dragging ? ' is-over' : ''}`} onPointerDownCapture={touch} onKeyDownCapture={touch} onDropCapture={(event) => { touch(); dropLook(event); }}
+  return <div className={`cz-work${bg.dragging ? ' is-over' : ''}`} onPointerDownCapture={touch} onKeyDownCapture={touch} onDropCapture={(event) => { touch(); dropLook(event); }}
     onDragOver={(event) => { if ([...(event.dataTransfer?.types || [])].includes('Files')) event.preventDefault(); }} onDrop={(event) => event.preventDefault()}>
     <section className="cz-stage" aria-label={t('Превью')} {...(open === 'portraits' && pt.active ? pt.drop : scene !== 'match' && scene !== 'font' ? bg.drop : {})}>
       <div className="cz-scenebar">
@@ -109,8 +110,7 @@ export default function CustomizePage({ preset, studioItem, onRemove, replace, n
     </section>
     <aside className="cz-panel">
       <div className="cz-panel-body">
-        <header className="cz-head"><h1>{t('Оформление Dota')}</h1>
-          <p>{t('Фон, интерфейс, шрифт и тексты — на одной странице. Меняй что хочешь: превью само покажет нужный экран, а скачается всё одним файлом.')}</p>
+        <header className="cz-head">
           <LookBar looks={looks} auth={bg.auth}/>
           {openError && <Notice error>{openError}</Notice>}
           <LookNotice notice={notice} onUndo={undoLook} onClose={() => onNotice(null)}/></header>
@@ -127,7 +127,7 @@ export default function CustomizePage({ preset, studioItem, onRemove, replace, n
                   <StateChip state={state}/><Icon name="chevron" className="cz-mod-chev"/>
                 </button>
                 <div className="cz-mod-body"><div>{isOpen && <div className="cz-mod-fields">{fields[module.id]}
-                  <div className="cz-mod-foot"><span>{state === 'changed' ? `${t('В сборке')} · ${size?.bytes ? sizeText(size.bytes, size.estimate) : module.id === 'chat' ? t('в HUD') : t('считаем…')}`
+                  <div className="cz-mod-foot"><span>{state === 'changed' ? `${t('В сборке')}, ${size?.bytes ? sizeText(size.bytes, size.estimate) : module.id === 'chat' ? t('в HUD') : t('считаем…')}`
                     : state === 'follow' ? t('Собирается вместе с фоном меню') : t('Не меняется — Dota как есть')}</span>
                     {state === 'changed' && <button type="button" className="catalog-link" onClick={() => reset(module.id)}>{t('Сбросить')}</button>}</div>
                 </div>}</div></div>
@@ -139,8 +139,6 @@ export default function CustomizePage({ preset, studioItem, onRemove, replace, n
       </div>
       <footer className={`cz-build${inside ? ' is-inside' : ''}`}>
         <div className="cz-build-head"><b>{t('Одним файлом')}</b><span>{sizeLine}</span></div>
-        <div className="cz-slots">{MODS.map((module) => <button key={module.id} type="button" className={`is-${states[module.id]}`} data-tip={`${module.title}: ${states[module.id] === 'default' ? t('как в Dota') : summary[module.id] || STATE_LABELS()[states[module.id]]}`}
-          aria-label={`${module.title}: ${STATE_LABELS()[states[module.id]]}`} onClick={() => openSection(module.id)}><Icon name={module.icon}/></button>)}</div>
         <p className="cz-line">{footLine}</p>
         {inside && <Receipt rows={rows} files={files} total={total} onOpen={(id) => { if (open !== id) openSection(id); }}/>}
         {error && <Notice error report>{error}</Notice>}
@@ -156,12 +154,10 @@ export default function CustomizePage({ preset, studioItem, onRemove, replace, n
           <button type="button" className="catalog-link" onClick={() => setRemoving('page')}>{t('Убрать из Dota')}</button></div>
       </footer>
     </aside>
-    {PHONE && <div className="cz-phone-bar"><div><b>{changed.length ? sizeLine : t('Пока всё как в Dota')}</b>{changed.map((module) => module.title).join(', ') || t('Всё собирается на компьютере')}</div>
-      <a className="catalog-button primary" href={`/api/catalog/pc/${pcCode(location)}`} target="_blank" rel="noopener" onClick={() => track('pc.send', { from: 'customize' })}><Icon name="telegram"/>{t('Прислать на ПК')}</a></div>}
     <MenuWindows bg={bg}/>
     {removing && <RemoveWindow from={removing} onClose={() => setRemoving('')}/>}
     {install && <Install delivery={delivery} handed={delivery === 'command' ? handed : null} made={made} bg={bg} onClose={() => setInstall(false)}/>}
-  </main>;
+  </div>;
 }
 
 // How to install the one file: the command (it was just made for this file), or by hand.

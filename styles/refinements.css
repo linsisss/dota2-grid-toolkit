@@ -482,7 +482,7 @@ button svg,
   transform: translateY(0) scale(0.99);
 }
 .create-group-card:hover .create-group-icon svg {
-  transform: rotate(90deg);
+  transform: none;
 }
 .mode-panel {
   animation: surface-enter 260ms var(--motion-ease);
@@ -681,7 +681,7 @@ button svg,
     box-shadow 130ms;
 }
 .rotation-handle:hover,
-.rotation-handle:focus-visible {
+:root[data-keys] .rotation-handle:focus-visible {
   color: #161b20;
   background: #efb390;
   box-shadow: 0 0 0 4px #efb39020;
@@ -740,7 +740,7 @@ button svg,
 }
 .inspector-panel .sketch-toggle:hover { border-color: #ffffff24; }
 .inspector-panel .sketch-toggle:has(input:checked) { border-color: #c4b5ed66; background: #c4b5ed12; }
-.inspector-panel .sketch-toggle:has(input:focus-visible) { box-shadow: 0 0 0 3px #c4b5ed55; }
+:root[data-keys] .inspector-panel .sketch-toggle:has(input:focus-visible) { box-shadow: 0 0 0 3px #c4b5ed55; }
 .inspector-panel .sketch-toggle input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; pointer-events: none; }
 .sketch-toggle-track {
   position: relative;
@@ -781,9 +781,6 @@ button svg,
   transition: background-color .2s, color .2s;
 }
 .sketch-heroes button:hover { color: #f0f3f8; }
-.sketch-heroes button[aria-checked='true'] { background: #c4b5ed; color: #231b35; font-weight: 600; }
+.sketch-heroes button[aria-checked='true'] { background: #c4b5ed; color: #1c1728; font-weight: 600; }
 .canvas-viewport.sketch .empty-canvas strong { color: #24212c; }
-.canvas-viewport.sketch .empty-canvas,
-.canvas-viewport.sketch .empty-canvas > span { color: #5d5868; }
-.canvas-viewport.sketch .empty-canvas svg { color: #9a94a8; }
 @media (prefers-reduced-motion: reduce) { .sketch-toggle-track::after { transition: none; } }

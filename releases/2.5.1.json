@@ -1,0 +1,27 @@
+{
+  "version": "2.5.1",
+  "date": "2026-12-26",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.5.1",
+  "sections": [
+    {
+      "title": "Сайт",
+      "changes": [
+        {
+          "text": "Сайт больше не замирает на секунду-две, когда кто-то берёт команду PowerShell для сетки"
+        }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Site",
+        "changes": [
+          {
+            "text": "The site no longer freezes for a second or two when someone takes a PowerShell command for a grid"
+          }
+        ]
+      }
+    ]
+  }
+}

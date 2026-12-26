@@ -33,6 +33,8 @@ export class GridInstalls {
   constructor(store, salt) {
     this.store = store; this.salt = salt;
     store.db.exec('CREATE TABLE IF NOT EXISTS installs(id TEXT PRIMARY KEY, grid TEXT NOT NULL, lang TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL)');
+    // Every save clears the old ones: without the index that read the whole table with its grids (the API stood still for 1-2 s).
+    store.db.exec('CREATE INDEX IF NOT EXISTS installs_expires ON installs(expires)');
   }
   // → { id, expires }
   save(grid, language) {

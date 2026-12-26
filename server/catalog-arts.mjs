@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { digest, fail } from './catalog-store.mjs';
 import { artLines } from '../scripts/ascii-library.mjs';
 import { ART_LIMITS, artMeta, artSubmission } from '../scripts/art-document.mjs';
@@ -8,6 +10,7 @@ const builtin = new Set(JSON.parse(readFileSync(new URL('../data/ascii-arts.json
   .map(art => digest(artLines(art.text).join('\n'))));
 // Arts share the audit log with grids; the prefix keeps their ids apart.
 export const artKey = id => `art:${id}`;
+const pack = promisify(gzip);
 const FILTERS = { pending: "status='pending'", approved: "status='approved'", hidden: "status IN ('hidden','rejected')" };
 
 // An art's hash: a text art's text (as the built-in ones), an art from the editor's rows.
@@ -49,11 +52,26 @@ export class CatalogArts {
   // The public library. The version changes with every decision or correction, so the editor
   // revalidates with one cheap request instead of downloading every art again.
   // A renamed author's arts show the new nickname, so profile changes count too.
-  library() {
+  version() {
     const { n, updated, renamed } = this.store.get(`SELECT count(*) n, coalesce(max(a.updated),0) updated, coalesce(max(p.changed),0) renamed
       FROM arts a LEFT JOIN profiles p ON p.account=a.account WHERE a.status='approved'`);
-    return { version: `${n}-${updated}-${renamed}`, load: () => this.store.all("SELECT id,name,category,author,credit,text,rows,account FROM arts WHERE status='approved' ORDER BY updated DESC, id DESC")
-      .map((row) => ({ id: row.id, name: row.name, category: row.category, author: signature(this.store, row), credit: row.credit, text: row.text, ...(row.rows ? { rows: JSON.parse(row.rows) } : {}) })) };
+    return `${n}-${updated}-${renamed}`;
+  }
+  // The library's answer, { version, body, gzip }: about 5 MB of JSON, so it is written and compressed once per version and kept.
+  // The rows are stored as JSON and go in as they are.
+  async packed() {
+    const version = this.version();
+    if (this.kept?.version !== version) {
+      const items = this.store.all("SELECT id,name,category,author,credit,text,rows,account FROM arts WHERE status='approved' ORDER BY updated DESC, id DESC").map((row) => {
+        const art = JSON.stringify({ id: row.id, name: row.name, category: row.category, author: signature(this.store, row), credit: row.credit, text: row.text });
+        return row.rows ? `${art.slice(0, -1)},"rows":${row.rows}}` : art;
+      });
+      const body = Buffer.from(`{"items":[${items.join(',')}]}`);
+      // Whoever asks meanwhile waits for the same copy.
+      this.kept = { version, ready: pack(body).then((small) => ({ version, body, gzip: small })) };
+      this.kept.ready.catch(() => { this.kept = null; });
+    }
+    return this.kept.ready;
   }
   // The admin queue; `search` finds a name or an author in it, as for grids and backgrounds (tab counts stay whole).
   moderation(filter = 'pending', page = 0, search = '') {

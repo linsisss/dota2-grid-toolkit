@@ -135,6 +135,8 @@ async function readBytes(request, limit) {
   return new Uint8Array(Buffer.concat(chunks));
 }
 // Sends a file with Range support, so <video> can seek in a shared background. With `mtime` it has an
+// The browser has this version already. nginx's gzip makes the ETag weak (W/"…"), and the browser sends it back so.
+const sameTag = (request, tag) => String(request.headers['if-none-match'] || '').replace(/^W\//, '') === tag;
 // ETag and Last-Modified: without them Chrome keeps no part of a video it got in ranges (206) and
 // downloaded it again on every hover (2026-10-04); If-None-Match answers 304, If-Range a stale range whole.
 // `shared`: seconds nginx may keep the file for everyone (X-Accel-Expires, which it does not pass on); see docs/catalog.md.
@@ -681,7 +683,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         const copy = source.current();
         if (!copy) fail(503, 'Тексты Dota пока не загрузились. Попробуй через минуту.');
         // nginx's gzip makes the ETag weak (W/"…"); the browser sends it back so.
-        if (String(request.headers['if-none-match'] || '').replace(/^W\//, '') === copy.tag) { response.writeHead(304, { ETag: copy.tag }); return response.end(); }
+        if (sameTag(request, copy.tag)) { response.writeHead(304, { ETag: copy.tag }); return response.end(); }
         response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', ETag: copy.tag, 'Cache-Control': 'public, max-age=600' });
         return response.end(copy.body);
       }
@@ -692,7 +694,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         else source.refresh().catch(() => {});
         const copy = source.current();
         if (!copy) fail(503, 'Стили Dota пока не загрузились. Попробуй через минуту.');
-        if (String(request.headers['if-none-match'] || '').replace(/^W\//, '') === copy.tag) { response.writeHead(304, { ETag: copy.tag }); return response.end(); }
+        if (sameTag(request, copy.tag)) { response.writeHead(304, { ETag: copy.tag }); return response.end(); }
         const gzip = /\bgzip\b/.test(String(request.headers['accept-encoding'] || ''));
         response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', ETag: copy.tag, 'Cache-Control': 'public, max-age=600', Vary: 'Accept-Encoding', ...(gzip ? { 'Content-Encoding': 'gzip' } : {}) });
         return response.end(gzip ? copy.gzip : copy.body);
@@ -722,7 +724,7 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
       if (path === '/spot' && method === 'GET') {
         const { tag, body } = spot.public(), etag = `"spot-${tag}"`;
         response.setHeader('Cache-Control', 'no-cache'); response.setHeader('ETag', etag);
-        if (request.headers['if-none-match'] === etag) { response.writeHead(304); return response.end(); }
+        if (sameTag(request, etag)) { response.writeHead(304); return response.end(); }
         return send(200, body);
       }
       const spotFile = /^\/spot\/([0-9a-f]{12})(-960)?\.webp$/.exec(path);
@@ -733,10 +735,12 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         return response.end(image);
       }
       if (path === '/arts' && method === 'GET') {
-        const library = arts.library(), tag = `"arts-${library.version}"`;
-        response.setHeader('Cache-Control', 'no-cache'); response.setHeader('ETag', tag);
-        if (request.headers['if-none-match'] === tag) { response.writeHead(304); return response.end(); }
-        return send(200, { items: library.load() });
+        const tag = `"arts-${arts.version()}"`;
+        response.setHeader('Cache-Control', 'no-cache'); response.setHeader('Vary', 'Accept-Encoding');
+        if (sameTag(request, tag)) { response.writeHead(304, { ETag: tag }); return response.end(); }
+        const copy = await arts.packed(), small = /\bgzip\b/.test(String(request.headers['accept-encoding'] || '')), body = small ? copy.gzip : copy.body;
+        response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': body.length, ETag: `"arts-${copy.version}"`, ...(small ? { 'Content-Encoding': 'gzip' } : {}) });
+        return response.end(body);
       }
       if (path === '/arts' && method === 'POST') {
         // An art from the editor is up to 3 000 rows with their places (scripts/art-document.mjs ART_ROWS).

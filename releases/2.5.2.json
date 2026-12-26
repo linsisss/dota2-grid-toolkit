@@ -1,0 +1,27 @@
+{
+  "version": "2.5.2",
+  "date": "2026-12-26",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.5.2",
+  "sections": [
+    {
+      "title": "Студия и редактор",
+      "changes": [
+        {
+          "text": "«Готовые арты» открываются быстрее и не скачиваются заново каждый раз"
+        }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Studio and editor",
+        "changes": [
+          {
+            "text": "Ready-made arts open faster and are not downloaded again every time"
+          }
+        ]
+      }
+    ]
+  }
+}

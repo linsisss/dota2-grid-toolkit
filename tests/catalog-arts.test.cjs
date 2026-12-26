@@ -24,35 +24,38 @@ test('an art is stored exactly as it will be inserted, within the library limits
   assert.equal(artSubmission(art({ text: Array(ART_LIMITS.rows).fill('#'.repeat(ART_LIMITS.width)).join('\n').slice(0, ART_LIMITS.chars) })).text.length, ART_LIMITS.chars);
 });
 
+// What the editor gets.
+const library = async (arts) => JSON.parse((await arts.packed()).body).items;
+
 test('arts wait for moderation, reject duplicates and built-in arts, and reach the library only when approved', async t => {
   const [{ CatalogStore }, { CatalogArts }] = await modules;
   const store = new CatalogStore(':memory:', 'test-arts-salt'); t.after(() => store.close());
   const arts = new CatalogArts(store), actor = JSON.stringify({ id: '1253427', name: '@admin · сайт' });
   const first = arts.submit(art(), identity(), '501');
   assert.deepEqual(first, { id: 1, status: 'pending' });
-  assert.equal(arts.library().load().length, 0);
+  assert.equal((await library(arts)).length, 0);
   assert.throws(() => arts.submit(art({ name: 'Копия' }), identity(2)), /ждёт проверки/);
   const builtin = require('../data/ascii-arts.json').arts[0];
   assert.throws(() => arts.submit(art({ text: builtin.text }), identity(2)), /уже есть/);
-  const before = arts.library().version;
+  const before = arts.version();
   assert.throws(() => arts.moderate(first.id, { action: 'reject' }), /причину/);
   arts.moderate(first.id, { action: 'approve' }, { actor });
-  assert.notEqual(arts.library().version, before);
+  assert.notEqual(arts.version(), before);
   // A signed-in author's art is signed by their profile's nickname, whatever was typed as the author.
-  assert.deepEqual(arts.library().load().map(row => ({ ...row })), [{ id: 1, name: 'Сердечко', category: 'Другое', author: store.profiles.creator('501').name, credit: '', text: '@@ @@\n@@@@@\n  @' }]);
+  assert.deepEqual((await library(arts)).map(row => ({ ...row })), [{ id: 1, name: 'Сердечко', category: 'Другое', author: store.profiles.creator('501').name, credit: '', text: '@@ @@\n@@@@@\n  @' }]);
   assert.equal(arts.get(1).author, '');
   assert.equal(store.get('SELECT account FROM art_notices WHERE art=1').account, '501');
   assert.throws(() => arts.moderate(first.id, { action: 'approve' }), /уже проверен/);
   assert.throws(() => arts.submit(art({ name: 'Копия' }), identity(2)), /уже есть/);
   assert.deepEqual(arts.moderate(first.id, { action: 'edit', name: ' Сердце ', category: 'Существа', author: 'Чужой', credit: 'Оригинал Х' }, { actor }), { name: 'Сердце', category: 'Существа', author: '', credit: 'Оригинал Х' });
   arts.moderate(first.id, { action: 'hide', reason: 'Повтор' }, { actor });
-  assert.equal(arts.library().load().length, 0);
+  assert.equal((await library(arts)).length, 0);
   assert.deepEqual([arts.moderation('hidden').total, arts.moderation('pending').counts], [1, { pending: 0, approved: 0, hidden: 1 }]);
   // The admin search finds a name or an author, in any case, and keeps the tab counts whole.
   assert.deepEqual([arts.moderation('hidden', 0, 'сердце').items.map(row => row.name), arts.moderation('hidden', 0, 'нет такого').total, arts.moderation('hidden', 0, '50%').total,
     arts.moderation('hidden', 0, 'нет такого').counts.hidden], [['Сердце'], 0, 0, 1]);
   arts.moderate(first.id, { action: 'restore' }, { actor });
-  assert.equal(arts.library().load()[0].name, 'Сердце');
+  assert.equal((await library(arts))[0].name, 'Сердце');
   assert.ok(store.all("SELECT actor FROM audit WHERE work='art:1' AND action IN ('approve','edit','hide','restore')").every(row => JSON.parse(row.actor).id === '1253427'));
   // Guests get a small daily budget; a pause stops new arts.
   for (let i = 0; i < 5; i++) arts.submit(art({ text: `${'#'.repeat(i + 2)}\n#` }), identity(3));
@@ -98,6 +101,8 @@ test('HTTP: players submit arts with a captcha, the library revalidates cheaply,
   assert.equal(empty.headers.get('cache-control'), 'no-cache');
   const tag = empty.headers.get('etag');
   assert.equal((await call('/arts', 'GET', null, { 'If-None-Match': tag })).status, 304);
+  assert.equal((await call('/arts', 'GET', null, { 'If-None-Match': `W/${tag}` })).status, 304, 'as nginx makes it when it compresses');
+  assert.equal((await fetch(`${base}/arts`, { headers: { 'Accept-Encoding': 'identity' } })).headers.get('content-encoding'), null);
   assert.equal((await call('/admin/arts')).status, 401);
   const fan = signIn('777'), admin = signIn('1253427');
   assert.equal((await call(`/admin/arts/${sent.body.id}`, 'POST', { action: 'approve' }, { Cookie: `${cookie}; gs_account=${fan}` })).status, 403);
@@ -176,12 +181,12 @@ test('an art from the editor: rows where Dota draws them, checked, stored, drawn
   const queued = arts.moderation('pending').items[0];
   assert.deepEqual([queued.rows.length, queued.creator.name, queued.author, queued.credit], [3, store.profiles.creator('777').name, '', 'Excalibur']);
   arts.moderate(sent.id, { action: 'approve' });
-  const [shown] = arts.library().load();
+  const [shown] = (await library(arts));
   assert.deepEqual(shown, { id: sent.id, name: 'Точки', category: 'Другое', author: store.profiles.creator('777').name, credit: 'Excalibur', text: '#\n::\n.:.', rows: artRows(rows).rows });
   // A text art keeps no rows in the library.
   arts.submit(art({ text: '@@@' }), identity(3)); arts.moderate(sent.id + 1, { action: 'approve' });
-  assert.equal('rows' in arts.library().load().find((row) => row.text === '@@@'), false);
-  assert.equal(arts.library().load().find((row) => row.text === '@@@').author, 'Игрок', 'a guest signs it themselves');
+  assert.equal('rows' in (await library(arts)).find((row) => row.text === '@@@'), false);
+  assert.equal((await library(arts)).find((row) => row.text === '@@@').author, 'Игрок', 'a guest signs it themselves');
   // The Telegram card draws the rows and says where the art came from.
   const drawn = [], photos = [];
   const api = { getMe: async () => ({ id: 42, username: 'test_bot' }), getChat: async () => ({ is_forum: true, title: 'Test' }), getChatMember: async () => ({ status: 'administrator' }),
@@ -214,4 +219,18 @@ test('an art from the editor over HTTP: a big one fits the request', async t => 
   const sent = await call('/arts', 'POST', { name: 'Большой', category: 'Другое', rows, captcha: await proof(call, 'art') });
   assert.equal(sent.status, 201, JSON.stringify(sent.body));
   assert.equal(JSON.parse(store.get('SELECT rows FROM arts').rows).length, 2500);
+});
+
+test('the library is written once per version and a browser that has it gets 304, also through nginx', async t => {
+  const [{ CatalogStore }, { CatalogArts }] = await modules;
+  const { gunzipSync } = require('node:zlib');
+  const store = new CatalogStore(':memory:', 'test-arts-kept'); t.after(() => store.close());
+  const arts = new CatalogArts(store), sent = arts.submit(art(), identity(), '501');
+  arts.moderate(sent.id, { action: 'approve' });
+  const [first, meanwhile] = await Promise.all([arts.packed(), arts.packed()]);
+  assert.equal(first, meanwhile, 'asked at once: one copy'); assert.equal(await arts.packed(), first, 'and kept');
+  assert.deepEqual(gunzipSync(first.gzip), first.body);
+  arts.moderate(sent.id, { action: 'hide', reason: 'Повтор' });
+  const next = await arts.packed();
+  assert.notEqual(next.version, first.version); assert.deepEqual(JSON.parse(next.body).items, []);
 });

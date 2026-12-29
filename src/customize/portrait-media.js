@@ -4,6 +4,7 @@ import { HUD_PORTRAIT, PORTRAIT_LIMITS, PORTRAIT_MOVIE, PORTRAIT_PLACES, cropRec
 import { t } from '../../scripts/i18n.mjs';
 import { dotaCanvasSource } from './dota-frames.js';
 import { sampleNudge, sampleTimes } from '../../scripts/video-resample.mjs';
+import { videoReading } from '../../scripts/avc-level.mjs';
 
 // «Портреты героев» in the browser (scripts/hero-portraits.mjs says what goes where): the user's file
 // opened once (its still frame and size), each place's picture cut from it, and the hover movie
@@ -44,9 +45,10 @@ async function videoFrame(file, kind, start) {
   try {
     const track = await input.getPrimaryVideoTrack().catch(() => null);
     if (!track) throw new PortraitError(t('В файле {kind} не нашлось видео, которое браузер может прочитать.', { kind: kind.label }));
-    if (!(await track.canDecode())) throw new PortraitError(t('Браузер не может прочитать это видео. Пересохрани его в MP4 (H.264) или WebM.'));
+    const reading = await videoReading(track);
+    if (!reading) throw new PortraitError(t('Браузер не может прочитать это видео. Пересохрани его в MP4 (H.264) или WebM.'));
     const first = await track.getFirstTimestamp(), duration = Math.max(0.1, (await track.computeDuration()) - first);
-    const sample = await new VideoSampleSink(track).getSample(first + Math.min(start, Math.max(0, duration - 0.05)));
+    const sample = await new VideoSampleSink(track, reading).getSample(first + Math.min(start, Math.max(0, duration - 0.05)));
     if (!sample) throw new PortraitError(t('Браузер не может прочитать это видео. Пересохрани его в MP4 (H.264) или WebM.'));
     const canvas = new OffscreenCanvas(sample.displayWidth, sample.displayHeight);
     canvas.getContext('2d').drawImage(sample.toCanvasImageSource(), 0, 0);
@@ -146,7 +148,7 @@ async function videoFrames(file, opened, draw, start, add, stop, onProgress, sec
     // The source frame nearest to each output time (scripts/video-resample.mjs: rounded timestamps made repeats).
     const nudge = sampleNudge((await track.computePacketStats(120).catch(() => null))?.averagePacketRate, fps);
     const frames = Math.max(1, Math.round((to - from) * fps)), times = sampleTimes({ first, from, frames, fps, nudge });
-    const samples = new VideoSampleSink(track).samplesAtTimestamps(times);
+    const samples = new VideoSampleSink(track, reading).samplesAtTimestamps(times);
     try {
       for (let k = 0; k < frames; k++) {
         stop();

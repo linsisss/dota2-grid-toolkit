@@ -1,0 +1,27 @@
+{
+  "version": "2.5.3",
+  "date": "2026-12-29",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.5.3",
+  "sections": [
+    {
+      "title": "Оформление Dota",
+      "changes": [
+        {
+          "text": "Исправлена ошибка «Браузер не может прочитать это видео» у некоторых целых MP4"
+        }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Dota customization",
+        "changes": [
+          {
+            "text": "Fixed “This browser can’t read this video” for some MP4 files that were fine"
+          }
+        ]
+      }
+    ]
+  }
+}

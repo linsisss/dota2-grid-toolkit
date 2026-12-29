@@ -3,6 +3,7 @@ import { MENU_LIMITS, framePlacement, mediaKind, menuBitrate, menuLook } from '.
 import { t } from '../../scripts/i18n.mjs';
 import { dotaCanvasSource } from './dota-frames.js';
 import { sampleNudge, sampleTimes } from '../../scripts/video-resample.mjs';
+import { videoReading } from '../../scripts/avc-level.mjs';
 
 // The upload becomes the menu's WebM right in the browser (WebCodecs through Mediabunny): VP9, or
 // VP8 where the browser has no VP9 encoder, no sound (Dota has no Opus decoder), 30 fps, at most
@@ -137,7 +138,8 @@ async function encodeVideo(file, kind, canvas, fit, look, onProgress, signal, { 
   try {
     const track = await input.getPrimaryVideoTrack().catch(() => null);
     if (!track) throw new MenuVideoError(t('В файле {kind} не нашлось видео, которое браузер может прочитать.', { kind: kind.label }));
-    if (!(await track.canDecode())) throw new MenuVideoError(t('Браузер не может прочитать это видео. Пересохрани его в MP4 (H.264) или WebM.'));
+    const reading = await videoReading(track);
+    if (!reading) throw new MenuVideoError(t('Браузер не может прочитать это видео. Пересохрани его в MP4 (H.264) или WebM.'));
     // Media time 0 is the first frame, as in a <video> element. The clip ends with its video, not with a
     // longer sound track (that held the last frame for the rest: a still tail at every loop).
     const first = await track.getFirstTimestamp(), length = Math.max(0.1, (await track.computeDuration()) - first);
@@ -156,8 +158,8 @@ async function encodeVideo(file, kind, canvas, fit, look, onProgress, signal, { 
     // made every third frame of a 30 fps WebM a repeat, and Dota showed the clip jerky).
     const nudge = sampleNudge((await track.computePacketStats(120).catch(() => null))?.averagePacketRate, FPS);
     const times = sampleTimes({ from: start + fade, frames, fps: FPS }), blendFrom = end - fade;
-    const main = new VideoSampleSink(track).samplesAtTimestamps(times.map((t) => first + t + nudge));
-    const head = fade ? new VideoSampleSink(track).samplesAtTimestamps(times.filter((t) => t >= blendFrom).map((t) => first + t + nudge - (end - start - fade))) : null;
+    const main = new VideoSampleSink(track, reading).samplesAtTimestamps(times.map((t) => first + t + nudge));
+    const head = fade ? new VideoSampleSink(track, reading).samplesAtTimestamps(times.filter((t) => t >= blendFrom).map((t) => first + t + nudge - (end - start - fade))) : null;
     try {
       for (const [k, t] of times.entries()) {
         if (signal?.aborted) throw new DOMException('Отменено', 'AbortError');

@@ -253,3 +253,37 @@ test('the menu theme: kept in the document and a «Студия» recipe, an acc
   assert.throws(() => studioRecipe({ ...base, theme: 'url(x)' }));
   assert.deepEqual(look.lookFromRecipe(studioRecipe({ ...base, theme: '#8b6cff' })).menu.theme, { accent: '#8b6cff' });
 });
+
+test('from a search page: only what the person came for, the earlier build kept in «Студия»', async (t) => {
+  const store = new Map();
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: (key) => store.delete(key) };
+  globalThis.indexedDB = new IDBFactory();
+  t.after(() => { delete globalThis.localStorage; delete globalThis.indexedDB; });
+  const look = await import('../scripts/customize-look.mjs'), state = await import('../src/customize/look-state.js'), lookStore = await import('../src/customize/look-store.js');
+  // As saveLookItem (src/studio-looks.js) keeps it for a guest.
+  const save = async ({ name, look: doc }) => { const record = { id: randomUUID(), name, look: doc, updated: Date.now() }; await lookStore.putLook(record); return record; };
+  const openClean = () => state.openClean(save);
+  // Nothing here yet: nothing to put aside.
+  assert.equal(await openClean(), false); assert.equal((await lookStore.listLooks()).length, 0);
+  const doc = look.lookDocument(full());
+  await state.applyLook(doc);
+  assert.equal(await openClean(), true);
+  const clean = await state.storedLook();
+  assert.deepEqual(look.lookParts(clean), []); assert.equal(clean.menu.aspect, doc.menu.aspect); assert.equal(clean.menu.folder, doc.menu.folder);
+  const [saved, ...more] = await lookStore.listLooks();
+  assert.equal(more.length, 0); assert.deepEqual(look.lookParts(saved.look), look.lookParts(doc));
+  assert.equal((await state.readPrevious()).link.id, saved.id); assert.equal(state.readLink(), null);
+  // A second page right after: one thing here, the way back still leads to the build.
+  await state.applyLook({ format: doc.format, version: doc.version, texts: doc.texts });
+  assert.equal(look.lookParts(await state.storedLook()).length, 1);
+  assert.equal(await openClean(), true);
+  assert.equal((await lookStore.listLooks()).length, 1); assert.equal((await state.readPrevious()).link.id, saved.id);
+  // A build saved in «Студия» already is not saved twice, and the page stops writing into it.
+  await state.applyLook(doc); state.writeLink({ id: saved.id, name: saved.name });
+  assert.equal(await openClean(), true);
+  assert.equal((await lookStore.listLooks()).length, 1); assert.equal(state.readLink(), null);
+  // No room to keep it: it stays as it was.
+  await state.applyLook(doc); globalThis.indexedDB = { open() { throw new Error('no room'); } };
+  await openClean().catch(() => false);
+  assert.ok(look.lookParts(await state.storedLook()).length > 1);
+});

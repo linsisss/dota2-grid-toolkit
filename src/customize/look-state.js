@@ -4,12 +4,13 @@
 // and now gridstudio.menu (the menu's backgrounds and buttons, which were not kept at all — «тут только
 // фоны не сохраняются с прошлого раза»). Applying a document writes those keys and the page is mounted
 // again (CustomizeApp.jsx), so every section reads its state the one way it always does.
-import { LOOK_FORMAT, LOOK_LIMITS, LOOK_VERSION, emptyLook, lookDocument, lookMedia } from '../../scripts/customize-look.mjs';
+import { LOOK_FORMAT, LOOK_LIMITS, LOOK_VERSION, emptyLook, lookDocument, lookMedia, lookParts } from '../../scripts/customize-look.mjs';
 import { pictureBlobs, putPictureBlob } from './cursor-store.js';
 import { mediaFile, putMediaBlob, readState, writeState } from './look-store.js';
 import { WIDGETS_KEY, getWidgets, reloadWidgets } from './widget-store.js';
 import { getDesigns } from './widget-designs.js';
 import { designMedia, widgetMedia } from '../../scripts/menu-widgets.mjs';
+import { locale, t } from '../../scripts/i18n.mjs';
 
 export const KEYS = Object.freeze({ menu: 'gridstudio.menu', interface: 'gridstudio.interface', cursor: 'gridstudio.cursor', font: 'gridstudio.font', d2pfx: 'gridstudio.d2pfx', portraits: 'gridstudio.portraits', link: 'gridstudio.look' });
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
@@ -100,8 +101,9 @@ export async function applyLook(input, { files = {} } = {}) {
 }
 
 // ——— The state before a file or an item replaced it, to go back to once («Вернуть как было»).
-export async function keepPrevious(look, link) {
-  try { await writeState('previous', { look, link: link || null, saved: Date.now() }); return true; } catch { return false; }
+// `clean`: put aside by a visit from a search page (openClean below).
+export async function keepPrevious(look, link, { clean = false } = {}) {
+  try { await writeState('previous', { look, link: link || null, saved: Date.now(), ...(clean ? { clean } : {}) }); return true; } catch { return false; }
 }
 export const readPrevious = () => readState('previous');
 
@@ -127,4 +129,26 @@ export async function storedLook() {
     look = lookDocument({ ...base, ...good });
   }
   try { return lookDocument({ ...look, pictures: await cursorPictures(look.cursor) }); } catch { return look; }
+}
+
+// From a page made for search (?only, server/seo-shell.mjs) the constructor opens with nothing but what the
+// person came for (the owner, 2026-12-30: «а если юзеру не нужны виджеты? … оставив только то, за чем юзер
+// пришёл»). The build this browser had goes to «Студия» first, unless it is saved there already; if it
+// cannot be kept, nothing is taken away. → true when there was a build to put aside.
+// `save`: saveLookItem of src/studio-looks.js.
+// A second visit right after the first: only the one thing from last time is here, so it simply gives way
+// and «Вернуть как было» still leads to the build before both.
+export async function openClean(save) {
+  const look = await storedLook(), parts = lookParts(look), link = readLink();
+  if (!parts.length && !link) return false;
+  const before = await readPrevious().catch(() => null), passing = !!before?.clean && !link && parts.length <= 1;
+  if (!passing) {
+    const kept = link || await save({ name: t('Сборка от {date}', { date: new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long' }) }), look });
+    if (!await keepPrevious(look, { id: kept.id, name: kept.name }, { clean: true })) return false;
+  }
+  // The screen and the language folder are the computer's, not the build's.
+  const { aspect, folder, event } = look.menu;
+  await applyLook({ format: look.format, version: look.version, menu: { aspect, folder, event } });
+  writeLink(null);
+  return true;
 }

@@ -29,7 +29,7 @@ export function collect(list, section, tag, want) {
   return items.slice(0, want);
 }
 export const workHref = (section, item) => (section === 'grids' ? `/workshop?id=${item.id}` : `/workshop?backgrounds&id=${item.id}`);
-const workFile = (section, item) => (section === 'grids' ? `/api/catalog/preview/work/${item.id}.jpg?revision=${item.revision}` : `/api/catalog/backgrounds/${item.id}/poster.jpg`);
+export const workFile = (section, item) => (section === 'grids' ? `/api/catalog/preview/work/${item.id}.jpg?revision=${item.revision}` : `/api/catalog/backgrounds/${item.id}/poster.jpg`);
 
 // ---- The big picture ---------------------------------------------------------------------------------
 // Pictures one over another (`.look`); the chosen one (`.p0`, `.p1`…) shows, and of the links `.q0`, `.q1`… the
@@ -164,6 +164,9 @@ fetch('/api/catalog/hit',{method:'POST',keepalive:true,credentials:'same-origin'
 const ONEST = 'family=Onest:wght@400..700';
 // The whole document. `structured`: JSON-LD objects; `languages`: [{ lang, url }] of the same page; `fonts`: more Google
 // Fonts families; `pair`: the address of the page in the other language; `noindex`: a page that is not there.
+// A button of these pages into the constructor opens it with only that thing (?only, src/customize/look-state.js
+// openClean): someone who came for a background does not get it mixed with an older build of this browser.
+const onlyThat = (body) => body.replace(/href="(\/customize\?(?:background|part|tab)=[^"]*)"/g, 'href="$1&amp;only"');
 export function seoDocument({ lang = 'ru', origin, url, title, shareTitle, description, image, type = 'website', languages = [], structured, fonts = '', style = '', here = '', group = null, totals = null, pair = '', page, body, noindex = false }) {
   return withMetrika(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${escape(title)}</title><meta name="description" content="${escape(description)}">${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${escape(url)}">`}${languages.map((one) => `<link rel="alternate" hreflang="${one.lang}" href="${escape(one.url)}">`).join('')}
@@ -172,8 +175,24 @@ export function seoDocument({ lang = 'ru', origin, url, title, shareTitle, descr
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#1e1e24"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${ONEST}${fonts}&amp;display=swap"><style>${STYLE}${style}</style>
 ${structured.map((item) => `<script type="application/ld+json">${JSON.stringify(item).replace(/</g, '\\u003c')}</script>`).join('')}</head><body>
 ${SEASON}${menu({ here, group, totals, lang })}<div class="shell-body">${top({ here, lang })}<main>
-${body}
+${onlyThat(body)}
 </main>${footer({ lang, pair })}</div>${tabs({ here, lang })}${spotLine(lang)}${noindex ? '' : counter(page, lang)}</body></html>`, origin === METRIKA_ORIGIN);
 }
 export const stepList = (steps) => `<ol class="steps">${steps.map((step, i) => `<li><b>${i + 1}</b><span>${escape(step)}</span></li>`).join('')}</ol>`;
+// Questions of a page: [question, answer, [href, text]?]: the third leads on, to the page about just that. The same
+// words go to search engines (faqData). In columns (`.asked`) when there is room for them; the steps (`.how`) stand in a row.
+export const FAQ_STYLE = `
+.faq{display:grid;gap:8px}.faq details{border-radius:10px;background:var(--gs-surface);transition:background-color .2s}.faq details:hover{background:var(--gs-raised)}.faq summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:8px 18px;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;list-style:none}.faq summary::-webkit-details-marker{display:none}.faq svg{flex:none;color:var(--gs-muted);transition:rotate .3s var(--gs-out)}.faq [open] svg{rotate:180deg}
+.faq p{max-width:44em;padding:2px 18px 16px;color:var(--gs-text)}.faq details::details-content{height:0;overflow:clip;transition:height .3s var(--gs-out),content-visibility .3s allow-discrete}.faq details[open]::details-content{height:auto}
+.faq p a{color:var(--gs-accent);font-weight:600;white-space:nowrap}.faq p a:hover{color:var(--gs-accent-hover)}
+.how{display:grid;gap:16px}.how .steps{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 28px}
+.asked{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px 24px}@media(max-width:760px){.asked{grid-template-columns:minmax(0,1fr);gap:8px}.how .steps{grid-template-columns:minmax(0,1fr);gap:12px}}`;
+export const questions = (faq, columns = 1) => {
+  const size = Math.ceil(faq.length / columns);
+  return Array.from({ length: columns }, (_, side) => `<div class="faq">${faq.slice(side * size, (side + 1) * size).map(([q, a, link], at) => `<details name="faq"${at || side ? '' : ' open'}><summary>${escape(q)}${icon('chevron', 18)}</summary><p>${escape(a)}${link ? ` <a href="${escape(link[0])}">${escape(link[1])}</a>` : ''}</p></details>`).join('')}</div>`).join('');
+};
+export const faqData = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+// Where the page stands on the site, for the line above its title in search results: [[name, path]…].
+export const crumbsData = (origin, steps) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [['GridStudio', '/'], ...steps].map(([name, path], at) => ({ '@type': 'ListItem', position: at + 1, name, item: `${origin}${path}` })) });
 export const chips = (items) => `<nav class="chips is-strip">${items.map(({ href, name, active }) => `<a href="${href}"${active ? ' aria-current="page"' : ''}>${escape(name)}</a>`).join('')}</nav>`;

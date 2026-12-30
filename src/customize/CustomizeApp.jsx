@@ -9,9 +9,9 @@ import { useAccount } from '../catalog/Account.jsx';
 import SendToPC from '../SendToPC.jsx';
 import CustomizePage from './CustomizePage.jsx';
 import { lookMedia } from '../../scripts/customize-look.mjs';
-import { applyLook, keepPrevious, lookFiles, namedMedia, readLink, storedLook, writeLink } from './look-state.js';
+import { applyLook, keepPrevious, lookFiles, namedMedia, openClean, readLink, storedLook, writeLink } from './look-state.js';
 import { pruneMedia } from './look-store.js';
-import { freshenLookItem, openLookItem } from '../studio-looks.js';
+import { freshenLookItem, openLookItem, saveLookItem } from '../studio-looks.js';
 import './customize.css';
 import './look.css';
 
@@ -29,11 +29,12 @@ const loadConstructor = () => import('../constructor/ConstructorPage.jsx'), Cons
 // ?item=<id>: a «Студия» background opened for changes (the address keeps it, so a reload reopens it).
 // ?look=<id>: a «Студия» «Оформление» opened (2026-10-22): it replaces the page's state (the one before is
 // kept for «Вернуть как было»), the page saves into it from then on, and the parameter is dropped.
+// ?only: from a page made for search: just what the address names, the earlier build is put aside (openClean).
 const itemId = (id) => (/^[a-f0-9-]{36}$/.test(id || '') ? id : null);
 function asked() {
   const query = new URLSearchParams(location.search), id = Number(query.get('background'));
   return { item: itemId(query.get('item')), look: itemId(query.get('look')), linked: Number.isInteger(id) && id > 0 ? id : 0,
-    from: query.get('from'), gallery: query.get('tab') === 'gallery', wanted: query.get('app') !== 'a' };
+    from: query.get('from'), gallery: query.get('tab') === 'gallery', wanted: query.get('app') !== 'a', only: query.has('only') };
 }
 
 export { rich, Segmented, Field, CopyField, InstallWindow } from './ui.jsx';
@@ -41,15 +42,15 @@ export { rich, Segmented, Field, CopyField, InstallWindow } from './ui.jsx';
 export default function CustomizeApp() {
   useAppMotion();
   // RU / EN redraws the page in place (its files and settings stay).
-  const [{ item: ITEM, look: LOOK, linked: LINKED, from: FROM, gallery: GALLERY, wanted }] = useState(asked);
-  const lang = useLanguage(), constructor = wanted;
+  const [{ item: ITEM, look: LOOK, linked: LINKED, from: FROM, gallery: GALLERY, wanted, only }] = useState(asked);
+  const lang = useLanguage(), constructor = wanted, ONLY = only && !LOOK && !ITEM;
   // A «Студия» background opened by itself is not saved into the «Оформление» the page was saving into.
   useState(() => { if (ITEM && !LOOK) writeLink(null); });
   useEffect(() => { if (GALLERY) location.replace(`${CATALOG_PATH}?backgrounds`); }, []);
   const [preset, setPreset] = useState(() => LINKED ? { id: LINKED } : null);
   // A document in place of the page's state (look-state.js applyLook): the page is taken away, the sections'
   // keys are written, and it is mounted again (`generation`), so each section reads them its usual way.
-  const auth = useAccount(), [generation, setGeneration] = useState(0), [hold, setHold] = useState(!!LOOK), [notice, setNotice] = useState(null), [openError, setOpenError] = useState('');
+  const auth = useAccount(), [generation, setGeneration] = useState(0), [hold, setHold] = useState(!!LOOK || ONLY), [notice, setNotice] = useState(null), [openError, setOpenError] = useState('');
   const missingFiles = async (look) => Object.keys(lookMedia(look)).length > Object.keys(await lookFiles(look)).length;
   async function replace(look, { files = {}, link = null, name = '', from = 'item', before = null, beforeLink = null } = {}) {
     if (before) await keepPrevious(before, beforeLink);
@@ -78,6 +79,16 @@ export default function CustomizeApp() {
       setGeneration((value) => value + 1); setHold(false);
     })();
   }, [auth?.loading]);
+  useEffect(() => {
+    if (!ONLY) return;
+    (async () => {
+      const aside = await openClean(saveLookItem).catch(() => false);
+      // Dropped once done: a reload must not clear what was made here since.
+      const url = new URL(location.href); url.searchParams.delete('only'); history.replaceState(history.state, '', url);
+      if (aside) setNotice({ from: 'search', name: '', undo: true, missing: false });
+      setHold(false);
+    })();
+  }, []);
   useEffect(() => { document.title = t('Кастомизация Dota 2: свой фон, HUD, курсор и шрифт — GridStudio'); }, [lang, constructor]);
   useEffect(() => {
     if (!LINKED) return;
@@ -85,7 +96,7 @@ export default function CustomizeApp() {
   }, []);
   if (GALLERY) return null;
   if (constructor) return <SiteShell here="customize" whole><div className="catalog-page custom-app cz-app kz-app">
-    {hold ? <main className="kz-holding"><p className="custom-hint" role="status">{t('Открываем оформление…')}</p></main>
+    {hold ? <main className="kz-holding"><p className="custom-hint" role="status">{ONLY ? t('Открываем конструктор…') : t('Открываем оформление…')}</p></main>
       : <Suspense fallback={<main className="kz-holding"><p className="custom-hint" role="status">{t('Открываем конструктор…')}</p></main>}>
         <ConstructorPage key={generation} preset={preset} studioItem={generation ? null : ITEM} onRemove={() => setPreset(null)} replace={replace} notice={notice} onNotice={setNotice} openError={openError}/>
       </Suspense>}

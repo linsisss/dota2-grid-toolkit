@@ -1,0 +1,55 @@
+{
+  "version": "2.6.0",
+  "date": "2026-12-30",
+  "githubUrl": "https://github.com/linsisss/dota2-grid-toolkit/releases/tag/v2.6.0",
+  "sections": [
+    {
+      "title": "Сайт",
+      "changes": [
+        {
+          "text": "Страницы «Фон как у Курседа» и «Фон как у Меридея»: сам фон и установка по шагам"
+        },
+        {
+          "text": "В инструкциях и подборках больше ответов: куда кидать файл, как сохранить старые сетки, какой HUD выбрать"
+        },
+        {
+          "text": "Из поиска конструктор открывается только с выбранной вещью, прежняя сборка остаётся в «Студии»"
+        }
+      ]
+    },
+    {
+      "title": "Оформление Dota",
+      "changes": [
+        {
+          "text": "Портреты героев и виджет «Видео» снова собираются из видео"
+        }
+      ]
+    }
+  ],
+  "en": {
+    "sections": [
+      {
+        "title": "Site",
+        "changes": [
+          {
+            "text": "Step-by-step pages for two popular streamers’ menu backgrounds (in Russian)"
+          },
+          {
+            "text": "More answers in the guides: where to put the file, how to keep your old grids, which HUD to pick"
+          },
+          {
+            "text": "From a search page the constructor opens with only what you picked; your earlier build stays in Studio"
+          }
+        ]
+      },
+      {
+        "title": "Dota customization",
+        "changes": [
+          {
+            "text": "Hero portraits and the “Video” widget can be built from videos again"
+          }
+        ]
+      }
+    ]
+  }
+}

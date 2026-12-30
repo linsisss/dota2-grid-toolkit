@@ -880,6 +880,8 @@ export default {
   'Открыто из Студии: «{name}».': 'Opened from Studio: “{name}”.',
   'Файлов фона нет в этом браузере — их попросят выбрать в разделах.': 'The background files aren’t in this browser — the sections will ask for them.',
   'Вернуть как было': 'Undo',
+  'Открыто с чистого листа. Прежняя сборка лежит в Студии.': 'Opened from a clean slate. Your earlier build is in Studio.',
+  'Сборка от {date}': 'Build from {date}',
   'Открываем оформление…': 'Opening the customization…',
   'Файла фона нет в этом браузере — выбери его снова: {name}, {size}. Настройки фона уже стоят.': 'The background file isn’t in this browser — choose it again: {name}, {size}. The background settings are already set.',
   'Этот браузер не умеет хранить оформление.': 'This browser can’t store the customization.',

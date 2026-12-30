@@ -166,6 +166,7 @@ export function LookBar({ looks, auth }) {
 export function LookNotice({ notice, onUndo, onClose }) {
   if (!notice) return null;
   const text = notice.from === 'file' ? t('Открыт файл настроек «{name}».', { name: notice.name }) : notice.from === 'previous' ? t('Вернули оформление, которое было до этого.')
+    : notice.from === 'search' ? t('Открыто с чистого листа. Прежняя сборка лежит в Студии.')
     : notice.from === 'background' ? t('Фон «{name}» открыт как оформление и сохранён в Студии.', { name: notice.name }) : t('Открыто из Студии: «{name}».', { name: notice.name });
   return <div className="cz-look-notice" role="status"><Icon name={notice.from === 'file' ? 'import' : 'studio'}/><span>{text}{notice.missing ? ` ${t('Файлов фона нет в этом браузере — их попросят выбрать в разделах.')}` : ''}{notice.old ? ` ${t(OLD_VIDEO)}.` : ''}</span>
     {notice.undo && <button type="button" className="catalog-link" onClick={onUndo}>{t('Вернуть как было')}</button>}

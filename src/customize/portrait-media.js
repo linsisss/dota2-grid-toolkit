@@ -143,7 +143,10 @@ async function gifFrames(file, opened, draw, add, stop, onProgress, seconds) {
 async function videoFrames(file, opened, draw, start, add, stop, onProgress, seconds, fps) {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   try {
-    const track = await input.getPrimaryVideoTrack(), first = await track.getFirstTimestamp();
+    // A new Input: the track is made readable again (scripts/avc-level.mjs), as it was for the still frame.
+    const track = await input.getPrimaryVideoTrack(), reading = await videoReading(track);
+    if (!reading) throw new PortraitError(t('Браузер не может прочитать это видео. Пересохрани его в MP4 (H.264) или WebM.'));
+    const first = await track.getFirstTimestamp();
     const from = Math.max(0, Math.min(start, opened.duration - 0.1)), to = Math.min(opened.duration, from + seconds);
     // The source frame nearest to each output time (scripts/video-resample.mjs: rounded timestamps made repeats).
     const nudge = sampleNudge((await track.computePacketStats(120).catch(() => null))?.averagePacketRate, fps);

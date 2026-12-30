@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, Notice } from '../catalog/Common.jsx';
 import { lang, t } from '../../scripts/i18n.mjs';
-import { track } from '../site-stats.js';
+import { packOf, track } from '../site-stats.js';
 import { openCommunity } from '../Community.jsx';
 import { CUSTOMIZE_DIRS } from '../../scripts/customize-pack.mjs';
 import { CopyField, InstallWindow, Segmented, rich, sizeText } from './ui.jsx';

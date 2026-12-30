@@ -49,7 +49,7 @@ import { NICK_LIMITS, pictureType } from './profiles.mjs';
 import { pcPage } from '../scripts/pc-link.mjs';
 import { missingPage, robotsText, seoPage, sitemapXML } from './seo-pages.mjs';
 import { rudeText } from './home-words.mjs';
-import { seoGuide, seoGuidePaths } from './seo-guides.mjs';
+import { SEO_GUIDES, SEO_GUIDES_UPDATED, seoGuide } from './seo-guides.mjs';
 import { Dotadle } from './dotadle.mjs';
 import { MinigameBoards } from './minigames.mjs';
 
@@ -215,12 +215,14 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
   // Link-preview pictures of shared works by revision (server/link-preview.mjs), the last 32.
   const seoCache = new Map();
   // The sitemap's shared pages: grids, backgrounds and guides, none 18+.
+  // Newest first. Only backgrounds name their picture: a poster is a file, a grid's is drawn when asked for, and a crawler
+  // would ask for a thousand of them at once.
   const seoEntries = () => {
     const has = (name) => !!store.get('SELECT 1 x FROM sqlite_master WHERE name=?', name), adult = (tags) => `NOT EXISTS (SELECT 1 FROM json_each(${tags}) WHERE value='18+')`;
     const works = store.all(`SELECT w.id, r.created updated FROM works w JOIN revisions r ON r.id=w.public_revision WHERE w.state='active' AND ${adult('r.tags')} ORDER BY r.created DESC`)
       .map((row) => ({ path: `/workshop?id=${row.id}`, updated: row.updated }));
     const backgrounds = has('backgrounds') ? store.all(`SELECT id, updated FROM backgrounds WHERE status='approved' AND ${adult('tags')} ORDER BY updated DESC`)
-      .map((row) => ({ path: `/workshop?backgrounds&id=${row.id}`, updated: row.updated })) : [];
+      .map((row) => ({ path: `/workshop?backgrounds&id=${row.id}`, updated: row.updated, image: `/api/catalog/backgrounds/${row.id}/poster.jpg` })) : [];
     const guides = has('guides') ? store.all("SELECT id, updated FROM guides WHERE status='approved' AND public_revision IS NOT NULL ORDER BY updated DESC")
       .map((row) => ({ path: `/guides?id=${row.id}`, updated: row.updated })) : [];
     return [...backgrounds, ...works, ...guides];
@@ -591,8 +593,12 @@ export function createCatalogAPI(config, { dotaTexts = null, dotaStyles = null, 
         if (!cached || cached.at < Date.now() - 600_000) {
           let body = null, type = 'text/html; charset=utf-8';
           if (seo[3] === 'robots.txt') { body = robotsText(config.origin); type = 'text/plain; charset=utf-8'; }
-          else if (seo[3] === 'sitemap.xml') { body = sitemapXML(config.origin, [...seoGuidePaths().map((path) => ({ path })), ...seoEntries()]); type = 'application/xml; charset=utf-8'; }
-          else if (seo[4]) body = seoGuide(seo[4], { origin: config.origin, list: seoList });
+          else if (seo[3] === 'sitemap.xml') {
+            const works = seoEntries(), newest = (start) => works.find((entry) => entry.path.startsWith(start))?.updated;
+            body = sitemapXML(config.origin, [...Object.entries(SEO_GUIDES).map(([slug, page]) => ({ path: `/${slug}`, updated: SEO_GUIDES_UPDATED, image: `/assets/og/${page.image}.jpg` })), ...works], { grids: newest('/workshop?id='), backgrounds: newest('/workshop?backgrounds') });
+            type = 'application/xml; charset=utf-8';
+          }
+          else if (seo[4]) body = seoGuide(seo[4], { origin: config.origin, list: seoList, find: (id) => { try { return gallery().item(id); } catch { return null; } } });
           else body = seoPage(seo[1], seo[2] || '', { origin: config.origin, image: pageMeta(seo[1] === 'grids' ? 'workshop' : 'backgrounds', config.origin).image,
             list: seoList });
           cached = { at: Date.now(), body, type };

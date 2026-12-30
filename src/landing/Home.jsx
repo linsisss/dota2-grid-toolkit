@@ -75,7 +75,7 @@ function Week() {
 
 // The answer pages (server/seo-guides.mjs, server/seo-topics.mjs): the site's own links to them.
 const HOWTO = () => (lang === 'en' ? [['dota-2-customization', 'Dota 2 customization'], ['dota-2-custom-menu-background', 'Menu background'], ['dota-2-hero-grid', 'Hero grid']]
-  : [['kastomizaciya-dota-2', 'Кастомизация Dota 2'], ['fon-glavnogo-menyu-dota-2', 'Свой фон'], ['animirovannyj-fon-dota-2', 'Анимированный фон'], ['konstruktor-menyu-dota-2', 'Конструктор меню'], ['hud-dota-2', 'HUD'], ['kursor-dota-2', 'Курсор'],
+  : [['kastomizaciya-dota-2', 'Кастомизация Dota 2'], ['fon-glavnogo-menyu-dota-2', 'Свой фон'], ['animirovannyj-fon-dota-2', 'Анимированный фон'], ['fon-kak-u-kurseda', 'Фон как у Курседа'], ['fon-kak-u-merideya', 'Фон как у Меридея'], ['konstruktor-menyu-dota-2', 'Конструктор меню'], ['hud-dota-2', 'HUD'], ['kursor-dota-2', 'Курсор'],
     ['shrift-dota-2', 'Шрифт'], ['portrety-geroev-dota-2', 'Портреты героев'], ['ekran-zagruzki-dota-2', 'Экран загрузки'], ['sozdat-setku-geroev', 'Своя сетка героев'], ['setka-geroev-po-rolyam', 'Сетка по ролям'], ['arty-dlya-setki-geroev', 'Арты для сетки'], ['kak-postavit-setku-geroev', 'Как поставить сетку']]);
 function FooterLinks() {
   const [team, setTeam] = useState({});
